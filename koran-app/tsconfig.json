@@ -3,8 +3,16 @@
   "compilerOptions": {
     "strict": true,
     "paths": {
-      "@/*": ["./src/*"]
-    }
+      "@/*": [
+        "./src/*"
+      ]
+    },
+    "types": [
+      "jest"
+    ]
   },
-  "exclude": ["node_modules", "tools"]
+  "exclude": [
+    "node_modules",
+    "tools"
+  ]
 }
