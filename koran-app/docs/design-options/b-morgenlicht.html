@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Richtung B – Morgenlicht</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Noto+Kufi+Arabic:wght@500;600&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=block" rel="stylesheet">
+<style>
+  :root{
+    --bg:#F5F7F1;        /* Porzellan */
+    --surface:#FFFFFF;
+    --sunken:#EBEFE5;
+    --hair:#DCE3D5;
+    --ink:#15231B;       /* Tannentinte */
+    --muted:#536158;
+    --accent:#1E7A4C;    /* Smaragd */
+    --accent-soft:#DDF0E3;
+    --on-accent:#FFFFFF;
+    --dawn:#FCE3C8;      /* Morgenröte */
+    --dawn-2:#FFF3E5;
+    --sun:#F4B26B;
+    --correct:#1E7A4C;
+    --wrong:#D42A1E;
+    --wrong-soft:#FDE1DD;
+    --missing:#A35F00;
+    --missing-soft:#FFEDCC;
+    --hidden:#E1E7DA;
+    --quran:'Amiri Quran', serif;
+    --arabic:'Noto Kufi Arabic', sans-serif;
+    --display:'Bricolage Grotesque', sans-serif;
+    --ui:'Figtree', system-ui, sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:#E8ECE2;color:var(--ink);font-family:var(--ui);-webkit-font-smoothing:antialiased}
+  ::selection{background:var(--accent-soft)}
+  .page{width:1440px;padding:56px 64px 64px;margin:0 auto}
+  .intro{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:44px}
+  .intro h1{font-family:var(--display);font-weight:700;font-size:44px;letter-spacing:-.02em;margin:0}
+  .intro h1 span{color:var(--accent)}
+  .intro p{margin:0;max-width:600px;font-size:17px;line-height:1.5;color:var(--muted)}
+  .phones{display:flex;gap:64px;justify-content:center}
+  figure{margin:0}
+  figcaption{margin-top:28px;text-align:center;font-size:15px;color:var(--muted)}
+
+  .phone{width:393px;height:852px;border-radius:55px;position:relative;overflow:hidden;background:var(--bg);
+    box-shadow:0 0 0 9px #1A1F1B,0 0 0 10.5px #4A524C,0 40px 70px -24px rgba(30,50,35,.45)}
+  .island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:126px;height:37px;border-radius:20px;background:#000;z-index:60}
+  .sb{position:absolute;top:0;left:0;right:0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:4px 30px 0 52px;z-index:55;color:var(--ink)}
+  .sb .t{font:600 17px/1 var(--ui)}
+  .sb svg{fill:currentColor}
+  .hi{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:var(--ink);z-index:60}
+  .scr{position:absolute;inset:0;padding-top:59px}
+  .ico{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+  /* Morgenhimmel – die Signatur */
+  .sky{position:absolute;left:0;right:0;top:0;height:330px;background:linear-gradient(180deg,var(--dawn) 0%,var(--dawn-2) 55%,var(--bg) 100%);overflow:hidden}
+  .sky::before{content:"";position:absolute;width:300px;height:300px;border-radius:50%;right:-90px;top:-40px;
+    background:radial-gradient(closest-side,rgba(244,178,107,.55),rgba(244,178,107,.18) 60%,transparent)}
+
+  .btn-c{width:48px;height:48px;border-radius:24px;background:rgba(255,255,255,.85);display:grid;place-items:center;color:var(--ink);box-shadow:0 2px 10px -4px rgba(40,60,45,.25);font:700 17px var(--ui)}
+
+  /* ---------- Startseite ---------- */
+  .home{position:relative;padding:0 16px}
+  .hello{padding:14px 4px 0;display:flex;justify-content:space-between;align-items:flex-start}
+  .hello h2{font:700 34px/1.1 var(--display);letter-spacing:-.02em;margin:0}
+  .hello p{margin:6px 0 0;font-size:17px;color:var(--muted)}
+  .cont{margin-top:22px;background:var(--surface);border-radius:26px;padding:18px;box-shadow:0 12px 30px -16px rgba(40,70,50,.30),0 1px 2px rgba(40,70,50,.06)}
+  .cont .top{display:flex;gap:14px;align-items:center}
+  .sq{width:52px;height:52px;border-radius:17px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font:700 19px var(--ui);flex:none}
+  .cont .t1{font:700 20px/1.2 var(--ui)}
+  .cont .t2{font-size:15px;color:var(--muted);margin-top:2px}
+  .cont .ar{margin-left:auto;font:600 24px/1 var(--arabic);color:var(--ink)}
+  .bar{height:8px;border-radius:4px;background:var(--sunken);margin:16px 0 14px;overflow:hidden}
+  .bar i{display:block;height:100%;width:11%;background:var(--accent);border-radius:4px}
+  .primary{height:54px;border-radius:27px;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;gap:8px;font:600 18px var(--ui)}
+  .sec{font:700 20px var(--ui);margin:24px 4px 12px;display:flex;justify-content:space-between;align-items:baseline}
+  .sec a{font:600 15px var(--ui);color:var(--accent)}
+  .pills{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .pill{height:80px;border-radius:22px;background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-shadow:0 1px 2px rgba(40,70,50,.08);border:1px solid var(--hair)}
+  .pill .ar{font:600 20px/1.3 var(--arabic)}
+  .pill span{font:600 15px var(--ui)}
+  .group{background:var(--surface);border-radius:24px;padding:0 14px;box-shadow:0 1px 2px rgba(40,70,50,.06)}
+  .row{display:flex;align-items:center;gap:14px;height:74px}
+  .row + .row{border-top:1px solid var(--hair)}
+  .row .sq{width:42px;height:42px;border-radius:14px;font-size:17px}
+  .row .nm{flex:1;min-width:0;white-space:nowrap}
+  .row .nm b{display:block;font:600 17px/1.3 var(--ui)}
+  .row .nm span{font-size:15px;color:var(--muted)}
+  .row .rt{text-align:right;flex:none}
+  .row .rt .ar{display:block;font:600 19px/1.5 var(--arabic)}
+  .row .rt small{font-size:13px;color:var(--muted)}
+  .tabbar{position:absolute;left:0;right:0;bottom:0;height:88px;background:rgba(255,255,255,.92);border-top:1px solid var(--hair);display:grid;grid-template-columns:repeat(3,1fr);padding-top:8px;z-index:40}
+  .tab{display:flex;flex-direction:column;align-items:center;gap:3px;font:600 12.5px var(--ui);color:var(--muted)}
+  .tab.on{color:var(--accent)}
+  .tab .ico{width:26px;height:26px}
+
+  /* ---------- Sure-Kopf ---------- */
+  .nav{position:relative;display:flex;align-items:center;justify-content:space-between;padding:6px 16px 0}
+  .shero{position:relative;text-align:center;margin-top:-30px}
+  .shero .ar{font:600 36px/1.6 var(--arabic)}
+  .shero h3{font:700 22px var(--display);letter-spacing:-.01em;margin:0}
+  .shero .meta{font-size:15px;color:var(--muted);margin-top:3px}
+  .seg{position:relative;margin:18px 20px 0;height:52px;border-radius:26px;background:rgba(255,255,255,.75);border:1px solid var(--hair);display:grid;grid-template-columns:repeat(3,1fr);padding:4px}
+  .seg span{display:grid;place-items:center;border-radius:22px;font:600 17px var(--ui);color:var(--muted)}
+  .seg .on{background:var(--accent);color:var(--on-accent)}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:30px 30px 0 0;box-shadow:0 -8px 30px -18px rgba(40,70,50,.35)}
+  .verse{padding:6px 20px 4px 16px;border-bottom:1px solid var(--hair);display:flex;align-items:center;gap:10px}
+  .verse .q{flex:1}
+  .vn{display:flex;flex-direction:column;align-items:center;gap:8px;align-self:flex-start;padding-top:16px}
+  .vn b{width:32px;height:32px;border-radius:11px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font:700 15px var(--ui)}
+  .vn .ico{width:22px;height:22px;color:#8A968E}
+  .q{font-family:var(--quran);direction:rtl;text-align:right;font-size:30px;line-height:2.05;margin:0;color:var(--ink)}
+  .float{position:absolute;left:50%;transform:translateX(-50%);bottom:40px;height:60px;padding:0 28px;border-radius:30px;background:var(--accent);color:#fff;display:flex;align-items:center;gap:10px;font:600 18px var(--ui);box-shadow:0 14px 30px -10px rgba(30,122,76,.55);z-index:30;white-space:nowrap}
+  .fade{position:absolute;left:0;right:0;bottom:0;height:150px;background:linear-gradient(rgba(255,255,255,0),#fff 60%);z-index:20}
+
+  /* ---------- Üben ---------- */
+  .w-ok{color:var(--correct)}
+  .w-bad{color:var(--wrong);background:linear-gradient(var(--wrong-soft),var(--wrong-soft)) no-repeat 0 60%/100% 60%;padding:0 6px;text-decoration:underline solid 2.5px;text-underline-offset:15px;text-decoration-skip-ink:none}
+  .w-miss{color:var(--missing);background:linear-gradient(var(--missing-soft),var(--missing-soft)) no-repeat 0 60%/100% 60%;padding:0 6px;text-decoration:underline dotted 3px;text-underline-offset:15px;text-decoration-skip-ink:none}
+  .w-hid{color:transparent;background:linear-gradient(var(--hidden),var(--hidden)) no-repeat 0 60%/100% 58%;padding:0 4px}
+  .result{position:relative;margin:16px 20px 0;background:var(--surface);border-radius:24px;padding:16px 18px;box-shadow:0 10px 26px -16px rgba(40,70,50,.35)}
+  .result h3{margin:0;font:700 22px var(--display);letter-spacing:-.01em}
+  .result p{margin:2px 0 0;font-size:16px;color:var(--muted)}
+  .ticks{display:flex;gap:4px;margin-top:12px}
+  .ticks i{flex:1;height:8px;border-radius:4px;background:var(--correct)}
+  .ticks .r{background:var(--wrong)} .ticks .a{background:var(--missing)}
+  .legend-s{display:flex;gap:16px;margin-top:10px;font:500 15px var(--ui);color:var(--muted)}
+  .legend-s span{display:flex;align-items:center;gap:6px}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+  .hint{display:flex;gap:8px;align-items:center;margin:2px 0 8px;font:500 15px var(--ui);color:var(--wrong)}
+  .hint.a{color:var(--missing)}
+  .dock{position:absolute;left:0;right:0;bottom:0;height:190px;background:var(--surface);border-radius:30px 30px 0 0;box-shadow:0 -10px 30px -16px rgba(40,70,50,.30);display:flex;align-items:flex-start;justify-content:space-between;padding:20px 26px 0;z-index:30}
+  .side{width:80px;display:flex;flex-direction:column;align-items:center;gap:6px;font:500 14px var(--ui);color:var(--muted);padding-top:20px}
+  .side .c{width:52px;height:52px;border-radius:18px;background:var(--sunken);display:grid;place-items:center;color:var(--ink)}
+  .mic{display:flex;flex-direction:column;align-items:center;gap:8px}
+  .halo{width:108px;height:108px;border-radius:50%;background:radial-gradient(closest-side,rgba(30,122,76,.18),rgba(30,122,76,.06) 70%,transparent);display:grid;place-items:center}
+  .mic .b{width:80px;height:80px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;box-shadow:0 12px 24px -8px rgba(30,122,76,.6)}
+  .mic .b .ico{width:34px;height:34px;stroke-width:2.1}
+  .mic span{font:700 16px var(--ui);margin-top:-6px}
+
+  /* ---------- Spezifikation ---------- */
+  .spec{margin-top:72px;display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:28px}
+  .card{background:#fff;border-radius:26px;padding:26px 28px;box-shadow:0 1px 2px rgba(40,70,50,.06)}
+  .card h4{margin:0 0 18px;font:700 24px var(--display);letter-spacing:-.01em}
+  .sw{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .sw div{font-size:13px;color:var(--muted);line-height:1.35}
+  .sw i{display:block;height:52px;border-radius:16px;margin-bottom:8px;border:1px solid rgba(0,0,0,.07)}
+  .sw b{display:block;color:var(--ink);font-weight:600;font-size:14px}
+  .ty{display:grid;grid-template-columns:auto 1fr;gap:12px 18px;align-items:baseline;font-size:15px;color:var(--muted)}
+  .ty b{color:var(--ink);font-weight:600}
+  .legend{display:grid;grid-template-columns:96px 1fr;gap:6px 16px;align-items:center}
+  .legend .q{font-size:28px;line-height:1.9;text-align:center}
+  .legend div{font-size:15px;color:var(--muted)}
+  .legend div b{color:var(--ink)}
+  .counter{margin-top:18px;padding-top:16px;border-top:1px solid var(--hair);font-size:15px;line-height:1.55;color:var(--muted)}
+  .counter b{color:var(--ink)}
+  .chip{display:inline-block;width:12px;height:12px;border-radius:4px;vertical-align:-1px;margin:0 3px 0 6px;border:1px solid rgba(0,0,0,.2)}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="intro">
+    <h1>B · Morgen<span>licht</span></h1>
+    <p>Wie die erste helle Stunde nach dem Fajr: luftig, freundlich, aufgeräumt. Ein frisches Smaragdgrün führt, warmes Morgenrot gibt Wärme. Runde, weiche Formen, die zum Antippen einladen.</p>
+  </header>
+
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <symbol id="sbar" viewBox="0 0 76 13">
+        <g><rect x="0" y="8" width="3" height="4.5" rx="1"/><rect x="5" y="5.5" width="3" height="7" rx="1"/><rect x="10" y="3" width="3" height="9.5" rx="1"/><rect x="15" y="0.5" width="3" height="12" rx="1"/></g>
+        <path transform="translate(24 0.5)" d="M8 2.6c2.3 0 4.4.9 6 2.4l1.2-1.2A10.2 10.2 0 0 0 8 .9 10.2 10.2 0 0 0 .8 3.8L2 5a8.4 8.4 0 0 1 6-2.4Zm0 3.4c1.4 0 2.7.5 3.6 1.4l1.2-1.2A6.8 6.8 0 0 0 8 4.3a6.8 6.8 0 0 0-4.8 1.9l1.2 1.2C5.3 6.5 6.6 6 8 6Zm0 3.4c.5 0 1 .2 1.3.5L8 11.3 6.7 9.9c.3-.3.8-.5 1.3-.5Z"/>
+        <g transform="translate(46 0)"><rect x=".5" y=".5" width="24" height="12" rx="3.6" fill="none" stroke="currentColor" opacity=".45"/><rect x="2" y="2" width="21" height="9" rx="2.2"/><path d="M26.2 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2Z" opacity=".45"/></g>
+      </symbol>
+      <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="phones">
+    <!-- ============ 1 STARTSEITE ============ -->
+    <figure>
+      <div class="phone">
+        <div class="island"></div>
+        <div class="sb"><span class="t">7:12</span><svg width="76" height="13"><use href="#sbar"/></svg></div>
+        <div class="sky"></div>
+        <div class="scr">
+          <div class="home">
+            <div class="hello">
+              <div><h2>Salam!</h2><p>Heute schon 3 Verse geübt.</p></div>
+              <div class="btn-c" aria-label="Suchen"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></div>
+            </div>
+
+            <div class="cont">
+              <div class="top">
+                <div class="sq">18</div>
+                <div><div class="t1">Al-Kahf</div><div class="t2">Vers 12 von 110</div></div>
+                <div class="ar">الكهف</div>
+              </div>
+              <div class="bar"><i></i></div>
+              <div class="primary"><svg class="ico" viewBox="0 0 24 24"><use href="#mic"/></svg>Weiter üben</div>
+            </div>
+
+            <div class="sec">Oft gelesen</div>
+            <div class="pills">
+              <div class="pill"><span class="ar">يس</span><span>Ya-Sin</span></div>
+              <div class="pill"><span class="ar">الملك</span><span>Al-Mulk</span></div>
+              <div class="pill"><span class="ar">الإخلاص</span><span>Al-Ikhlas</span></div>
+            </div>
+
+            <div class="sec">Alle Suren <a>Suchen</a></div>
+            <div class="group">
+              <div class="row"><div class="sq">1</div><div class="nm"><b>Al-Fatiha</b><span>Die Eröffnende</span></div><div class="rt"><span class="ar">الفاتحة</span><small>7 Verse</small></div></div>
+              <div class="row"><div class="sq">2</div><div class="nm"><b>Al-Baqara</b><span>Die Kuh</span></div><div class="rt"><span class="ar">البقرة</span><small>286 Verse</small></div></div>
+              <div class="row"><div class="sq">3</div><div class="nm"><b>Al-Imran</b><span>Die Sippe Imrans</span></div><div class="rt"><span class="ar">آل عمران</span><small>200 Verse</small></div></div>
+            </div>
+          </div>
+        </div>
+        <nav class="tabbar">
+          <div class="tab on"><svg class="ico" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7.5 4.5 4 4.5v13c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2v-13c-3.5 0-6 .5-8 2Z"/><path d="M12 6.5v13"/></svg>Suren</div>
+          <div class="tab"><svg class="ico" viewBox="0 0 24 24"><path d="M5 19v-6M12 19V6M19 19v-9"/></svg>Fortschritt</div>
+          <div class="tab"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Einstellungen</div>
+        </nav>
+        <div class="hi"></div>
+      </div>
+      <figcaption>Startseite · Suren</figcaption>
+    </figure>
+
+    <!-- ============ 2 LESEN ============ -->
+    <figure>
+      <div class="phone">
+        <div class="island"></div>
+        <div class="sb"><span class="t">7:12</span><svg width="76" height="13"><use href="#sbar"/></svg></div>
+        <div class="sky"></div>
+        <div class="scr">
+          <div class="nav">
+            <div class="btn-c" aria-label="Zurück"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div>
+            <div class="btn-c" aria-label="Schriftgröße">Aa</div>
+          </div>
+          <div class="shero">
+            <div class="ar">الفاتحة</div>
+            <h3>Al-Fatiha · Die Eröffnende</h3>
+            <div class="meta">7 Verse · mekkanisch</div>
+          </div>
+          <div class="seg"><span class="on">Lesen</span><span>Üben</span><span>Auswendig</span></div>
+        </div>
+        <div class="sheet" style="top:278px">
+          <div style="height:8px"></div>
+          <div class="verse"><div class="vn"><b>1</b><svg class="ico" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-3.5L7 20Z"/></svg></div><p class="q">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</p></div>
+          <div class="verse"><div class="vn"><b>2</b><svg class="ico" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-3.5L7 20Z"/></svg></div><p class="q">ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ</p></div>
+          <div class="verse"><div class="vn"><b>3</b><svg class="ico" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-3.5L7 20Z"/></svg></div><p class="q">ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</p></div>
+          <div class="verse"><div class="vn"><b>4</b><svg class="ico" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-3.5L7 20Z"/></svg></div><p class="q">مَٰلِكِ يَوْمِ ٱلدِّينِ</p></div>
+          <div class="verse"><div class="vn"><b>5</b><svg class="ico" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-3.5L7 20Z"/></svg></div><p class="q">إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ</p></div>
+        </div>
+        <div class="fade"></div>
+        <div class="float"><svg class="ico" viewBox="0 0 24 24"><use href="#mic"/></svg>Jetzt rezitieren</div>
+        <div class="hi"></div>
+      </div>
+      <figcaption>Lesen · Al-Fatiha</figcaption>
+    </figure>
+
+    <!-- ============ 3 ÜBEN ============ -->
+    <figure>
+      <div class="phone">
+        <div class="island"></div>
+        <div class="sb"><span class="t">7:14</span><svg width="76" height="13"><use href="#sbar"/></svg></div>
+        <div class="sky" style="height:260px"></div>
+        <div class="scr">
+          <div class="nav">
+            <div class="btn-c" aria-label="Zurück"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div>
+            <div style="font:700 17px var(--ui)">Al-Fatiha · Vers 1–4</div>
+            <div class="btn-c" aria-label="Schriftgröße">Aa</div>
+          </div>
+          <div class="seg" style="margin-top:12px"><span>Lesen</span><span class="on">Üben</span><span>Auswendig</span></div>
+          <div class="result">
+            <h3>Fast geschafft!</h3>
+            <p>11 von 13 Wörtern richtig</p>
+            <div class="ticks"><i></i><i></i><i></i><i></i><i></i><i></i><i class="r"></i><i></i><i></i><i></i><i class="a"></i><i></i><i></i></div>
+          </div>
+          <div style="padding:8px 20px 0">
+            <p class="q"><span class="w-ok">بِسْمِ</span> <span class="w-ok">ٱللَّهِ</span> <span class="w-ok">ٱلرَّحْمَٰنِ</span> <span class="w-ok">ٱلرَّحِيمِ</span></p>
+            <p class="q"><span class="w-ok">ٱلْحَمْدُ</span> <span class="w-ok">لِلَّهِ</span> <span class="w-bad">رَبِّ</span> <span class="w-ok">ٱلْعَٰلَمِينَ</span></p>
+            <div class="hint"><i class="dot" style="background:var(--wrong)"></i>Ein Wort klang anders – antippen zum Anhören</div>
+            <p class="q"><span class="w-ok">ٱلرَّحْمَٰنِ</span> <span class="w-ok">ٱلرَّحِيمِ</span></p>
+            <p class="q"><span class="w-ok">مَٰلِكِ</span> <span class="w-miss">يَوْمِ</span> <span class="w-ok">ٱلدِّينِ</span></p>
+          </div>
+        </div>
+        <div class="dock">
+          <div class="side"><div class="c"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div>Zurück</div>
+          <div class="mic"><div class="halo"><div class="b"><svg class="ico" viewBox="0 0 24 24"><use href="#mic"/></svg></div></div><span>Nochmal</span></div>
+          <div class="side"><div class="c"><svg class="ico" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></div>Weiter</div>
+        </div>
+        <div class="hi"></div>
+      </div>
+      <figcaption>Üben · Ergebnis nach dem Rezitieren</figcaption>
+    </figure>
+  </div>
+
+  <section class="spec">
+    <div class="card">
+      <h4>Farben</h4>
+      <div class="sw">
+        <div><i style="background:#F5F7F1"></i><b>Porzellan</b>#F5F7F1</div>
+        <div><i style="background:#FCE3C8"></i><b>Morgenröte</b>#FCE3C8</div>
+        <div><i style="background:#15231B"></i><b>Tannentinte</b>#15231B</div>
+        <div><i style="background:#1E7A4C"></i><b>Smaragd</b>#1E7A4C</div>
+        <div><i style="background:#1E7A4C"></i><b>Richtig</b>#1E7A4C</div>
+        <div><i style="background:#D42A1E"></i><b>Falsch</b>#D42A1E</div>
+        <div><i style="background:#A35F00"></i><b>Fehlt</b>#A35F00</div>
+        <div><i style="background:#E1E7DA"></i><b>Verdeckt</b>#E1E7DA</div>
+      </div>
+    </div>
+    <div class="card">
+      <h4>Schrift</h4>
+      <div class="ty">
+        <b>Koran</b><span>Amiri Quran 30 pt (24–44 einstellbar), Zeilenhöhe 2,05</span>
+        <b>Titel</b><span><span style="font:700 18px var(--display);color:var(--ink)">Bricolage Grotesque</span> 34 / 22 Bold – nur Überschriften</span>
+        <b>Text</b><span>Figtree 17 Regular · 17–20 SemiBold/Bold · Zweittext 15 · min. 13</span>
+        <b>Sure-Namen</b><span><span style="color:var(--ink);font-weight:600">Noto Kufi Arabic</span> 500/600 – klar, modern, 20–36 pt</span>
+        <b>Lizenz</b><span>alle SIL Open Font License (Google Fonts)</span>
+      </div>
+    </div>
+    <div class="card">
+      <h4>Wort-Status</h4>
+      <div class="legend">
+        <p class="q"><span class="w-ok">ٱللَّهِ</span></p><div><b>Richtig</b> – Smaragd</div>
+        <p class="q"><span class="w-bad">رَبِّ</span></p><div><b>Falsch</b> – Rot auf zartem Rot, durchgezogen unterstrichen, kurzer weicher Ton</div>
+        <p class="q"><span class="w-miss">يَوْمِ</span></p><div><b>Fehlt</b> – Bernstein, gepunktet</div>
+        <p class="q"><span class="w-hid">ٱلدِّينِ</span></p><div><b>Verdeckt</b> (Auswendig) – weiche Fläche in Wortlänge</div>
+      </div>
+      <div class="counter"><b>Nacht-Variante:</b> Grund<i class="chip" style="background:#101813"></i>#101813 · Karte #18221B · Text #EAF0E6 · Smaragd<i class="chip" style="background:#5FC08A"></i>#5FC08A · Falsch #FF7468 · Fehlt #F2B550 · Morgenröte als Abendglut #3A2A1E</div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

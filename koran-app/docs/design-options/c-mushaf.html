@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Richtung C – Mushaf</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=block" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F4ECDA;     /* Mushaf-Papier */
+    --paper-deep:#EADFC6;
+    --surface:#FBF6EA;
+    --hair:#DCCDAB;
+    --ink:#1D1813;       /* Eisengallustinte */
+    --muted:#5E5242;
+    --green:#1F4D3A;     /* Einband-Grün */
+    --on-green:#F8F2E3;
+    --gold:#B08A3E;      /* Blattgold */
+    --gold-l:#D9C08A;
+    --lapis:#27466E;     /* Lapislazuli – nur Ornament */
+    --correct:#2D6B45;
+    --wrong:#B3261E;
+    --wrong-soft:#F3D0C8;
+    --missing:#995A00;
+    --missing-soft:#F3DFB5;
+    --hidden:#E2D5B8;
+    --quran:'Amiri Quran', serif;
+    --arabic:'Amiri', serif;
+    --display:'Alegreya', serif;
+    --ui:'Alegreya Sans', system-ui, sans-serif;
+    --star:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cpolygon points='18.00,2.00 22.67,6.73 29.31,6.69 29.27,13.33 34.00,18.00 29.27,22.67 29.31,29.31 22.67,29.27 18.00,34.00 13.33,29.27 6.69,29.31 6.73,22.67 2.00,18.00 6.73,13.33 6.69,6.69 13.33,6.73' fill='%23F1E2BC' stroke='%23B08A3E' stroke-width='1.1' stroke-linejoin='round'/%3E%3Ccircle cx='18' cy='18' r='9.6' fill='%23FBF6EA' stroke='%23B08A3E' stroke-width='.9'/%3E%3C/svg%3E");
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:#E3D7BD;color:var(--ink);font-family:var(--ui);-webkit-font-smoothing:antialiased}
+  ::selection{background:var(--gold-l)}
+  .page{width:1440px;padding:56px 64px 64px;margin:0 auto}
+  .intro{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:44px}
+  .intro h1{font-family:var(--display);font-weight:700;font-size:46px;margin:0}
+  .intro h1 span{color:var(--green)}
+  .intro p{margin:0;max-width:600px;font-size:18px;line-height:1.5;color:var(--muted)}
+  .phones{display:flex;gap:64px;justify-content:center}
+  figure{margin:0}
+  figcaption{margin-top:28px;text-align:center;font-size:16px;color:var(--muted)}
+
+  .phone{width:393px;height:852px;border-radius:55px;position:relative;overflow:hidden;background:var(--paper);
+    box-shadow:0 0 0 9px #22201B,0 0 0 10.5px #5A5143,0 40px 70px -24px rgba(60,40,10,.45)}
+  .phone::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
+    background:radial-gradient(120% 80% at 50% 40%,transparent 60%,rgba(150,110,40,.10))}
+  .island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:126px;height:37px;border-radius:20px;background:#000;z-index:60}
+  .sb{position:absolute;top:0;left:0;right:0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:4px 30px 0 52px;z-index:55;color:var(--ink)}
+  .sb .t{font:700 17px/1 var(--ui)}
+  .sb svg{fill:currentColor}
+  .hi{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:var(--ink);z-index:60}
+  .scr{position:absolute;inset:0;padding-top:59px;z-index:2}
+  .ico{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+  .iconbtn{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--surface);border:1px solid var(--hair);color:var(--ink);font:700 18px var(--ui)}
+  .pattern{position:absolute;left:0;right:0;top:0;height:150px;opacity:.38;z-index:1;
+    -webkit-mask-image:linear-gradient(#000,transparent);mask-image:linear-gradient(#000 20%,transparent)}
+
+  /* ---------- Startseite (Inhaltsverzeichnis) ---------- */
+  .home{padding:0 20px}
+  .titlerow{display:flex;justify-content:space-between;align-items:center;height:62px;margin-top:2px}
+  .titlerow h2{font:700 34px var(--display);margin:0}
+  .search{margin-top:8px;height:52px;border-radius:14px;background:var(--surface);border:1px solid var(--hair);display:flex;align-items:center;gap:12px;padding:0 16px;color:var(--muted);font-size:18px}
+  .mark{position:relative;margin-top:18px;background:var(--surface);border:1px solid var(--hair);border-radius:16px;padding:16px 18px 16px;box-shadow:0 6px 18px -12px rgba(80,55,15,.35)}
+  .ribbon{position:absolute;right:26px;top:-6px;width:22px;height:62px;background:var(--green);clip-path:polygon(0 0,100% 0,100% 100%,50% 82%,0 100%)}
+  .ribbon::after{content:"";position:absolute;left:3px;right:3px;top:0;bottom:14px;border-left:1px solid rgba(217,192,138,.55);border-right:1px solid rgba(217,192,138,.55)}
+  .mark h3{margin:0;font:700 23px var(--display)}
+  .mark .sub{font-size:17px;color:var(--muted);margin-top:2px}
+  .mark .ar{font:700 26px/1.6 var(--arabic);margin-top:2px}
+  .mark .open{margin-top:10px;height:50px;border-radius:12px;background:var(--green);color:var(--on-green);display:flex;align-items:center;justify-content:center;gap:10px;font:700 18px var(--ui)}
+  .rule{display:flex;align-items:center;gap:10px;margin:22px 0 6px;font:700 19px var(--display)}
+  .rule::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--gold),transparent)}
+  .row{display:flex;align-items:center;gap:14px;min-height:72px;border-bottom:1px solid var(--hair)}
+  .star{width:44px;height:44px;flex:none;display:grid;place-items:center;background:var(--star) center/contain no-repeat;font:700 16px var(--ui);color:var(--ink)}
+  .row .nm{flex:1;min-width:0}
+  .row .nm b{display:block;font:700 18px/1.25 var(--ui)}
+  .row .nm span{font-size:16px;color:var(--muted)}
+  .row .rt{text-align:right}
+  .row .rt .ar{display:block;font:700 24px/1.4 var(--arabic)}
+  .row .rt small{font-size:14px;color:var(--muted)}
+  .often{display:flex;gap:8px;margin-top:10px}
+  .often span{flex:1;height:68px;border-radius:12px;border:1px solid var(--hair);background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font:700 16px var(--ui)}
+  .often i{font:700 20px/1.5 var(--arabic);font-style:normal;color:var(--green)}
+
+  /* ---------- Kopf Sure ---------- */
+  .nav{display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 16px}
+  .nav .tt{font:700 19px var(--display)}
+  .seg{margin:6px 16px 0;height:50px;border-radius:14px;background:var(--paper-deep);display:grid;grid-template-columns:repeat(3,1fr);padding:4px;border:1px solid var(--hair)}
+  .seg span{display:grid;place-items:center;border-radius:10px;font:500 18px var(--ui);color:var(--muted)}
+  .seg .on{background:var(--green);color:var(--on-green);font-weight:700}
+
+  /* Mushaf-Seite mit doppelter Goldlinie – die Signatur */
+  .folio{position:absolute;left:12px;right:12px;top:186px;bottom:-20px;border:1.5px solid var(--gold);border-radius:6px;
+    box-shadow:inset 0 0 0 4px var(--paper),inset 0 0 0 5px var(--gold-l);background:var(--surface);padding:14px 14px 0}
+  .cart{display:block;width:100%;height:auto}
+  .q{font-family:var(--quran);direction:rtl;text-align:justify;text-align-last:start;font-size:30px;line-height:2.1;margin:6px 4px 0;color:var(--ink)}
+  .vm{display:inline-grid;place-items:center;width:36px;height:36px;background:var(--star) center/contain no-repeat;font:700 16px/1 var(--arabic);color:var(--ink);vertical-align:middle;position:relative;top:-3px;margin:0 2px}
+  .bottombar{position:absolute;left:0;right:0;bottom:0;height:120px;background:linear-gradient(rgba(251,246,234,0),var(--surface) 35%);z-index:20;display:flex;align-items:flex-start;justify-content:center;padding:28px 24px 0}
+  .bigbtn{width:100%;height:58px;border-radius:14px;background:var(--green);color:var(--on-green);display:flex;align-items:center;justify-content:center;gap:10px;font:700 19px var(--ui);box-shadow:0 8px 20px -10px rgba(31,77,58,.7),inset 0 0 0 1px rgba(217,192,138,.35)}
+
+  /* ---------- Üben ---------- */
+  .w-ok{color:var(--correct)}
+  .w-bad{color:var(--wrong);background:linear-gradient(var(--wrong-soft),var(--wrong-soft)) no-repeat 0 60%/100% 58%;padding:0 5px;text-decoration:underline solid 2.5px;text-underline-offset:15px;text-decoration-skip-ink:none}
+  .w-miss{color:var(--missing);text-decoration:underline dotted 3px;text-underline-offset:15px;text-decoration-skip-ink:none}
+  .w-hid{color:transparent;background:linear-gradient(var(--hidden),var(--hidden)) no-repeat 0 60%/100% 56%;padding:0 4px;
+    background-image:repeating-linear-gradient(135deg,rgba(176,138,62,.22) 0 1px,transparent 1px 6px),linear-gradient(var(--hidden),var(--hidden));background-size:100% 56%;background-position:0 60%;background-repeat:no-repeat}
+  .notes{margin:6px 4px 0;border-top:1px solid var(--hair)}
+  .note{display:flex;align-items:center;gap:10px;min-height:56px;border-bottom:1px solid var(--hair);font-size:17px;line-height:1.3}
+  .note .tag{flex:none;font:700 14px var(--ui);padding:3px 8px;border-radius:6px}
+  .note bdi{font:700 21px/1 var(--arabic)}
+  .note .play{margin-left:auto;width:48px;height:48px;border-radius:12px;display:grid;place-items:center;border:1px solid var(--hair);color:var(--green);flex:none}
+  .recbar{position:absolute;left:0;right:0;bottom:0;height:176px;background:var(--paper);border-top:1px solid var(--hair);z-index:20;display:flex;align-items:flex-start;justify-content:space-between;padding:18px 30px 0}
+  .side{width:76px;display:flex;flex-direction:column;align-items:center;gap:6px;font:500 15px var(--ui);color:var(--muted);padding-top:16px}
+  .mic{display:flex;flex-direction:column;align-items:center;gap:8px}
+  .mic .b{width:84px;height:84px;border-radius:50%;background:var(--green);color:var(--on-green);display:grid;place-items:center;
+    box-shadow:0 0 0 4px var(--paper),0 0 0 5.5px var(--gold),0 12px 24px -8px rgba(31,77,58,.6)}
+  .mic .b .ico{width:34px;height:34px;stroke-width:2}
+  .mic span{font:700 17px var(--ui);margin-top:4px}
+
+  /* ---------- Spezifikation ---------- */
+  .spec{margin-top:72px;display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:28px}
+  .card{background:var(--surface);border:1px solid var(--hair);border-radius:18px;padding:26px 28px}
+  .card h4{margin:0 0 18px;font:700 25px var(--display)}
+  .sw{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .sw div{font-size:14px;color:var(--muted);line-height:1.35}
+  .sw i{display:block;height:52px;border-radius:10px;margin-bottom:8px;border:1px solid rgba(0,0,0,.08)}
+  .sw b{display:block;color:var(--ink);font-weight:700;font-size:15px}
+  .ty{display:grid;grid-template-columns:auto 1fr;gap:12px 18px;align-items:baseline;font-size:16px;color:var(--muted)}
+  .ty b{color:var(--ink)}
+  .legend{display:grid;grid-template-columns:96px 1fr;gap:6px 16px;align-items:center}
+  .legend .q{font-size:28px;line-height:1.9;text-align:center;margin:0}
+  .legend div{font-size:16px;color:var(--muted)}
+  .legend div b{color:var(--ink)}
+  .counter{margin-top:18px;padding-top:16px;border-top:1px solid var(--hair);font-size:16px;line-height:1.55;color:var(--muted)}
+  .counter b{color:var(--ink)}
+  .chip{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin:0 3px 0 6px;border:1px solid rgba(0,0,0,.25)}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="intro">
+    <h1>C · <span>Mushaf</span></h1>
+    <p>Wie ein gedruckter Mushaf aus Medina, den man gern in die Hand nimmt: warmes Papier, Einband-Grün, Blattgold, ein Seitenrahmen mit doppelter Linie und illuminierte Sure-Köpfe. Vertraut, würdevoll, zeitlos.</p>
+  </header>
+
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <symbol id="sbar" viewBox="0 0 76 13">
+        <g><rect x="0" y="8" width="3" height="4.5" rx="1"/><rect x="5" y="5.5" width="3" height="7" rx="1"/><rect x="10" y="3" width="3" height="9.5" rx="1"/><rect x="15" y="0.5" width="3" height="12" rx="1"/></g>
+        <path transform="translate(24 0.5)" d="M8 2.6c2.3 0 4.4.9 6 2.4l1.2-1.2A10.2 10.2 0 0 0 8 .9 10.2 10.2 0 0 0 .8 3.8L2 5a8.4 8.4 0 0 1 6-2.4Zm0 3.4c1.4 0 2.7.5 3.6 1.4l1.2-1.2A6.8 6.8 0 0 0 8 4.3a6.8 6.8 0 0 0-4.8 1.9l1.2 1.2C5.3 6.5 6.6 6 8 6Zm0 3.4c.5 0 1 .2 1.3.5L8 11.3 6.7 9.9c.3-.3.8-.5 1.3-.5Z"/>
+        <g transform="translate(46 0)"><rect x=".5" y=".5" width="24" height="12" rx="3.6" fill="none" stroke="currentColor" opacity=".45"/><rect x="2" y="2" width="21" height="9" rx="2.2"/><path d="M26.2 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2Z" opacity=".45"/></g>
+      </symbol>
+      <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor"/></symbol>
+      <pattern id="khatam" width="44" height="44" patternUnits="userSpaceOnUse">
+        <polygon transform="translate(4 4)" points="18.00,2.00 22.67,6.73 29.31,6.69 29.27,13.33 34.00,18.00 29.27,22.67 29.31,29.31 22.67,29.27 18.00,34.00 13.33,29.27 6.69,29.31 6.73,22.67 2.00,18.00 6.73,13.33 6.69,6.69 13.33,6.73" fill="none" stroke="#B08A3E" stroke-width=".8"/>
+        <path d="M0 0l4 4M44 0l-4 4M0 44l4-4M44 44l-4-4" stroke="#B08A3E" stroke-width=".8"/>
+      </pattern>
+      <!-- Illuminierter Sure-Kopf -->
+      <symbol id="cartouche" viewBox="0 0 341 78">
+        <rect x=".75" y=".75" width="339.5" height="76.5" rx="4" fill="#EFE3C6" stroke="#B08A3E" stroke-width="1.5"/>
+        <rect x="5" y="5" width="331" height="68" rx="2" fill="url(#khatam)" stroke="#D9C08A"/>
+        <rect x="5" y="5" width="331" height="68" rx="2" fill="#1F4D3A" fill-opacity=".09"/>
+        <path d="M70 39c0-17 14-28 30-28h141c16 0 30 11 30 28s-14 28-30 28H100c-16 0-30-11-30-28Z" fill="#FBF6EA" stroke="#B08A3E" stroke-width="1.4"/>
+        <path d="M76 39c0-14 11.5-23.5 25-23.5h139c13.5 0 25 9.5 25 23.5s-11.5 23.5-25 23.5H101C87.5 62.5 76 53 76 39Z" fill="none" stroke="#27466E" stroke-opacity=".55" stroke-width=".8"/>
+        <g transform="translate(21 21)"><polygon points="18.00,2.00 22.67,6.73 29.31,6.69 29.27,13.33 34.00,18.00 29.27,22.67 29.31,29.31 22.67,29.27 18.00,34.00 13.33,29.27 6.69,29.31 6.73,22.67 2.00,18.00 6.73,13.33 6.69,6.69 13.33,6.73" fill="#1F4D3A" stroke="#B08A3E" stroke-width="1.2"/><circle cx="18" cy="18" r="5" fill="#D9C08A"/></g>
+        <g transform="translate(284 21)"><polygon points="18.00,2.00 22.67,6.73 29.31,6.69 29.27,13.33 34.00,18.00 29.27,22.67 29.31,29.31 22.67,29.27 18.00,34.00 13.33,29.27 6.69,29.31 6.73,22.67 2.00,18.00 6.73,13.33 6.69,6.69 13.33,6.73" fill="#1F4D3A" stroke="#B08A3E" stroke-width="1.2"/><circle cx="18" cy="18" r="5" fill="#D9C08A"/></g>
+        <text x="170.5" y="50" text-anchor="middle" font-family="Amiri" font-weight="700" font-size="27" fill="#1D1813" direction="rtl">سورة الفاتحة</text>
+      </symbol>
+    </defs>
+  </svg>
+
+  <div class="phones">
+    <!-- ============ 1 STARTSEITE ============ -->
+    <figure>
+      <div class="phone">
+        <div class="island"></div>
+        <div class="sb"><span class="t">9:41</span><svg width="76" height="13"><use href="#sbar"/></svg></div>
+        <svg class="pattern" width="393" height="150"><rect width="393" height="150" fill="url(#khatam)"/></svg>
+        <div class="scr">
+          <div class="home">
+            <div class="titlerow">
+              <h2>Suren</h2>
+              <div class="iconbtn" aria-label="Einstellungen"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></div>
+            </div>
+            <div class="search"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>Sure suchen – Name oder Nummer</div>
+
+            <div class="mark">
+              <div class="ribbon"></div>
+              <h3>Al-Kahf, Vers 12</h3>
+              <div class="sub">Die Höhle · Juz 15 · dein Lesezeichen</div>
+              <div class="open"><svg class="ico" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7.5 4.5 4 4.5v13c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2v-13c-3.5 0-6 .5-8 2Z"/><path d="M12 6.5v13"/></svg>Aufschlagen</div>
+            </div>
+
+            <div class="rule">Oft gelesen</div>
+            <div class="often"><span><i>يس</i>Ya-Sin</span><span><i>الملك</i>Al-Mulk</span><span><i>الإخلاص</i>Al-Ikhlas</span></div>
+
+            <div class="rule">Alle 114 Suren</div>
+            <div class="row"><div class="star">1</div><div class="nm"><b>Al-Fatiha</b><span>Die Eröffnende · 7 Verse</span></div><div class="rt"><span class="ar">الفاتحة</span><small>Juz 1</small></div></div>
+            <div class="row"><div class="star">2</div><div class="nm"><b>Al-Baqara</b><span>Die Kuh · 286 Verse</span></div><div class="rt"><span class="ar">البقرة</span><small>Juz 1–3</small></div></div>
+            <div class="row"><div class="star">3</div><div class="nm"><b>Al-Imran</b><span>Die Sippe Imrans · 200 Verse</span></div><div class="rt"><span class="ar">آل عمران</span><small>Juz 3–4</small></div></div>
+            <div class="row"><div class="star">4</div><div class="nm"><b>An-Nisa</b><span>Die Frauen · 176 Verse</span></div><div class="rt"><span class="ar">النساء</span><small>Juz 4–6</small></div></div>
+            <div class="row"><div class="star">5</div><div class="nm"><b>Al-Maida</b><span>Der Tisch · 120 Verse</span></div><div class="rt"><span class="ar">المائدة</span><small>Juz 6–7</small></div></div>
+          </div>
+        </div>
+        <div style="position:absolute;left:0;right:0;bottom:0;height:90px;z-index:20;background:linear-gradient(rgba(244,236,218,0),var(--paper) 70%)"></div>
+        <div class="hi"></div>
+      </div>
+      <figcaption>Startseite · Suren</figcaption>
+    </figure>
+
+    <!-- ============ 2 LESEN ============ -->
+    <figure>
+      <div class="phone">
+        <div class="island"></div>
+        <div class="sb"><span class="t">9:41</span><svg width="76" height="13"><use href="#sbar"/></svg></div>
+        <div class="scr">
+          <div class="nav">
+            <div class="iconbtn" aria-label="Zurück"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div>
+            <div class="tt">Al-Fatiha · Die Eröffnende</div>
+            <div class="iconbtn" aria-label="Schriftgröße">Aa</div>
+          </div>
+          <div class="seg"><span class="on">Lesen</span><span>Üben</span><span>Auswendig</span></div>
+          <div class="folio">
+            <svg class="cart" viewBox="0 0 341 78"><use href="#cartouche"/></svg>
+            <p class="q">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ <span class="vm">١</span> ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ <span class="vm">٢</span> ٱلرَّحْمَٰنِ ٱلرَّحِيمِ <span class="vm">٣</span> مَٰلِكِ يَوْمِ ٱلدِّينِ <span class="vm">٤</span> إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ <span class="vm">٥</span> ٱهْدِنَا ٱلصِّرَٰطَ ٱلْمُسْتَقِيمَ <span class="vm">٦</span> صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ <span class="vm">٧</span></p>
+          </div>
+        </div>
+        <div class="bottombar"><div class="bigbtn"><svg class="ico" viewBox="0 0 24 24"><use href="#mic"/></svg>Rezitieren üben</div></div>
+        <div class="hi"></div>
+      </div>
+      <figcaption>Lesen · Al-Fatiha (fließend wie im Mushaf)</figcaption>
+    </figure>
+
+    <!-- ============ 3 ÜBEN ============ -->
+    <figure>
+      <div class="phone">
+        <div class="island"></div>
+        <div class="sb"><span class="t">9:43</span><svg width="76" height="13"><use href="#sbar"/></svg></div>
+        <div class="scr">
+          <div class="nav">
+            <div class="iconbtn" aria-label="Zurück"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div>
+            <div class="tt">Vers 1–4 · 11 von 13 richtig</div>
+            <div class="iconbtn" aria-label="Schriftgröße">Aa</div>
+          </div>
+          <div class="seg"><span>Lesen</span><span class="on">Üben</span><span>Auswendig</span></div>
+          <div class="folio" style="padding-top:8px">
+            <p class="q"><span class="w-ok">بِسْمِ</span> <span class="w-ok">ٱللَّهِ</span> <span class="w-ok">ٱلرَّحْمَٰنِ</span> <span class="w-ok">ٱلرَّحِيمِ</span> <span class="vm">١</span> <span class="w-ok">ٱلْحَمْدُ</span> <span class="w-ok">لِلَّهِ</span> <span class="w-bad">رَبِّ</span> <span class="w-ok">ٱلْعَٰلَمِينَ</span> <span class="vm">٢</span> <span class="w-ok">ٱلرَّحْمَٰنِ</span> <span class="w-ok">ٱلرَّحِيمِ</span> <span class="vm">٣</span> <span class="w-ok">مَٰلِكِ</span> <span class="w-miss">يَوْمِ</span> <span class="w-ok">ٱلدِّينِ</span> <span class="vm">٤</span></p>
+            <div class="notes">
+              <div class="note"><span class="tag" style="background:var(--wrong-soft);color:var(--wrong)">Falsch</span><span>Vers 2 · <bdi style="color:var(--wrong)">رَبِّ</bdi> klang anders</span><span class="play" aria-label="Anhören"><svg class="ico" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5Z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></span></div>
+              <div class="note"><span class="tag" style="background:var(--missing-soft);color:var(--missing)">Fehlt</span><span>Vers 4 · <bdi style="color:var(--missing)">يَوْمِ</bdi> ausgelassen</span><span class="play" aria-label="Anhören"><svg class="ico" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5Z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="recbar">
+          <div class="side"><div class="iconbtn"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div>Zurück</div>
+          <div class="mic"><div class="b"><svg class="ico" viewBox="0 0 24 24"><use href="#mic"/></svg></div><span>Nochmal rezitieren</span></div>
+          <div class="side"><div class="iconbtn"><svg class="ico" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></div>Weiter</div>
+        </div>
+        <div class="hi"></div>
+      </div>
+      <figcaption>Üben · Ergebnis nach dem Rezitieren</figcaption>
+    </figure>
+  </div>
+
+  <section class="spec">
+    <div class="card">
+      <h4>Farben</h4>
+      <div class="sw">
+        <div><i style="background:#F4ECDA"></i><b>Papier</b>#F4ECDA</div>
+        <div><i style="background:#1D1813"></i><b>Tinte</b>#1D1813</div>
+        <div><i style="background:#1F4D3A"></i><b>Einband-Grün</b>#1F4D3A</div>
+        <div><i style="background:#B08A3E"></i><b>Blattgold</b>#B08A3E</div>
+        <div><i style="background:#2D6B45"></i><b>Richtig</b>#2D6B45</div>
+        <div><i style="background:#B3261E"></i><b>Falsch</b>#B3261E</div>
+        <div><i style="background:#995A00"></i><b>Fehlt</b>#995A00</div>
+        <div><i style="background:#27466E"></i><b>Lapis (Zier)</b>#27466E</div>
+      </div>
+    </div>
+    <div class="card">
+      <h4>Schrift</h4>
+      <div class="ty">
+        <b>Koran</b><span>Amiri Quran 30 pt (24–44 einstellbar), Zeilenhöhe 2,1, Blocksatz</span>
+        <b>Titel</b><span><span style="font:700 19px var(--display);color:var(--ink)">Alegreya</span> 34 / 23 / 19 Bold – kalligrafische Wurzeln</span>
+        <b>Text</b><span>Alegreya Sans 18 Regular · 18 Bold · Zweittext 16 · min. 14 (Alegreya ist klein geschnitten, daher +1 pt)</span>
+        <b>Sure-Namen</b><span>Amiri 700, 19–27 pt</span>
+        <b>Lizenz</b><span>alle SIL Open Font License (Google Fonts)</span>
+      </div>
+    </div>
+    <div class="card">
+      <h4>Wort-Status</h4>
+      <div class="legend">
+        <p class="q"><span class="w-ok">ٱللَّهِ</span></p><div><b>Richtig</b> – Tintengrün</div>
+        <p class="q"><span class="w-bad">رَبِّ</span></p><div><b>Falsch</b> – Rot auf Rosé, unterstrichen, kurzer weicher Ton</div>
+        <p class="q"><span class="w-miss">يَوْمِ</span></p><div><b>Fehlt</b> – Ocker, gepunktet</div>
+        <p class="q"><span class="w-hid">ٱلدِّينِ</span></p><div><b>Verdeckt</b> (Auswendig) – schraffierte Papierfläche</div>
+      </div>
+      <div class="counter"><b>Nacht-Variante:</b> Grund<i class="chip" style="background:#16130E"></i>#16130E · Seite #201B14 · Tinte #EEE4CF · Gold<i class="chip" style="background:#CDAE6C"></i>#CDAE6C · Grün #8CBF9E · Falsch #FF8A7A · Fehlt #EDB45A</div>
+    </div>
+  </section>
+</div>
+</body>
+</html>
