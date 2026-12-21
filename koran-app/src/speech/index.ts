@@ -1,0 +1,50 @@
+/**
+ * Öffentliche Schnittstelle der Spracherkennung (Task 4).
+ * Alles hier ist sicher importierbar in Expo Go, Web und Jest – native Module
+ * (whisper.rn, expo-audio, expo-file-system) werden erst bei Bedarf geladen.
+ */
+export { MODEL, type ModelSpec } from './modelConfig';
+export {
+  decideModelState,
+  downloadProgress,
+  isModelPublished,
+  verifyDownloadedFile,
+  MESSAGES as MODEL_MESSAGES,
+  type FileProbe,
+  type ModelDecision,
+  type ModelFilesProbe,
+  type VerifyResult,
+} from './modelLogic';
+export { isSpeechSupported, unsupportedReason, UNSUPPORTED_MESSAGES } from './support';
+export {
+  cancelDownload,
+  deleteModel,
+  downloadModel,
+  getModelState,
+  useModelState,
+  MODELS_DIR,
+} from './model';
+export {
+  deleteRecording,
+  meteringToLevel,
+  openAppSettings,
+  useRecitationRecorder,
+  MAX_RECORDING_MS,
+  RECORDER_MESSAGES,
+  RECORDING_OPTIONS,
+  type MicPermission,
+  type RecitationRecorder,
+  type RecitationRecorderOptions,
+  type RecorderStatus,
+} from './recorder';
+export {
+  releaseWhisper,
+  transcribe,
+  CONTEXT_OPTIONS,
+  MIN_AUDIO_MS,
+  TRANSCRIBE_OPTIONS,
+  WHISPER_MESSAGES,
+  type TranscribeOverrides,
+  type WhisperTranscribeOptions,
+} from './whisper';
+export { cleanTranscript } from './transcriptFilter';

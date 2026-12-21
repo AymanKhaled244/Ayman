@@ -9,7 +9,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.aymankhaled.koranapp",
-      "deploymentTarget": "15.1",
+      "deploymentTarget": "16.4",
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Die App hört deiner Rezitation zu, um Fehler zu erkennen. Die Aufnahme bleibt auf deinem iPhone.",
         "ITSAppUsesNonExemptEncryption": false
@@ -34,12 +34,15 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Die App hört deiner Rezitation zu, um Fehler zu erkennen. Die Aufnahme bleibt auf deinem Gerät."
+          "microphonePermission": "Die App hört deiner Rezitation zu, um Fehler zu erkennen. Die Aufnahme bleibt auf deinem iPhone.",
+          "recordAudioAndroid": true,
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-asset"
     ],
-    "scheme": "koranapp",
-    "newArchEnabled": true
+    "scheme": "koranapp"
   }
 }
