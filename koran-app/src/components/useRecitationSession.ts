@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 
 import { getRefWords } from '@/quran';
-import { alignRecitation, cleanTranscript } from '@/recitation';
+import { cleanTranscript, evaluateRecitation } from '@/recitation';
 import { deleteRecording, transcribe, useRecitationRecorder } from '@/speech';
 import {
   INITIAL_SESSION,
@@ -126,7 +126,14 @@ export function useRecitationSession({
       }
       const heard = text.split(/\s+/).length;
       const to = pickVerseWindow(counts, from, heard);
-      const result = alignRecitation(getRefWords(s, from, to), text);
+      // evaluateRecitation: entfernt eine vorangestellte Basmala und erkennt
+      // Halluzinationen bei Stille ("nichts erkannt").
+      const evaluation = evaluateRecitation(getRefWords(s, from, to), text);
+      if (evaluation.nothingRecognized) {
+        dispatch({ type: 'EMPTY' });
+        return;
+      }
+      const { cleanedTranscript: _t, nothingRecognized: _n, ...result } = evaluation;
       dispatch({ type: 'RESULT', result, transcript: text, startVerse: from });
     })()
       .catch((e: unknown) => {
