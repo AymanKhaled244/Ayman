@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "Koran-App",
+    "slug": "koran-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.aymankhaled.koranapp",
+      "deploymentTarget": "15.1",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Die App hört deiner Rezitation zu, um Fehler zu erkennen. Die Aufnahme bleibt auf deinem iPhone.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.aymankhaled.koranapp"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Die App hört deiner Rezitation zu, um Fehler zu erkennen. Die Aufnahme bleibt auf deinem Gerät."
+        }
+      ],
+      "expo-status-bar"
+    ],
+    "scheme": "koranapp",
+    "newArchEnabled": true
+  }
+}

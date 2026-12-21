@@ -1,0 +1,69 @@
+/**
+ * Gemeinsame Typen ("Vertrag") zwischen allen Teilen der App.
+ * Änderungen hier betreffen alle Module – nur bewusst ändern.
+ */
+
+/** Infos zu einer Sure (aus Tanzil-Metadaten). */
+export interface SurahInfo {
+  /** 1..114 */
+  number: number;
+  /** Arabischer Name, z. B. "الفاتحة" */
+  nameArabic: string;
+  /** Umschrift, z. B. "Al-Fatiha" */
+  nameTransliterated: string;
+  /** Deutsche Bedeutung, z. B. "Die Eröffnende" */
+  nameGerman: string;
+  /** Anzahl Verse */
+  verseCount: number;
+  /** "meccan" | "medinan" */
+  revelation: 'meccan' | 'medinan';
+}
+
+/** Ein Wort aus dem Soll-Text, mit Position. */
+export interface RefWord {
+  surah: number;
+  verse: number;
+  /** 0-basierter Index des Wortes innerhalb des Verses */
+  wordIndex: number;
+  /** Original-Uthmani-Text (für die Anzeige, nie verändern) */
+  display: string;
+}
+
+/** Ergebnis pro Soll-Wort nach dem Vergleich. */
+export type WordStatus =
+  | 'correct' // richtig rezitiert
+  | 'wrong' // ein anderes Wort wurde gesagt
+  | 'missing' // übersprungen (innerhalb des rezitierten Bereichs)
+  | 'pending'; // noch nicht erreicht (nach dem Ende der Rezitation)
+
+export interface WordResult extends RefWord {
+  status: WordStatus;
+  /** Was die Erkennung an dieser Stelle gehört hat (bei 'wrong') */
+  heard?: string;
+}
+
+export interface AlignmentResult {
+  words: WordResult[];
+  /** Wörter, die gesagt wurden, aber im Soll-Text nicht vorkommen */
+  extraWords: string[];
+  /** Anzahl Soll-Wörter im rezitierten Bereich (correct+wrong+missing) */
+  recitedCount: number;
+  /** Anzahl 'correct' */
+  correctCount: number;
+}
+
+/** Zustand des Spracherkennungs-Modells auf dem Gerät. */
+export type ModelState =
+  | { kind: 'unsupported'; reason: string } // z. B. Expo Go oder Web
+  | { kind: 'missing' }
+  | { kind: 'downloading'; progress: number } // 0..1
+  | { kind: 'ready'; path: string }
+  | { kind: 'error'; message: string };
+
+export type ThemePreference = 'system' | 'light' | 'dark';
+
+export interface Settings {
+  /** Faktor für die Koran-Schrift, 0.8 .. 2.0, Standard 1.0 */
+  fontScale: number;
+  theme: ThemePreference;
+}
