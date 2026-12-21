@@ -153,3 +153,53 @@ export function findSplitPoint(
   for (let f = first + 1; f <= last; f++) if (rms[f] < rms[best]) best = f;
   return best * FRAME_SAMPLES;
 }
+
+/** Längere Stücke als das zerlegt die genaue Auswertung (Whisper-Fenster = 30 s). */
+export const CHUNK_MAX_MS = 28_000;
+/** Ein Stück ist mindestens so lang (außer dem letzten). */
+export const CHUNK_MIN_MS = 10_000;
+/** Das letzte Stück ist mindestens so lang. */
+export const CHUNK_TAIL_MIN_MS = 3_000;
+/** Glättung der Lautstärke vor der Schnittsuche (15 Rahmen à 20 ms). */
+const SMOOTH_FRAMES = 15;
+
+/**
+ * Zerlegt eine lange Aufnahme in Stücke von höchstens 28 s, jeweils an der
+ * leisesten Stelle (über 300 ms geglättet) zwischen 10 s und 28 s nach dem
+ * Stückanfang und mindestens 3 s vor dem Ende. Grund (Modell-Bericht Task 3):
+ * Die Koran-Modelle erzeugen keine Zeitmarken, volle 30-s-Fenster gelten in
+ * whisper.cpp dann als „fehlgeschlagen“ → 3–4× langsamer und ungenauer.
+ * Ergebnis: Liste von [start, ende) in Samples, lückenlos.
+ */
+export function planChunks(samples: Int16Array): Array<[number, number]> {
+  const total = samples.length;
+  const max = msToSamples(CHUNK_MAX_MS);
+  if (total <= max) return [[0, total]];
+
+  const rms = frameRms(samples);
+  const smooth = new Float32Array(rms.length);
+  const half = Math.floor(SMOOTH_FRAMES / 2);
+  let sum = 0;
+  let lo = 0;
+  let hi = -1;
+  for (let f = 0; f < rms.length; f++) {
+    const want = Math.min(rms.length - 1, f + half);
+    while (hi < want) sum += rms[++hi];
+    while (lo < f - half) sum -= rms[lo++];
+    smooth[f] = sum / (hi - lo + 1);
+  }
+
+  const out: Array<[number, number]> = [];
+  let start = 0;
+  while (total - start > max) {
+    const first = Math.ceil((start + msToSamples(CHUNK_MIN_MS)) / FRAME_SAMPLES);
+    const last = Math.floor(Math.min(start + max, total - msToSamples(CHUNK_TAIL_MIN_MS)) / FRAME_SAMPLES);
+    let best = first;
+    for (let f = first + 1; f <= last; f++) if (smooth[f] < smooth[best]) best = f;
+    const cut = Math.min(total, best * FRAME_SAMPLES);
+    out.push([start, cut]);
+    start = cut;
+  }
+  out.push([start, total]);
+  return out;
+}

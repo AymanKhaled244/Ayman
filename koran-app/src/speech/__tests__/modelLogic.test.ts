@@ -20,6 +20,7 @@ const PUBLISHED: ModelSpec = {
   displayName: 'Test',
   license: 'Apache-2.0',
   sourceUrl: 'https://huggingface.co/x',
+  credit: 'Test',
 };
 
 const DIR = 'file:///docs/models/';

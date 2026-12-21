@@ -3,7 +3,14 @@
  * Alles hier ist sicher importierbar in Expo Go, Web und Jest – native Module
  * (whisper.rn, expo-audio, expo-file-system) werden erst bei Bedarf geladen.
  */
-export { MODEL, type ModelSpec } from './modelConfig';
+export {
+  chooseModelTier,
+  MODEL,
+  MODEL_TIER,
+  MODELS,
+  type ModelSpec,
+  type ModelTier,
+} from './modelConfig';
 export {
   decideModelState,
   downloadProgress,
@@ -43,12 +50,12 @@ export {
   releaseWhisper,
   transcribe,
   transcribePcm,
+  joinSegments,
   LIVE_TRANSCRIBE_OPTIONS,
   CONTEXT_OPTIONS,
   MIN_AUDIO_MS,
   TRANSCRIBE_OPTIONS,
   WHISPER_MESSAGES,
-  type TranscribeOverrides,
   type WhisperTranscribeOptions,
 } from './whisper';
 export { cleanTranscript } from './transcriptFilter';

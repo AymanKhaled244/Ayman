@@ -17,4 +17,16 @@ Diese App nutzt Inhalte und Werkzeuge anderer. Danke an alle, die sie frei zur V
 
 ## Spracherkennungs-Modell
 
-- Wird in Task 3 festgelegt (Apache-2.0).
+Die App lädt beim ersten Start eines von zwei Modellen (je nach iPhone). Beide wurden
+ins ggml-Format für whisper.cpp umgewandelt und quantisiert (q5_0 bzw. q8_0), sonst
+unverändert. Auswahl und Messwerte: `tools/model/REPORT.md`.
+
+- **whisper-turbo-quran** von Tarık İsmet Alkan – <https://huggingface.co/baristiran/whisper-turbo-quran>
+  - Lizenz: Apache-2.0 – Basis: OpenAI Whisper large-v3-turbo (MIT)
+  - Datei in der App: `quran-turbo-q5_0-v1.bin`, SHA-256 `fa0f8952dd2c9439ac2fad2edb4d9112cb15f200c6d2773944e24740275e56d1`
+- **whisper-small-ar-quran-mix-norm** von deepdml – <https://huggingface.co/deepdml/whisper-small-ar-quran-mix-norm>
+  - Lizenz: Apache-2.0 – Basis: OpenAI Whisper small (MIT)
+  - Datei in der App: `quran-small-q8_0-v1.bin`, SHA-256 `c78565da1a3c7747f80ecb744acde6a59c17ca63f47c066cdb434a1b18cdf89c`
+- **whisper.cpp / whisper.rn** – MIT
+
+Apache-2.0: <https://www.apache.org/licenses/LICENSE-2.0>

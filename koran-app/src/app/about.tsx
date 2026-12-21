@@ -52,7 +52,7 @@ export default function AboutScreen() {
           <Source title="Schrift" text="Amiri Quran von Khaled Hosny, SIL Open Font License 1.1." />
           <Source
             title="Spracherkennung"
-            text={`${MODEL.displayName}\nLizenz: ${MODEL.license}`}
+            text={`${MODEL.displayName}: ${MODEL.credit}.`}
             link={MODEL.sourceUrl}
             linkLabel="Quelle des Modells öffnen"
           />

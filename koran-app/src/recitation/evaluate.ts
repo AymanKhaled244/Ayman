@@ -42,6 +42,25 @@ function stripLeadingBasmala(reference: RefWord[], cleaned: string, threshold: n
     .join(' ');
 }
 
+/**
+ * Al-Fatiha: die Spracherkennung lässt die Basmala (1:1) oft weg, wenn direkt
+ * danach weiterrezitiert wird. Fehlt also NUR Vers 1:1 komplett und der Rest
+ * wurde erkannt, wird 1:1 nicht als Fehler markiert, sondern neutral gelassen.
+ */
+function forgiveDroppedFatihaBasmala(result: AlignmentResult): AlignmentResult {
+  const words = result.words;
+  const verse1 = words.filter((w) => w.surah === 1 && w.verse === 1);
+  if (verse1.length === 0 || verse1.length === words.length) return result;
+  if (!verse1.every((w) => w.status === 'missing')) return result;
+  const laterCorrect = words.some((w) => !(w.surah === 1 && w.verse === 1) && w.status === 'correct');
+  if (!laterCorrect) return result;
+  return {
+    ...result,
+    words: words.map((w) => (w.surah === 1 && w.verse === 1 ? { ...w, status: 'pending' as const } : w)),
+    recitedCount: result.recitedCount - verse1.length,
+  };
+}
+
 /** `cleanTranscript` + `alignRecitation` in one call. */
 export function evaluateRecitation(
   reference: RefWord[],
@@ -50,7 +69,7 @@ export function evaluateRecitation(
 ): RecitationEvaluation {
   const threshold = options?.threshold ?? WORD_MATCH_THRESHOLD;
   const cleanedTranscript = stripLeadingBasmala(reference, cleanTranscript(rawTranscript), threshold);
-  const result = alignRecitation(reference, cleanedTranscript, options);
+  const result = forgiveDroppedFatihaBasmala(alignRecitation(reference, cleanedTranscript, options));
   const wordCount = tokenize(cleanedTranscript).length;
   const nothingRecognized =
     wordCount === 0 || (result.correctCount === 0 && wordCount <= NOTHING_RECOGNIZED_MAX_WORDS);

@@ -121,3 +121,48 @@ describe('silence detection', () => {
     expect(split / 16).toBeLessThanOrEqual(3100);
   });
 });
+
+describe('planChunks', () => {
+  const { planChunks, msToSamples } = require('../pcm') as typeof import('../pcm');
+  const tone = (ms: number, amp: number) => {
+    const n = msToSamples(ms);
+    const a = new Int16Array(n);
+    for (let i = 0; i < n; i++) a[i] = Math.round(amp * Math.sin(i / 3));
+    return a;
+  };
+  const join = (...parts: Int16Array[]) => {
+    const out = new Int16Array(parts.reduce((s, p) => s + p.length, 0));
+    let at = 0;
+    for (const p of parts) {
+      out.set(p, at);
+      at += p.length;
+    }
+    return out;
+  };
+
+  it('lässt kurze Aufnahmen ganz', () => {
+    expect(planChunks(tone(20_000, 3000))).toEqual([[0, msToSamples(20_000)]]);
+  });
+
+  it('schneidet in der Pause und hält jedes Stück ≤ 28 s', () => {
+    const s = join(tone(18_000, 3000), tone(1_000, 0), tone(25_000, 3000));
+    const chunks = planChunks(s);
+    expect(chunks.length).toBe(2);
+    const cut = chunks[0][1];
+    expect(cut).toBeGreaterThan(msToSamples(18_000));
+    expect(cut).toBeLessThan(msToSamples(19_000));
+    expect(chunks[1]).toEqual([cut, s.length]);
+  });
+
+  it('zerlegt ganz ohne Pause trotzdem lückenlos in Stücke ≤ 28 s', () => {
+    const s = tone(95_000, 3000);
+    const chunks = planChunks(s);
+    expect(chunks[0][0]).toBe(0);
+    expect(chunks[chunks.length - 1][1]).toBe(s.length);
+    for (let i = 0; i < chunks.length; i++) {
+      const [a, b] = chunks[i];
+      expect(b - a).toBeLessThanOrEqual(msToSamples(28_000));
+      if (i > 0) expect(a).toBe(chunks[i - 1][1]);
+    }
+  });
+});

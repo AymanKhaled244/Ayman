@@ -6,6 +6,8 @@
  * Die Aufnahme verlässt nie das Gerät.
  */
 import { isSpeechSupported, unsupportedReason } from './support';
+import { createGrowingWavReader } from './liveAudio';
+import { isAllSilence, msToSamples, planChunks } from './pcm';
 import { cleanTranscript } from './transcriptFilter';
 
 // Laut Bauplan auch hier verfügbar (eigentlich in support.ts).
@@ -78,25 +80,25 @@ interface WhisperModule {
 }
 
 /**
- * Optionen für `whisperContext.transcribe`. Der Orchestrator stimmt sie anhand
- * des Modell-Berichts (Task 3) ab. Geschwindigkeit ist in V1 zweitrangig →
- * Beam-Search für bessere Genauigkeit.
+ * Optionen für die genaue Auswertung nach dem Stopp. Werte aus dem Modell-Bericht
+ * (tools/model/REPORT.md): Greedy war genauso gut wie Beam 5 (1,2 % vs. 1,5 %
+ * Wortfehler) und schneller. KEIN Start-Prompt – mit dem erwarteten Vers als Prompt
+ * brach die Genauigkeit ein (29 % Fehler), schon die Basmala als Prompt erzeugt
+ * bei Stille „الرحمن الرحمن …“. Temperatur-Wiederholungen bleiben an (Standard).
  */
 export const TRANSCRIBE_OPTIONS: Readonly<WhisperTranscribeOptions> = {
   language: 'ar',
   translate: false,
-  beamSize: 5,
-  bestOf: 5,
   temperature: 0,
   temperatureInc: 0.2,
+  maxLen: 0,
   tokenTimestamps: false,
   // maxThreads bewusst nicht gesetzt: whisper.rn wählt 2 (4 Kerne) bzw. 4 (mehr Kerne).
 };
 
 /**
- * Schnelle Einstellungen für die Live-Erkennung während der Aufnahme: Greedy statt
- * Beam-Search, keine Temperatur-Wiederholungen (die bei Stille sehr langsam werden).
- * Das Endergebnis nach dem Stopp nutzt weiter die genauen TRANSCRIBE_OPTIONS.
+ * Schnelle Einstellungen für die Live-Erkennung während der Aufnahme: keine
+ * Temperatur-Wiederholungen (die bei Stille sehr langsam werden).
  */
 export const LIVE_TRANSCRIBE_OPTIONS: Readonly<WhisperTranscribeOptions> = {
   language: 'ar',
@@ -104,8 +106,22 @@ export const LIVE_TRANSCRIBE_OPTIONS: Readonly<WhisperTranscribeOptions> = {
   temperature: 0,
   temperatureInc: 0,
   bestOf: 1,
+  maxLen: 0,
   tokenTimestamps: false,
 };
+
+/**
+ * Text aus den Segmenten zusammensetzen. NICHT `result.result` nutzen: whisper.rn
+ * klebt die Segmente ohne Leerzeichen aneinander, und bei den Koran-Modellen
+ * beginnen Segmente nicht immer mit Leerzeichen → „بِإِذْنِهِيَعْلَمُ“.
+ */
+export function joinSegments(result: Pick<WhisperTranscribeResult, 'result' | 'segments'>): string {
+  if (!Array.isArray(result.segments) || result.segments.length === 0) return result.result ?? '';
+  return result.segments
+    .map((seg) => (seg.text ?? '').trim())
+    .filter(Boolean)
+    .join(' ');
+}
 
 /** Optionen beim Laden des Modells. Metal (GPU) auf iOS; kein Core-ML-Encoder mitgeliefert. */
 export const CONTEXT_OPTIONS = {
@@ -114,6 +130,8 @@ export const CONTEXT_OPTIONS = {
   useFlashAttn: false,
 } as const;
 
+/** Lauter als das (Int16-RMS je 20 ms) wird in einer Aufnahme nie → „Nichts erkannt“. Sprache liegt meist > 1000. */
+export const TOO_QUIET_RMS = 300;
 /** Kürzere Aufnahmen werden gar nicht erst erkannt (Whisper halluziniert sonst). */
 export const MIN_AUDIO_MS = 600;
 /** iOS (AVAudioRecorder) schreibt einen bis zu 4 KB großen WAV-Kopf (inkl. FLLR-Füllblock). */
@@ -211,40 +229,54 @@ function isEmptyAudioError(error: unknown): boolean {
   return /missing data chunk|Invalid WAV file/i.test(message);
 }
 
-export interface TranscribeOverrides {
-  /** Optionaler Start-Prompt, z. B. die Basmala, um den Stil zu lenken. */
-  prompt?: string;
-}
-
 /**
  * Erkennt die Rezitation in einer WAV-Datei (16 kHz, mono, 16 bit).
+ * Lange Aufnahmen werden an Atempausen in Stücke ≤ 28 s zerlegt (siehe
+ * `planChunks`), jedes Stück einzeln erkannt und der Text zusammengefügt.
  * Gibt den bereinigten arabischen Text zurück; '' bedeutet "Nichts erkannt".
  * Wirft einen Fehler mit deutscher Meldung, wenn das Modell nicht lädt.
  */
-export function transcribe(
-  wavUri: string,
-  modelPath: string,
-  overrides?: TranscribeOverrides,
-): Promise<string> {
+export function transcribe(wavUri: string, modelPath: string): Promise<string> {
   return enqueue(async () => {
     loadWhisper(); // wirft mit deutscher Meldung, falls nicht unterstützt
 
     if (isRecordingTooShort(wavUri) === true) return '';
 
     const context = await getContext(modelPath);
-    const options: WhisperTranscribeOptions = { ...TRANSCRIBE_OPTIONS };
-    if (overrides?.prompt) options.prompt = overrides.prompt;
 
+    let samples: Int16Array;
     try {
-      const { promise } = context.transcribe(toNativePath(wavUri), options);
-      const result = await promise;
-      if (result.isAborted) return '';
-      return cleanTranscript(result.result);
+      const reader = createGrowingWavReader(wavUri);
+      try {
+        samples = await reader.readNew();
+      } finally {
+        reader.close();
+      }
+    } catch (error) {
+      if (__DEV__) console.warn('[speech] WAV lesen fehlgeschlagen', error);
+      throw new Error(WHISPER_MESSAGES.transcribeFailed);
+    }
+    if (samples.length < msToSamples(MIN_AUDIO_MS)) return '';
+    // Ganz leise Aufnahme → gar nicht erst erkennen (Whisper erfindet sonst Wörter).
+    if (isAllSilence(samples, TOO_QUIET_RMS)) return '';
+
+    const texts: string[] = [];
+    try {
+      for (const [start, end] of planChunks(samples)) {
+        const piece = samples.slice(start, end);
+        if (piece.length < msToSamples(MIN_AUDIO_MS)) continue;
+        const { promise } = context.transcribeData(piece.buffer, { ...TRANSCRIBE_OPTIONS });
+        const result = await promise;
+        if (result.isAborted) return '';
+        const text = cleanTranscript(joinSegments(result));
+        if (text) texts.push(text);
+      }
     } catch (error) {
       if (isEmptyAudioError(error)) return '';
       if (__DEV__) console.warn('[speech] transcribe fehlgeschlagen', error);
       throw new Error(WHISPER_MESSAGES.transcribeFailed);
     }
+    return texts.join(' ');
   });
 }
 
@@ -282,7 +314,7 @@ export function transcribePcm(samples: Int16Array, modelPath: string): Promise<s
       liveAbort = stop;
       const result = await promise;
       if (result.isAborted) return '';
-      return cleanTranscript(result.result);
+      return cleanTranscript(joinSegments(result));
     } catch (error) {
       if (__DEV__) console.warn('[speech] Live-Erkennung fehlgeschlagen', error);
       throw new Error(WHISPER_MESSAGES.transcribeFailed);

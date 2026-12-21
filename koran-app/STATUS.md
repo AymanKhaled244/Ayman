@@ -9,8 +9,14 @@
 - ✅ Wort-für-Wort-Abgleich (98 % Treffer auf echten Rezitationen)
 - ✅ Spracherkennung auf dem Gerät (Aufnahme, Modell-Download, whisper.rn)
 - ✅ Oberfläche: Suren-Liste, Lesen, Üben, Auswendig, Einstellungen, Über die App
-- ✅ 233 automatische Tests grün, iPhone-Paket baut fehlerfrei
-- 🔄 Läuft gerade: bestes Sprachmodell finden (auch große Modelle), Live-Rückmeldung beim Rezitieren mit sanftem Fehler-Ton, 3 Design-Richtungen zur Auswahl
+- ✅ Live-Rückmeldung beim Rezitieren: rot + sanfter Ton + leichte Vibration, Klang bei fehlerfreiem Vers
+- ✅ Bestes Sprachmodell gefunden (7 Koran-Modelle + große Modelle getestet, Bericht: `tools/model/REPORT.md`):
+  - Neuere iPhones (6+ GB Speicher, ab iPhone 13 Pro/14): **Whisper Turbo Koran**, 574 MB, ca. 1 % Wortfehler im Test
+  - iPhone 11/12/13: **Whisper Small Koran**, 264 MB, ca. 2 % Wortfehler – App wählt automatisch
+  - Echte Fehlerrate bei normalen Nutzern wird höher sein (Testdaten waren teils Trainingsdaten)
+- ✅ 314 automatische Tests grün (inkl. echter Modell-Ergebnisse), iPhone-Paket baut fehlerfrei
+- ⛔ Modell-Dateien noch nicht online: GitHub-Releases sind aus dieser Arbeitsumgebung gesperrt → Plan: Hugging Face (kostenlos, für Modelle gemacht). Dafür brauche ich ein Konto von dir.
+- 🔄 Wartet auf dich: Design-Richtung + Fehler-Ton
 
 ## Entscheidungen von Ayman
 - Genauigkeit vor Geschwindigkeit. Neue iPhones (14+) haben Vorrang, iPhone 11–13 nur „halbwegs benutzbar“.
@@ -18,10 +24,11 @@
 - Gratis für alle, Geld später.
 
 ## Was Ayman tun muss
-1. Design-Richtung auswählen (kommt gleich als Bilder)
-2. Fehler-Ton auswählen (kommt als Audio-Dateien)
-3. **Bald:** Apple-Developer-Konto (99 €/Jahr) – Anleitung folgt, sobald das Modell fertig ist
-4. **Bald:** Expo-Konto (gratis) – Anleitung folgt
+1. Design-Richtung auswählen (Bilder im Chat: A, B, C oder „C mit A als Nachtmodus“)
+2. Fehler-Ton auswählen (1, 2 oder 3)
+3. **Jetzt:** Hugging-Face-Konto anlegen (gratis), damit ich die Sprachmodelle hochladen kann – Anleitung im Chat
+4. **Bald:** Apple-Developer-Konto (99 €/Jahr) – Anleitung folgt, sobald das Modell fertig ist
+5. **Bald:** Expo-Konto (gratis) – Anleitung folgt
 
 ## Test-Ideen für Ayman (sobald die App auf dem iPhone ist)
 **Grundtest (10 Min.)**
@@ -45,8 +52,7 @@
 **Notieren:** Was war falsch markiert, obwohl richtig? (Wichtigster Fehler!) Screenshot + Sure/Vers aufschreiben.
 
 ## Nächste Schritte (Claude)
-- Modell-Ergebnisse auswerten, bestes Modell hochladen (GitHub Release)
-- Live-Rückmeldung + Fehler-Ton einbauen
+- Modelle auf Hugging Face hochladen (sobald Konto da), Link in `src/speech/modelConfig.ts` eintragen
 - Gewählte Design-Richtung umsetzen
 - Anleitung: App aufs iPhone (TestFlight)
 
@@ -54,3 +60,6 @@
 - Name + Logo (nicht „Tarteel“)
 - Vor App-Store-Einreichung: Modell nicht im iCloud-Backup speichern (Apple-Regel 2.23)
 - Android (Samsung) erst nach iPhone-Version
+- Auf echtem iPhone messen: Wie schnell ist das große Modell? Evtl. Grenze für „genau/schnell“ anpassen
+- Einstellung „Modell selbst wählen“ (genau/schnell)
+- Code-Aufräumen: `npm run lint` meldet 26 Stilfehler (React-Regeln zu `ref` im Render), App läuft trotzdem
