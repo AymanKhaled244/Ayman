@@ -4,6 +4,7 @@ import {
   clampFontScale,
   mergeSettings,
   parseSettings,
+  sameSettings,
   serializeSettings,
 } from '../settingsLogic';
 
@@ -36,20 +37,74 @@ describe('parseSettings', () => {
   });
 
   it('reads valid values and clamps out-of-range ones', () => {
-    expect(parseSettings('{"fontScale":1.5,"theme":"dark"}')).toEqual({ fontScale: 1.5, theme: 'dark' });
-    expect(parseSettings('{"fontScale":9,"theme":"purple"}')).toEqual({ fontScale: 2, theme: 'system' });
+    expect(parseSettings('{"fontScale":1.5,"theme":"dark"}')).toEqual({
+      ...DEFAULT_SETTINGS,
+      fontScale: 1.5,
+      theme: 'dark',
+    });
+    expect(parseSettings('{"fontScale":9,"theme":"purple"}')).toEqual({
+      ...DEFAULT_SETTINGS,
+      fontScale: 2,
+      theme: 'system',
+    });
+  });
+
+  it('reads old settings.v1 (only fontScale/theme) with feedback defaults switched on', () => {
+    const old = parseSettings('{"fontScale":1.2,"theme":"light"}');
+    expect(old).toEqual({
+      fontScale: 1.2,
+      theme: 'light',
+      liveFeedback: true,
+      sounds: true,
+      haptics: true,
+      mistakeSound: 1,
+    });
+  });
+
+  it('reads the feedback switches and rejects junk values', () => {
+    expect(
+      parseSettings('{"liveFeedback":false,"sounds":false,"haptics":false,"mistakeSound":3}'),
+    ).toEqual({ ...DEFAULT_SETTINGS, liveFeedback: false, sounds: false, haptics: false, mistakeSound: 3 });
+    expect(parseSettings('{"liveFeedback":"no","sounds":0,"haptics":null,"mistakeSound":7}')).toEqual(
+      DEFAULT_SETTINGS,
+    );
+    expect(parseSettings('{"mistakeSound":"2"}').mistakeSound).toBe(1);
   });
 
   it('round-trips through serializeSettings', () => {
-    const s = { fontScale: 1.3, theme: 'light' as const };
+    const s = {
+      fontScale: 1.3,
+      theme: 'light' as const,
+      liveFeedback: false,
+      sounds: true,
+      haptics: false,
+      mistakeSound: 2 as const,
+    };
     expect(parseSettings(serializeSettings(s))).toEqual(s);
   });
 });
 
 describe('mergeSettings', () => {
   it('applies a partial update with clamping', () => {
-    expect(mergeSettings(DEFAULT_SETTINGS, { fontScale: 0.1 })).toEqual({ fontScale: 0.8, theme: 'system' });
-    expect(mergeSettings(DEFAULT_SETTINGS, { theme: 'dark' })).toEqual({ fontScale: 1, theme: 'dark' });
+    expect(mergeSettings(DEFAULT_SETTINGS, { fontScale: 0.1 })).toEqual({ ...DEFAULT_SETTINGS, fontScale: 0.8 });
+    expect(mergeSettings(DEFAULT_SETTINGS, { theme: 'dark' })).toEqual({ ...DEFAULT_SETTINGS, theme: 'dark' });
+  });
+
+  it('updates the feedback switches and ignores invalid sound choices', () => {
+    expect(mergeSettings(DEFAULT_SETTINGS, { sounds: false, haptics: false })).toEqual({
+      ...DEFAULT_SETTINGS,
+      sounds: false,
+      haptics: false,
+    });
+    expect(mergeSettings(DEFAULT_SETTINGS, { liveFeedback: false }).liveFeedback).toBe(false);
+    expect(mergeSettings(DEFAULT_SETTINGS, { mistakeSound: 3 }).mistakeSound).toBe(3);
+    expect(mergeSettings(DEFAULT_SETTINGS, { mistakeSound: 9 as never }).mistakeSound).toBe(1);
+  });
+
+  it('sameSettings compares every field', () => {
+    expect(sameSettings(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS })).toBe(true);
+    expect(sameSettings(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, haptics: false })).toBe(false);
+    expect(sameSettings(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, mistakeSound: 2 })).toBe(false);
   });
 
   it('does not mutate the input', () => {

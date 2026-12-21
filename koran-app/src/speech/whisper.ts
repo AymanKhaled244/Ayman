@@ -59,6 +59,11 @@ interface WhisperContext {
     filePath: string,
     options?: WhisperTranscribeOptions,
   ): { stop: () => Promise<void>; promise: Promise<WhisperTranscribeResult> };
+  /** Rohes PCM: 16 kHz, mono, signed 16 bit little-endian (whisper.rn 0.7: `decodePcm16`). */
+  transcribeData(
+    data: ArrayBuffer,
+    options?: WhisperTranscribeOptions,
+  ): { stop: () => Promise<void>; promise: Promise<WhisperTranscribeResult> };
   release(): Promise<void>;
 }
 
@@ -86,6 +91,20 @@ export const TRANSCRIBE_OPTIONS: Readonly<WhisperTranscribeOptions> = {
   temperatureInc: 0.2,
   tokenTimestamps: false,
   // maxThreads bewusst nicht gesetzt: whisper.rn wählt 2 (4 Kerne) bzw. 4 (mehr Kerne).
+};
+
+/**
+ * Schnelle Einstellungen für die Live-Erkennung während der Aufnahme: Greedy statt
+ * Beam-Search, keine Temperatur-Wiederholungen (die bei Stille sehr langsam werden).
+ * Das Endergebnis nach dem Stopp nutzt weiter die genauen TRANSCRIBE_OPTIONS.
+ */
+export const LIVE_TRANSCRIBE_OPTIONS: Readonly<WhisperTranscribeOptions> = {
+  language: 'ar',
+  translate: false,
+  temperature: 0,
+  temperatureInc: 0,
+  bestOf: 1,
+  tokenTimestamps: false,
 };
 
 /** Optionen beim Laden des Modells. Metal (GPU) auf iOS; kein Core-ML-Encoder mitgeliefert. */
@@ -227,6 +246,61 @@ export function transcribe(
       throw new Error(WHISPER_MESSAGES.transcribeFailed);
     }
   });
+}
+
+/**
+ * Lädt das Modell schon vorab (z. B. beim Öffnen von „Üben“), damit die erste
+ * Live-Rückmeldung nicht auf das Laden warten muss. Fehler werden ignoriert –
+ * sie zeigen sich dann beim eigentlichen Erkennen mit deutscher Meldung.
+ */
+export function prewarmWhisper(modelPath: string): void {
+  if (!isSpeechSupported()) return;
+  enqueue(() => getContext(modelPath)).catch(() => undefined);
+}
+
+/** Stopp-Funktion der gerade laufenden Live-Erkennung (falls eine läuft). */
+let liveAbort: (() => Promise<void>) | null = null;
+/** Erhöht sich bei jedem Abbruch → wartende Live-Aufträge laufen gar nicht erst. */
+let liveGeneration = 0;
+
+/**
+ * Live-Erkennung eines PCM-Abschnitts (16 kHz, mono, 16 bit) während der Aufnahme.
+ * Läuft in derselben Warteschlange wie `transcribe`. Gibt bereinigten Text zurück.
+ */
+export function transcribePcm(samples: Int16Array, modelPath: string): Promise<string> {
+  const generation = liveGeneration;
+  return enqueue(async () => {
+    loadWhisper();
+    if (generation !== liveGeneration) return '';
+    if (samples.length < (MIN_AUDIO_MS * PCM_BYTES_PER_MS) / 2) return '';
+    const context = await getContext(modelPath);
+    if (generation !== liveGeneration) return '';
+    const copy = new Int16Array(samples.length);
+    copy.set(samples);
+    try {
+      const { stop, promise } = context.transcribeData(copy.buffer, { ...LIVE_TRANSCRIBE_OPTIONS });
+      liveAbort = stop;
+      const result = await promise;
+      if (result.isAborted) return '';
+      return cleanTranscript(result.result);
+    } catch (error) {
+      if (__DEV__) console.warn('[speech] Live-Erkennung fehlgeschlagen', error);
+      throw new Error(WHISPER_MESSAGES.transcribeFailed);
+    } finally {
+      liveAbort = null;
+    }
+  });
+}
+
+/**
+ * Bricht die laufende und alle wartenden Live-Erkennungen ab (z. B. beim Stopp,
+ * damit die genaue Auswertung sofort starten kann). Fehler werden ignoriert.
+ */
+export function abortLiveTranscription(): void {
+  liveGeneration++;
+  const stop = liveAbort;
+  liveAbort = null;
+  if (stop) stop().catch(() => undefined);
 }
 
 /** Gibt den geladenen Whisper-Kontext frei (z. B. vor dem Löschen des Modells). */

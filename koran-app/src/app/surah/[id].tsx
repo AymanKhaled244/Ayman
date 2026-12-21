@@ -13,6 +13,7 @@ import { SmallAction } from '@/components/SmallAction';
 import { SurahHeader } from '@/components/SurahHeader';
 import { VerseRow } from '@/components/VerseRow';
 import { BISMILLAH, getSurah, getVerses } from '@/quran';
+import type { LiveFeedbackUpdate } from '@/recitation';
 import { isSpeechSupported } from '@/speech';
 import { useProgress } from '@/state/progress';
 import {
@@ -99,6 +100,8 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
   const [busy, setBusy] = useState(false);
   // Üben
   const [practiceResult, setPracticeResult] = useState<AlignmentResult | null>(null);
+  /** Live-Zwischenstand während der Aufnahme (hat Vorrang vor dem letzten Ergebnis). */
+  const [liveResult, setLiveResult] = useState<AlignmentResult | null>(null);
   // Auswendig
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(EMPTY_SET);
   const [flash, setFlash] = useState<ReadonlySet<string>>(EMPTY_SET);
@@ -117,11 +120,11 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
   const scrollRetries = useRef(0);
 
   const scrollToVerse = useCallback(
-    (v: number, animated = true) => {
+    (v: number, animated = true, viewPosition = 0.1) => {
       const index = v - 1;
       if (index < 0 || index >= verseCount) return;
       scrollRetries.current = 0;
-      listRef.current?.scrollToIndex({ index, animated, viewPosition: 0.1 });
+      listRef.current?.scrollToIndex({ index, animated, viewPosition });
     },
     [verseCount],
   );
@@ -182,6 +185,7 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
       if (busy) return;
       setMode(next);
       setPracticeResult(null);
+      setLiveResult(null);
       resetMemorize();
       if (next !== 'read') {
         setHasSelection(true);
@@ -208,7 +212,10 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
     setHasSelection(true);
     setLastPosition(surah, v);
     tappedAfterScroll.current = true;
-    if (mode === 'practice') setPracticeResult(null);
+    if (mode === 'practice') {
+      setPracticeResult(null);
+      setLiveResult(null);
+    }
     if (mode === 'memorize') resetMemorize();
   };
   const onVersePress = useCallback((v: number) => pressHandler.current(v), []);
@@ -218,10 +225,36 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
     tappedAfterScroll.current = false;
   }, []);
 
+  // ----- Live-Rückmeldung (beide Rezitier-Modi) -----------------------------------
+  /** Vers, zu dem zuletzt automatisch gescrollt wurde (nur bei Wechsel erneut scrollen). */
+  const liveScrolledVerse = useRef<number | null>(null);
+  const followLiveVerse = useCallback(
+    (update: LiveFeedbackUpdate | null, from: number) => {
+      if (!update) {
+        liveScrolledVerse.current = null;
+        return;
+      }
+      const v = update.currentVerse;
+      if (v === null || v === liveScrolledVerse.current) return;
+      liveScrolledVerse.current = v;
+      // Erst ab dem zweiten Vers mitscrollen – der Startvers ist schon im Bild.
+      if (v > from) scrollToVerse(v, true, 0.25);
+    },
+    [scrollToVerse],
+  );
+
   // ----- Üben ------------------------------------------------------------------
-  const statusMap = useMemo(() => (practiceResult ? statusesByVerse(practiceResult) : null), [practiceResult]);
+  const shownResult = liveResult ?? practiceResult;
+  const statusMap = useMemo(() => (shownResult ? statusesByVerse(shownResult) : null), [shownResult]);
 
   const onPracticeResult = useCallback((result: AlignmentResult | null) => setPracticeResult(result), []);
+  const onPracticeLive = useCallback(
+    (update: LiveFeedbackUpdate | null, from: number) => {
+      setLiveResult(update ? update.display : null);
+      followLiveVerse(update, from);
+    },
+    [followLiveVerse],
+  );
 
   const continueFrom = useCallback(
     (v: number) => {
@@ -242,20 +275,59 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
     [],
   );
 
+  const flashKeys = useCallback((keys: readonly string[]) => {
+    if (keys.length === 0) return;
+    setFlash(new Set(keys));
+    if (flashTimer.current) clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setFlash(EMPTY_SET), FLASH_MS);
+  }, []);
+
+  /**
+   * Aufgedeckt VOR der laufenden Runde. Live werden richtig gesagte Wörter schon
+   * während der Aufnahme aufgedeckt; das Endergebnis setzt dann auf diesem Stand
+   * auf (zählt neue Wörter richtig, und es entscheidet am Ende allein).
+   */
+  const roundBase = useRef<ReadonlySet<string> | null>(null);
+
+  const onMemorizeLive = useCallback(
+    (update: LiveFeedbackUpdate | null, from: number) => {
+      followLiveVerse(update, from);
+      if (!update) {
+        roundBase.current = null;
+        return;
+      }
+      if (roundBase.current === null) roundBase.current = revealedRef.current;
+      const correct: string[] = [];
+      for (const w of update.display.words) if (w.status === 'correct') correct.push(wordKey(w.verse, w.wordIndex));
+      const base = revealedRef.current;
+      if (correct.some((k) => !base.has(k))) {
+        setRevealed((prev) => {
+          const next = new Set(prev);
+          for (const k of correct) next.add(k);
+          return next;
+        });
+      }
+      flashKeys(
+        update.newMistakes
+          .filter((m) => m.kind === 'wrong' && !base.has(m.key))
+          .map((m) => wordKey(m.verse, m.wordIndex)),
+      );
+    },
+    [flashKeys, followLiveVerse],
+  );
+
   const onMemorizeResult = useCallback(
     (result: AlignmentResult | null) => {
       if (!result) return;
-      const attempt = applyMemorizeAttempt(revealedRef.current, result);
+      const base = roundBase.current ?? revealedRef.current;
+      roundBase.current = null;
+      const attempt = applyMemorizeAttempt(base, result);
       setRevealed(attempt.revealed);
       setLastAttempt({ result, attempt });
       for (const v of attempt.completedVerses) markLearned(surah, v);
-      if (attempt.wrongKeys.length > 0) {
-        setFlash(new Set(attempt.wrongKeys));
-        if (flashTimer.current) clearTimeout(flashTimer.current);
-        flashTimer.current = setTimeout(() => setFlash(EMPTY_SET), FLASH_MS);
-      }
+      flashKeys(attempt.wrongKeys);
     },
-    [markLearned, surah],
+    [flashKeys, markLearned, surah],
   );
 
   const lastHintVerse = useRef<number | null>(null);
@@ -388,6 +460,7 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
             modelPath={modelPath}
             verseWordCounts={wordCounts}
             onResult={onPracticeResult}
+            onLive={onPracticeLive}
             onBusyChange={setBusy}
             idleHint={`Rezitiere ab Vers ${startVerse}. Tippe einen anderen Vers an, um dort zu beginnen.`}
             recordingHint={`Ich höre zu … rezitiere ab Vers ${startVerse}.`}
@@ -454,6 +527,7 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
               modelPath={modelPath}
               verseWordCounts={wordCounts}
               onResult={onMemorizeResult}
+              onLive={onMemorizeLive}
               onBusyChange={setBusy}
               idleHint={`Sag ab Vers ${startVerse} auswendig auf.`}
               recordingHint="Ich höre zu … richtige Wörter werden aufgedeckt."

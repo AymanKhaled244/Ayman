@@ -1,0 +1,123 @@
+/// <reference types="jest" />
+import {
+  bytesToSamples,
+  concatSamples,
+  findSplitPoint,
+  findWavDataOffset,
+  FRAME_SAMPLES,
+  frameRms,
+  isAllSilence,
+  msToSamples,
+  samplesToArrayBuffer,
+  silenceThreshold,
+  SILENCE_RMS_MIN,
+  trailingSilenceMs,
+} from '../pcm';
+
+/** Synthetisches Signal: Abschnitte aus [ms, Amplitude] (Sinus 200 Hz bzw. Stille). */
+export function signal(parts: Array<[number, number]>): Int16Array {
+  const total = parts.reduce((n, [ms]) => n + msToSamples(ms), 0);
+  const out = new Int16Array(total);
+  let at = 0;
+  for (const [ms, amp] of parts) {
+    const n = msToSamples(ms);
+    for (let i = 0; i < n; i++) out[at + i] = Math.round(amp * Math.sin((2 * Math.PI * 200 * (at + i)) / 16000));
+    at += n;
+  }
+  return out;
+}
+
+function wavHeader(chunks: Array<[string, number]>): Uint8Array {
+  const parts: number[] = [];
+  const pushStr = (s: string) => {
+    for (const ch of s) parts.push(ch.charCodeAt(0));
+  };
+  const pushU32 = (v: number) => parts.push(v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255);
+  pushStr('RIFF');
+  pushU32(0);
+  pushStr('WAVE');
+  for (const [id, size] of chunks) {
+    pushStr(id);
+    pushU32(size);
+    if (id !== 'data') for (let i = 0; i < size + (size & 1); i++) parts.push(0);
+  }
+  return Uint8Array.from(parts);
+}
+
+describe('findWavDataOffset', () => {
+  it('finds data right after a plain fmt chunk (44-byte header)', () => {
+    expect(findWavDataOffset(wavHeader([['fmt ', 16], ['data', 0]]))).toBe(44);
+  });
+
+  it('skips the iOS FLLR padding chunk (data at 4096)', () => {
+    const h = wavHeader([['fmt ', 16], ['FLLR', 4096 - 44 - 8], ['data', 0]]);
+    expect(findWavDataOffset(h)).toBe(4096);
+  });
+
+  it('handles odd chunk sizes (padding byte)', () => {
+    expect(findWavDataOffset(wavHeader([['fmt ', 16], ['LIST', 3], ['data', 0]]))).toBe(44 + 12);
+  });
+
+  it('returns null for an incomplete or foreign header', () => {
+    expect(findWavDataOffset(new Uint8Array(8))).toBeNull();
+    expect(findWavDataOffset(wavHeader([['fmt ', 16]]))).toBeNull();
+    const notWav = wavHeader([['data', 0]]);
+    notWav[8] = 'X'.charCodeAt(0);
+    expect(findWavDataOffset(notWav)).toBeNull();
+  });
+});
+
+describe('sample helpers', () => {
+  it('bytesToSamples reads little-endian signed 16 bit and ignores an odd last byte', () => {
+    expect(Array.from(bytesToSamples(Uint8Array.from([0x01, 0x00, 0xff, 0xff, 0x00, 0x80, 0x7f])))).toEqual([
+      1, -1, -32768,
+    ]);
+  });
+
+  it('concatSamples and samplesToArrayBuffer keep the data', () => {
+    const a = Int16Array.from([1, 2]);
+    const b = Int16Array.from([3]);
+    expect(Array.from(concatSamples(a, b))).toEqual([1, 2, 3]);
+    const buf = samplesToArrayBuffer(Int16Array.from([5, -5]));
+    expect(buf.byteLength).toBe(4);
+    expect(Array.from(new Int16Array(buf))).toEqual([5, -5]);
+  });
+});
+
+describe('silence detection', () => {
+  it('frameRms has one value per 20 ms frame', () => {
+    expect(frameRms(new Int16Array(FRAME_SAMPLES * 3 + 10)).length).toBe(4);
+  });
+
+  it('threshold adapts to the noise floor but stays within bounds', () => {
+    expect(silenceThreshold(frameRms(signal([[1000, 0]])))).toBe(SILENCE_RMS_MIN);
+    const noisy = signal([[300, 400], [700, 8000]]);
+    const thr = silenceThreshold(frameRms(noisy));
+    expect(thr).toBeGreaterThan(400);
+    expect(thr).toBeLessThan(8000 / Math.SQRT2);
+  });
+
+  it('trailing silence and all-silence', () => {
+    const s = signal([[1000, 6000], [600, 0]]);
+    expect(trailingSilenceMs(s, 300)).toBeCloseTo(600, -2);
+    expect(trailingSilenceMs(signal([[500, 6000]]), 300)).toBe(0);
+    expect(isAllSilence(signal([[800, 50]]), 300)).toBe(true);
+    expect(isAllSilence(s, 300)).toBe(false);
+  });
+
+  it('findSplitPoint cuts in the middle of the latest pause', () => {
+    const s = signal([[2000, 6000], [400, 0], [3000, 6000], [400, 0], [3000, 6000]]);
+    const split = findSplitPoint(s, msToSamples(1000), s.length - msToSamples(1000), 300);
+    // Zweite Pause: 5400–5800 ms → Mitte bei ~5600 ms
+    expect(split / 16).toBeGreaterThan(5400);
+    expect(split / 16).toBeLessThan(5800);
+    expect(split % FRAME_SAMPLES).toBe(0);
+  });
+
+  it('findSplitPoint falls back to the quietest frame without a pause', () => {
+    const s = signal([[3000, 6000], [100, 1500], [3000, 6000]]);
+    const split = findSplitPoint(s, msToSamples(1000), s.length - msToSamples(1000), 300);
+    expect(split / 16).toBeGreaterThanOrEqual(2980);
+    expect(split / 16).toBeLessThanOrEqual(3100);
+  });
+});

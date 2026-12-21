@@ -2,7 +2,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { Settings } from '@/types';
-import { DEFAULT_SETTINGS, SETTINGS_KEY, mergeSettings, parseSettings, serializeSettings } from './settingsLogic';
+import {
+  DEFAULT_SETTINGS,
+  SETTINGS_KEY,
+  mergeSettings,
+  parseSettings,
+  sameSettings,
+  serializeSettings,
+} from './settingsLogic';
 
 interface SettingsContextValue {
   settings: Settings;
@@ -41,7 +48,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     touched.current = true;
     setSettings((current) => {
       const next = mergeSettings(current, patch);
-      if (next.fontScale === current.fontScale && next.theme === current.theme) return current;
+      if (sameSettings(next, current)) return current;
       AsyncStorage.setItem(SETTINGS_KEY, serializeSettings(next)).catch(() => {
         // Nicht speicherbar – die Änderung gilt trotzdem bis zum nächsten Start.
       });

@@ -6,18 +6,26 @@ import { Icon } from '@/components/Icon';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { Section } from '@/components/Section';
 import { SegmentedControl, type SegmentOption } from '@/components/SegmentedControl';
+import { SettingSwitch } from '@/components/SettingSwitch';
 import { SpeechStatus } from '@/components/SpeechStatus';
 import { VerseText } from '@/components/VerseText';
+import { previewHaptic, previewMistakeSound } from '@/feedback/cues';
 import { getVerses } from '@/quran';
 import { useSettings } from '@/state/settings';
 import { FONT_SCALE_MAX, FONT_SCALE_MIN, FONT_SCALE_STEP } from '@/state/settingsLogic';
 import { quranMetrics, useTheme } from '@/theme';
-import type { ThemePreference } from '@/types';
+import type { MistakeSound, ThemePreference } from '@/types';
 
 const THEME_OPTIONS: readonly SegmentOption<ThemePreference>[] = [
   { value: 'system', label: 'System', accessibilityHint: 'Folgt der Einstellung deines Handys' },
   { value: 'light', label: 'Hell' },
   { value: 'dark', label: 'Dunkel' },
+];
+
+const SOUND_OPTIONS: readonly SegmentOption<`${MistakeSound}`>[] = [
+  { value: '1', label: 'Holz', accessibilityHint: 'Weiches, tiefes Tok' },
+  { value: '2', label: 'Blopp', accessibilityHint: 'Tiefes, gedämpftes Blopp' },
+  { value: '3', label: 'Dumpf', accessibilityHint: 'Sanftes Doppel-Dumpf' },
 ];
 
 export default function SettingsScreen() {
@@ -104,6 +112,46 @@ export default function SettingsScreen() {
           onChange={(theme) => update({ theme })}
           accessibilityLabel="Hell oder dunkel"
         />
+      </Section>
+
+      <Section
+        title="Beim Rezitieren"
+        footer="Ein Fehler wird erst markiert, wenn du danach schon weiterrezitiert hast – so wird nichts zu früh rot.">
+        <View style={{ gap: t.space.md }}>
+          <SettingSwitch
+            label="Live-Rückmeldung"
+            detail="Fehler schon beim Rezitieren zeigen. Ist dein Handy dafür zu langsam, kommt die Auswertung nach dem Stopp."
+            value={settings.liveFeedback}
+            onChange={(liveFeedback) => update({ liveFeedback })}
+          />
+          <SettingSwitch
+            label="Töne"
+            detail="Sanfter, tiefer Ton bei einem Fehler, leiser Klang bei einem fehlerfreien Vers."
+            value={settings.sounds}
+            onChange={(sounds) => update({ sounds })}
+          />
+          {settings.sounds ? (
+            <SegmentedControl
+              options={SOUND_OPTIONS}
+              value={`${settings.mistakeSound}`}
+              onChange={(v) => {
+                const mistakeSound = Number(v) as MistakeSound;
+                update({ mistakeSound });
+                previewMistakeSound(mistakeSound);
+              }}
+              accessibilityLabel="Fehler-Ton wählen"
+            />
+          ) : null}
+          <SettingSwitch
+            label="Vibration"
+            detail="Leichtes Tippen bei einem Fehler."
+            value={settings.haptics}
+            onChange={(haptics) => {
+              update({ haptics });
+              if (haptics) previewHaptic();
+            }}
+          />
+        </View>
       </Section>
 
       <Section

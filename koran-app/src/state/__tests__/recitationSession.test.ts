@@ -101,6 +101,34 @@ describe('sessionReducer', () => {
   });
 });
 
+describe('sessionReducer – live view', () => {
+  const live = { display: makeResult([[1, 'correct']]), startVerse: 1 };
+
+  it('accepts LIVE only while recording and keeps it into transcribing', () => {
+    expect(run([{ type: 'LIVE', live }])).toEqual(INITIAL_SESSION);
+    expect(run([{ type: 'START' }, { type: 'LIVE', live }]).phase).toBe('starting');
+    let s = run([{ type: 'START' }, { type: 'RECORDING' }, { type: 'LIVE', live }]);
+    expect(s).toEqual({ phase: 'recording', live });
+    s = run([{ type: 'STOP' }], s);
+    expect(s).toEqual({ phase: 'transcribing', live });
+    // Späte Live-Zwischenstände nach dem Stopp werden ignoriert.
+    expect(run([{ type: 'LIVE', live: { ...live, startVerse: 2 } }], s)).toBe(s);
+  });
+
+  it('drops the live view on result, reset and errors', () => {
+    const s = run([{ type: 'START' }, { type: 'RECORDING' }, { type: 'LIVE', live }, { type: 'STOP' }]);
+    const result = makeResult([[1, 'correct']]);
+    expect(run([{ type: 'RESULT', result, transcript: 't', startVerse: 1 }], s)).toEqual({
+      phase: 'result',
+      result,
+      transcript: 't',
+      startVerse: 1,
+    });
+    expect(run([{ type: 'RESET' }], s)).toEqual(INITIAL_SESSION);
+    expect(run([{ type: 'FAIL', message: 'x' }], s)).toEqual({ phase: 'error', message: 'x' });
+  });
+});
+
 describe('summarizeResult / statusesByVerse', () => {
   const r = makeResult([
     [1, 'correct'],

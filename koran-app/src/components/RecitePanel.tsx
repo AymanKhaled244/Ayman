@@ -1,7 +1,10 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import type { CueSettings } from '@/feedback/cues';
+import type { LiveFeedbackUpdate } from '@/recitation';
 import { openAppSettings } from '@/speech';
+import { useSettings } from '@/state/settings';
 import type { AlignmentResult } from '@/types';
 import { useTheme } from '@/theme';
 import { Button } from './Button';
@@ -15,6 +18,8 @@ interface RecitePanelProps {
   modelPath: string;
   verseWordCounts: readonly number[];
   onResult: (result: AlignmentResult | null, startVerse: number) => void;
+  /** Live-Zwischenstände während der Aufnahme (nur mit „Live-Rückmeldung“). */
+  onLive?: (update: LiveFeedbackUpdate | null, startVerse: number) => void;
   onBusyChange: (busy: boolean) => void;
   /** Inhalt nach der Auswertung; `again` setzt auf „bereit“ zurück. */
   renderResult: (result: AlignmentResult, startVerse: number, again: () => void) => ReactNode;
@@ -34,6 +39,7 @@ export function RecitePanel({
   modelPath,
   verseWordCounts,
   onResult,
+  onLive,
   onBusyChange,
   renderResult,
   idleHint,
@@ -42,7 +48,21 @@ export function RecitePanel({
   right,
 }: RecitePanelProps) {
   const t = useTheme();
-  const session = useRecitationSession({ surah, startVerse, modelPath, verseWordCounts, onResult });
+  const { settings } = useSettings();
+  const cues = useMemo<CueSettings>(
+    () => ({ sounds: settings.sounds, haptics: settings.haptics, mistakeSound: settings.mistakeSound }),
+    [settings.sounds, settings.haptics, settings.mistakeSound],
+  );
+  const session = useRecitationSession({
+    surah,
+    startVerse,
+    modelPath,
+    verseWordCounts,
+    onResult,
+    onLive,
+    live: settings.liveFeedback,
+    cues,
+  });
   const { state, busy, reset, start, stop } = session;
 
   useEffect(() => {
@@ -89,7 +109,14 @@ export function RecitePanel({
     default: {
       const status: RecordButtonStatus =
         state.phase === 'recording' ? 'recording' : state.phase === 'transcribing' ? 'transcribing' : state.phase === 'starting' ? 'starting' : 'idle';
-      const hint = status === 'recording' ? recordingHint : status === 'transcribing' ? 'Ich höre mir deine Rezitation an.' : idleHint;
+      const hint =
+        status === 'recording'
+          ? session.liveStatus === 'paused'
+            ? 'Ich höre zu … die Fehler zeige ich dir nach dem Stopp.'
+            : recordingHint
+          : status === 'transcribing'
+            ? 'Ich höre mir deine Rezitation an.'
+            : idleHint;
       return (
         <View style={{ gap: t.space.xs }}>
           <Text

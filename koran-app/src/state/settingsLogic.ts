@@ -1,4 +1,4 @@
-import type { Settings, ThemePreference } from '@/types';
+import type { MistakeSound, Settings, ThemePreference } from '@/types';
 
 /** AsyncStorage-Schlüssel für die Einstellungen. */
 export const SETTINGS_KEY = 'settings.v1';
@@ -10,7 +10,21 @@ export const FONT_SCALE_STEP = 0.1;
 export const DEFAULT_SETTINGS: Settings = {
   fontScale: 1.0,
   theme: 'system',
+  liveFeedback: true,
+  sounds: true,
+  haptics: true,
+  mistakeSound: 1,
 };
+
+export const MISTAKE_SOUNDS: readonly MistakeSound[] = [1, 2, 3];
+
+export function isMistakeSound(value: unknown): value is MistakeSound {
+  return typeof value === 'number' && (MISTAKE_SOUNDS as readonly number[]).includes(value);
+}
+
+function bool(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback;
+}
 
 const THEMES: readonly ThemePreference[] = ['system', 'light', 'dark'];
 
@@ -36,6 +50,11 @@ export function parseSettings(raw: string | null | undefined): Settings {
       fontScale:
         typeof obj.fontScale === 'number' ? clampFontScale(obj.fontScale) : DEFAULT_SETTINGS.fontScale,
       theme: isThemePreference(obj.theme) ? obj.theme : DEFAULT_SETTINGS.theme,
+      // Ältere gespeicherte Einstellungen (nur fontScale/theme) → Standardwerte.
+      liveFeedback: bool(obj.liveFeedback, DEFAULT_SETTINGS.liveFeedback),
+      sounds: bool(obj.sounds, DEFAULT_SETTINGS.sounds),
+      haptics: bool(obj.haptics, DEFAULT_SETTINGS.haptics),
+      mistakeSound: isMistakeSound(obj.mistakeSound) ? obj.mistakeSound : DEFAULT_SETTINGS.mistakeSound,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -47,9 +66,32 @@ export function mergeSettings(current: Settings, patch: Partial<Settings>): Sett
   const next: Settings = { ...current };
   if (patch.fontScale !== undefined) next.fontScale = clampFontScale(patch.fontScale);
   if (patch.theme !== undefined && isThemePreference(patch.theme)) next.theme = patch.theme;
+  if (typeof patch.liveFeedback === 'boolean') next.liveFeedback = patch.liveFeedback;
+  if (typeof patch.sounds === 'boolean') next.sounds = patch.sounds;
+  if (typeof patch.haptics === 'boolean') next.haptics = patch.haptics;
+  if (isMistakeSound(patch.mistakeSound)) next.mistakeSound = patch.mistakeSound;
   return next;
 }
 
+/** Inhaltlich gleich? (Dann nichts speichern/neu zeichnen.) */
+export function sameSettings(a: Settings, b: Settings): boolean {
+  return (
+    a.fontScale === b.fontScale &&
+    a.theme === b.theme &&
+    a.liveFeedback === b.liveFeedback &&
+    a.sounds === b.sounds &&
+    a.haptics === b.haptics &&
+    a.mistakeSound === b.mistakeSound
+  );
+}
+
 export function serializeSettings(settings: Settings): string {
-  return JSON.stringify({ fontScale: settings.fontScale, theme: settings.theme });
+  return JSON.stringify({
+    fontScale: settings.fontScale,
+    theme: settings.theme,
+    liveFeedback: settings.liveFeedback,
+    sounds: settings.sounds,
+    haptics: settings.haptics,
+    mistakeSound: settings.mistakeSound,
+  });
 }

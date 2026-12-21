@@ -31,3 +31,15 @@ export {
   LOOP_MIN_REPEATS,
 } from './hallucination';
 export { evaluateRecitation, NOTHING_RECOGNIZED_MAX_WORDS, type RecitationEvaluation } from './evaluate';
+export {
+  updateLiveFeedback,
+  uncuedMistakes,
+  uncompletedCleanVerses,
+  liveKey,
+  DEFAULT_LIVE_FEEDBACK,
+  INITIAL_LIVE_FEEDBACK,
+  type LiveFeedbackOptions,
+  type LiveFeedbackState,
+  type LiveFeedbackUpdate,
+  type LiveMistake,
+} from './liveFeedback';

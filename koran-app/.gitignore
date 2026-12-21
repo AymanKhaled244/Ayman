@@ -45,3 +45,6 @@ tools/model/work/
 *.bin
 *.mp3
 *.wav
+
+# Ausnahme: kurze, selbst erzeugte Ton-Vorschläge zum Anhören
+!docs/sound-options/*.wav

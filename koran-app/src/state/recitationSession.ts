@@ -11,8 +11,8 @@ import type { AlignmentResult, WordStatus } from '@/types';
 export type SessionState =
   | { phase: 'idle' }
   | { phase: 'starting' }
-  | { phase: 'recording' }
-  | { phase: 'transcribing' }
+  | { phase: 'recording'; live?: LiveView }
+  | { phase: 'transcribing'; live?: LiveView }
   | { phase: 'result'; result: AlignmentResult; transcript: string; startVerse: number }
   | { phase: 'empty' }
   | { phase: 'permission' }
@@ -20,11 +20,20 @@ export type SessionState =
 
 export type SessionPhase = SessionState['phase'];
 
+/** Zwischenstand der Live-Rückmeldung während der Aufnahme. */
+export interface LiveView {
+  /** Anzeige: richtige Wörter, bestätigte Fehler, Rest neutral. */
+  display: AlignmentResult;
+  /** Startvers der Runde. */
+  startVerse: number;
+}
+
 export type SessionAction =
   | { type: 'START' }
   | { type: 'RECORDING' }
   | { type: 'PERMISSION_DENIED' }
   | { type: 'STOP' }
+  | { type: 'LIVE'; live: LiveView }
   | { type: 'RESULT'; result: AlignmentResult; transcript: string; startVerse: number }
   | { type: 'EMPTY' }
   | { type: 'FAIL'; message: string }
@@ -43,7 +52,10 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
     case 'PERMISSION_DENIED':
       return state.phase === 'starting' || state.phase === 'recording' ? { phase: 'permission' } : state;
     case 'STOP':
-      return state.phase === 'starting' || state.phase === 'recording' ? { phase: 'transcribing' } : state;
+      if (state.phase === 'recording') return state.live ? { phase: 'transcribing', live: state.live } : { phase: 'transcribing' };
+      return state.phase === 'starting' ? { phase: 'transcribing' } : state;
+    case 'LIVE':
+      return state.phase === 'recording' ? { phase: 'recording', live: action.live } : state;
     case 'RESULT':
       if (state.phase !== 'transcribing') return state;
       if (action.result.recitedCount === 0) return { phase: 'empty' };

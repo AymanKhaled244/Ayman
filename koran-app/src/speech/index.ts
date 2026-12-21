@@ -38,8 +38,12 @@ export {
   type RecorderStatus,
 } from './recorder';
 export {
+  abortLiveTranscription,
+  prewarmWhisper,
   releaseWhisper,
   transcribe,
+  transcribePcm,
+  LIVE_TRANSCRIBE_OPTIONS,
   CONTEXT_OPTIONS,
   MIN_AUDIO_MS,
   TRANSCRIBE_OPTIONS,
@@ -48,3 +52,11 @@ export {
   type WhisperTranscribeOptions,
 } from './whisper';
 export { cleanTranscript } from './transcriptFilter';
+export { createGrowingWavReader, type GrowingWavReader } from './liveAudio';
+export {
+  LiveTranscriber,
+  DEFAULT_LIVE_CONFIG,
+  type LiveStepResult,
+  type LiveTranscriberConfig,
+  type LiveTranscriberDeps,
+} from './liveTranscriber';

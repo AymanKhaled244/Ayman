@@ -18,6 +18,7 @@ import { Linking, Platform } from 'react-native';
 
 import type { RecordingOptions } from 'expo-audio';
 
+import { setAllowHapticsDuringRecording } from '../../modules/recording-haptics';
 import { isSpeechSupported, unsupportedReason } from './support';
 
 type ExpoAudioModule = typeof import('expo-audio');
@@ -46,6 +47,11 @@ export interface RecitationRecorder {
   lastUri: string | null;
   /** true, wenn die letzte Aufnahme automatisch beendet wurde (5-Minuten-Grenze oder Unterbrechung). */
   autoStopped: boolean;
+  /**
+   * Datei der LAUFENDEN Aufnahme (wächst während der Aufnahme, für die Live-Erkennung).
+   * `null`, solange nicht aufgenommen wird.
+   */
+  recordingUri: string | null;
 }
 
 export interface RecitationRecorderOptions {
@@ -159,6 +165,7 @@ function useNativeRecitationRecorder(options?: RecitationRecorderOptions): Recit
   const [permission, setPermission] = useState<MicPermission>('unknown');
   const [lastUri, setLastUri] = useState<string | null>(null);
   const [autoStopped, setAutoStopped] = useState(false);
+  const [recordingUri, setRecordingUri] = useState<string | null>(null);
   const recState = audio.useAudioRecorderState(recorder, status === 'recording' ? 100 : 1000);
 
   const statusRef = useRef<RecorderStatus>('idle');
@@ -203,6 +210,7 @@ function useNativeRecitationRecorder(options?: RecitationRecorderOptions): Recit
       if (statusRef.current !== 'recording') return null;
       updateStatus('stopping');
       clearTimer();
+      if (mountedRef.current) setRecordingUri(null);
       let uri: string | null = null;
       try {
         await recorder.stop();
@@ -252,7 +260,10 @@ function useNativeRecitationRecorder(options?: RecitationRecorderOptions): Recit
     seenRecordingRef.current = false;
     setAutoStopped(false);
     try {
+      // .playAndRecord: der sanfte Fehler-Ton darf während der Aufnahme mitspielen.
       await audio.setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      // iOS unterdrückt Haptik während einer Aufnahme, außer man erlaubt sie ausdrücklich.
+      setAllowHapticsDuringRecording(true);
       await recorder.prepareToRecordAsync();
       // forDuration als native Sicherung; der JS-Timer liefert die URI sauber aus.
       recorder.record({ forDuration: MAX_RECORDING_MS / 1000 + 1 });
@@ -263,6 +274,7 @@ function useNativeRecitationRecorder(options?: RecitationRecorderOptions): Recit
       throw new Error(RECORDER_MESSAGES.startFailed);
     }
     updateStatus('recording');
+    setRecordingUri(recorder.uri ?? null);
     clearTimer();
     timerRef.current = setTimeout(() => {
       void finish('auto');
@@ -315,6 +327,7 @@ function useNativeRecitationRecorder(options?: RecitationRecorderOptions): Recit
     stop,
     lastUri,
     autoStopped,
+    recordingUri: recording ? recordingUri : null,
   };
 }
 
@@ -336,6 +349,7 @@ function useUnsupportedRecitationRecorder(_options?: RecitationRecorderOptions):
     stop,
     lastUri: null,
     autoStopped: false,
+    recordingUri: null,
   };
 }
 
