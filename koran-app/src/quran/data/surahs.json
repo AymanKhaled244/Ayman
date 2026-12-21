@@ -1,0 +1,914 @@
+[
+  {
+    "number": 1,
+    "nameArabic": "الفاتحة",
+    "nameTransliterated": "Al-Faatiha",
+    "nameGerman": "Die Eröffnende",
+    "verseCount": 7,
+    "revelation": "meccan"
+  },
+  {
+    "number": 2,
+    "nameArabic": "البقرة",
+    "nameTransliterated": "Al-Baqara",
+    "nameGerman": "Die Kuh",
+    "verseCount": 286,
+    "revelation": "medinan"
+  },
+  {
+    "number": 3,
+    "nameArabic": "آل عمران",
+    "nameTransliterated": "Aal-i-Imraan",
+    "nameGerman": "Die Sippe Imrans",
+    "verseCount": 200,
+    "revelation": "medinan"
+  },
+  {
+    "number": 4,
+    "nameArabic": "النساء",
+    "nameTransliterated": "An-Nisaa",
+    "nameGerman": "Die Frauen",
+    "verseCount": 176,
+    "revelation": "medinan"
+  },
+  {
+    "number": 5,
+    "nameArabic": "المائدة",
+    "nameTransliterated": "Al-Maaida",
+    "nameGerman": "Der Tisch",
+    "verseCount": 120,
+    "revelation": "medinan"
+  },
+  {
+    "number": 6,
+    "nameArabic": "الأنعام",
+    "nameTransliterated": "Al-An'aam",
+    "nameGerman": "Das Vieh",
+    "verseCount": 165,
+    "revelation": "meccan"
+  },
+  {
+    "number": 7,
+    "nameArabic": "الأعراف",
+    "nameTransliterated": "Al-A'raaf",
+    "nameGerman": "Die Höhen",
+    "verseCount": 206,
+    "revelation": "meccan"
+  },
+  {
+    "number": 8,
+    "nameArabic": "الأنفال",
+    "nameTransliterated": "Al-Anfaal",
+    "nameGerman": "Die Beute",
+    "verseCount": 75,
+    "revelation": "medinan"
+  },
+  {
+    "number": 9,
+    "nameArabic": "التوبة",
+    "nameTransliterated": "At-Tawba",
+    "nameGerman": "Die Reue",
+    "verseCount": 129,
+    "revelation": "medinan"
+  },
+  {
+    "number": 10,
+    "nameArabic": "يونس",
+    "nameTransliterated": "Yunus",
+    "nameGerman": "Yunus (Jona)",
+    "verseCount": 109,
+    "revelation": "meccan"
+  },
+  {
+    "number": 11,
+    "nameArabic": "هود",
+    "nameTransliterated": "Hud",
+    "nameGerman": "Hud",
+    "verseCount": 123,
+    "revelation": "meccan"
+  },
+  {
+    "number": 12,
+    "nameArabic": "يوسف",
+    "nameTransliterated": "Yusuf",
+    "nameGerman": "Yusuf (Josef)",
+    "verseCount": 111,
+    "revelation": "meccan"
+  },
+  {
+    "number": 13,
+    "nameArabic": "الرعد",
+    "nameTransliterated": "Ar-Ra'd",
+    "nameGerman": "Der Donner",
+    "verseCount": 43,
+    "revelation": "medinan"
+  },
+  {
+    "number": 14,
+    "nameArabic": "ابراهيم",
+    "nameTransliterated": "Ibrahim",
+    "nameGerman": "Ibrahim (Abraham)",
+    "verseCount": 52,
+    "revelation": "meccan"
+  },
+  {
+    "number": 15,
+    "nameArabic": "الحجر",
+    "nameTransliterated": "Al-Hijr",
+    "nameGerman": "Das steinige Land",
+    "verseCount": 99,
+    "revelation": "meccan"
+  },
+  {
+    "number": 16,
+    "nameArabic": "النحل",
+    "nameTransliterated": "An-Nahl",
+    "nameGerman": "Die Bienen",
+    "verseCount": 128,
+    "revelation": "meccan"
+  },
+  {
+    "number": 17,
+    "nameArabic": "الإسراء",
+    "nameTransliterated": "Al-Israa",
+    "nameGerman": "Die Nachtreise",
+    "verseCount": 111,
+    "revelation": "meccan"
+  },
+  {
+    "number": 18,
+    "nameArabic": "الكهف",
+    "nameTransliterated": "Al-Kahf",
+    "nameGerman": "Die Höhle",
+    "verseCount": 110,
+    "revelation": "meccan"
+  },
+  {
+    "number": 19,
+    "nameArabic": "مريم",
+    "nameTransliterated": "Maryam",
+    "nameGerman": "Maryam (Maria)",
+    "verseCount": 98,
+    "revelation": "meccan"
+  },
+  {
+    "number": 20,
+    "nameArabic": "طه",
+    "nameTransliterated": "Taa-Haa",
+    "nameGerman": "Ta-Ha",
+    "verseCount": 135,
+    "revelation": "meccan"
+  },
+  {
+    "number": 21,
+    "nameArabic": "الأنبياء",
+    "nameTransliterated": "Al-Anbiyaa",
+    "nameGerman": "Die Propheten",
+    "verseCount": 112,
+    "revelation": "meccan"
+  },
+  {
+    "number": 22,
+    "nameArabic": "الحج",
+    "nameTransliterated": "Al-Hajj",
+    "nameGerman": "Die Pilgerfahrt",
+    "verseCount": 78,
+    "revelation": "medinan"
+  },
+  {
+    "number": 23,
+    "nameArabic": "المؤمنون",
+    "nameTransliterated": "Al-Muminoon",
+    "nameGerman": "Die Gläubigen",
+    "verseCount": 118,
+    "revelation": "meccan"
+  },
+  {
+    "number": 24,
+    "nameArabic": "النور",
+    "nameTransliterated": "An-Noor",
+    "nameGerman": "Das Licht",
+    "verseCount": 64,
+    "revelation": "medinan"
+  },
+  {
+    "number": 25,
+    "nameArabic": "الفرقان",
+    "nameTransliterated": "Al-Furqaan",
+    "nameGerman": "Die Unterscheidung",
+    "verseCount": 77,
+    "revelation": "meccan"
+  },
+  {
+    "number": 26,
+    "nameArabic": "الشعراء",
+    "nameTransliterated": "Ash-Shu'araa",
+    "nameGerman": "Die Dichter",
+    "verseCount": 227,
+    "revelation": "meccan"
+  },
+  {
+    "number": 27,
+    "nameArabic": "النمل",
+    "nameTransliterated": "An-Naml",
+    "nameGerman": "Die Ameisen",
+    "verseCount": 93,
+    "revelation": "meccan"
+  },
+  {
+    "number": 28,
+    "nameArabic": "القصص",
+    "nameTransliterated": "Al-Qasas",
+    "nameGerman": "Die Geschichte",
+    "verseCount": 88,
+    "revelation": "meccan"
+  },
+  {
+    "number": 29,
+    "nameArabic": "العنكبوت",
+    "nameTransliterated": "Al-Ankaboot",
+    "nameGerman": "Die Spinne",
+    "verseCount": 69,
+    "revelation": "meccan"
+  },
+  {
+    "number": 30,
+    "nameArabic": "الروم",
+    "nameTransliterated": "Ar-Room",
+    "nameGerman": "Die Römer",
+    "verseCount": 60,
+    "revelation": "meccan"
+  },
+  {
+    "number": 31,
+    "nameArabic": "لقمان",
+    "nameTransliterated": "Luqman",
+    "nameGerman": "Luqman",
+    "verseCount": 34,
+    "revelation": "meccan"
+  },
+  {
+    "number": 32,
+    "nameArabic": "السجدة",
+    "nameTransliterated": "As-Sajda",
+    "nameGerman": "Die Niederwerfung",
+    "verseCount": 30,
+    "revelation": "meccan"
+  },
+  {
+    "number": 33,
+    "nameArabic": "الأحزاب",
+    "nameTransliterated": "Al-Ahzaab",
+    "nameGerman": "Die Gruppierungen",
+    "verseCount": 73,
+    "revelation": "medinan"
+  },
+  {
+    "number": 34,
+    "nameArabic": "سبإ",
+    "nameTransliterated": "Saba",
+    "nameGerman": "Saba",
+    "verseCount": 54,
+    "revelation": "meccan"
+  },
+  {
+    "number": 35,
+    "nameArabic": "فاطر",
+    "nameTransliterated": "Faatir",
+    "nameGerman": "Der Erschaffer",
+    "verseCount": 45,
+    "revelation": "meccan"
+  },
+  {
+    "number": 36,
+    "nameArabic": "يس",
+    "nameTransliterated": "Yaseen",
+    "nameGerman": "Ya-Sin",
+    "verseCount": 83,
+    "revelation": "meccan"
+  },
+  {
+    "number": 37,
+    "nameArabic": "الصافات",
+    "nameTransliterated": "As-Saaffaat",
+    "nameGerman": "Die sich Reihenden",
+    "verseCount": 182,
+    "revelation": "meccan"
+  },
+  {
+    "number": 38,
+    "nameArabic": "ص",
+    "nameTransliterated": "Saad",
+    "nameGerman": "Sad",
+    "verseCount": 88,
+    "revelation": "meccan"
+  },
+  {
+    "number": 39,
+    "nameArabic": "الزمر",
+    "nameTransliterated": "Az-Zumar",
+    "nameGerman": "Die Scharen",
+    "verseCount": 75,
+    "revelation": "meccan"
+  },
+  {
+    "number": 40,
+    "nameArabic": "غافر",
+    "nameTransliterated": "Al-Ghaafir",
+    "nameGerman": "Der Vergebende",
+    "verseCount": 85,
+    "revelation": "meccan"
+  },
+  {
+    "number": 41,
+    "nameArabic": "فصلت",
+    "nameTransliterated": "Fussilat",
+    "nameGerman": "Ausführlich dargelegt",
+    "verseCount": 54,
+    "revelation": "meccan"
+  },
+  {
+    "number": 42,
+    "nameArabic": "الشورى",
+    "nameTransliterated": "Ash-Shura",
+    "nameGerman": "Die Beratung",
+    "verseCount": 53,
+    "revelation": "meccan"
+  },
+  {
+    "number": 43,
+    "nameArabic": "الزخرف",
+    "nameTransliterated": "Az-Zukhruf",
+    "nameGerman": "Der Prunk",
+    "verseCount": 89,
+    "revelation": "meccan"
+  },
+  {
+    "number": 44,
+    "nameArabic": "الدخان",
+    "nameTransliterated": "Ad-Dukhaan",
+    "nameGerman": "Der Rauch",
+    "verseCount": 59,
+    "revelation": "meccan"
+  },
+  {
+    "number": 45,
+    "nameArabic": "الجاثية",
+    "nameTransliterated": "Al-Jaathiya",
+    "nameGerman": "Die Kniende",
+    "verseCount": 37,
+    "revelation": "meccan"
+  },
+  {
+    "number": 46,
+    "nameArabic": "الأحقاف",
+    "nameTransliterated": "Al-Ahqaf",
+    "nameGerman": "Die Sanddünen",
+    "verseCount": 35,
+    "revelation": "meccan"
+  },
+  {
+    "number": 47,
+    "nameArabic": "محمد",
+    "nameTransliterated": "Muhammad",
+    "nameGerman": "Muhammad",
+    "verseCount": 38,
+    "revelation": "medinan"
+  },
+  {
+    "number": 48,
+    "nameArabic": "الفتح",
+    "nameTransliterated": "Al-Fath",
+    "nameGerman": "Der Sieg",
+    "verseCount": 29,
+    "revelation": "medinan"
+  },
+  {
+    "number": 49,
+    "nameArabic": "الحجرات",
+    "nameTransliterated": "Al-Hujuraat",
+    "nameGerman": "Die Gemächer",
+    "verseCount": 18,
+    "revelation": "medinan"
+  },
+  {
+    "number": 50,
+    "nameArabic": "ق",
+    "nameTransliterated": "Qaaf",
+    "nameGerman": "Qaf",
+    "verseCount": 45,
+    "revelation": "meccan"
+  },
+  {
+    "number": 51,
+    "nameArabic": "الذاريات",
+    "nameTransliterated": "Adh-Dhaariyat",
+    "nameGerman": "Die Aufwirbelnden",
+    "verseCount": 60,
+    "revelation": "meccan"
+  },
+  {
+    "number": 52,
+    "nameArabic": "الطور",
+    "nameTransliterated": "At-Tur",
+    "nameGerman": "Der Berg",
+    "verseCount": 49,
+    "revelation": "meccan"
+  },
+  {
+    "number": 53,
+    "nameArabic": "النجم",
+    "nameTransliterated": "An-Najm",
+    "nameGerman": "Der Stern",
+    "verseCount": 62,
+    "revelation": "meccan"
+  },
+  {
+    "number": 54,
+    "nameArabic": "القمر",
+    "nameTransliterated": "Al-Qamar",
+    "nameGerman": "Der Mond",
+    "verseCount": 55,
+    "revelation": "meccan"
+  },
+  {
+    "number": 55,
+    "nameArabic": "الرحمن",
+    "nameTransliterated": "Ar-Rahmaan",
+    "nameGerman": "Der Allerbarmer",
+    "verseCount": 78,
+    "revelation": "medinan"
+  },
+  {
+    "number": 56,
+    "nameArabic": "الواقعة",
+    "nameTransliterated": "Al-Waaqia",
+    "nameGerman": "Das eintreffende Ereignis",
+    "verseCount": 96,
+    "revelation": "meccan"
+  },
+  {
+    "number": 57,
+    "nameArabic": "الحديد",
+    "nameTransliterated": "Al-Hadid",
+    "nameGerman": "Das Eisen",
+    "verseCount": 29,
+    "revelation": "medinan"
+  },
+  {
+    "number": 58,
+    "nameArabic": "المجادلة",
+    "nameTransliterated": "Al-Mujaadila",
+    "nameGerman": "Die Streitende",
+    "verseCount": 22,
+    "revelation": "medinan"
+  },
+  {
+    "number": 59,
+    "nameArabic": "الحشر",
+    "nameTransliterated": "Al-Hashr",
+    "nameGerman": "Die Versammlung",
+    "verseCount": 24,
+    "revelation": "medinan"
+  },
+  {
+    "number": 60,
+    "nameArabic": "الممتحنة",
+    "nameTransliterated": "Al-Mumtahana",
+    "nameGerman": "Die Geprüfte",
+    "verseCount": 13,
+    "revelation": "medinan"
+  },
+  {
+    "number": 61,
+    "nameArabic": "الصف",
+    "nameTransliterated": "As-Saff",
+    "nameGerman": "Die Reihe",
+    "verseCount": 14,
+    "revelation": "medinan"
+  },
+  {
+    "number": 62,
+    "nameArabic": "الجمعة",
+    "nameTransliterated": "Al-Jumu'a",
+    "nameGerman": "Der Freitag",
+    "verseCount": 11,
+    "revelation": "medinan"
+  },
+  {
+    "number": 63,
+    "nameArabic": "المنافقون",
+    "nameTransliterated": "Al-Munaafiqoon",
+    "nameGerman": "Die Heuchler",
+    "verseCount": 11,
+    "revelation": "medinan"
+  },
+  {
+    "number": 64,
+    "nameArabic": "التغابن",
+    "nameTransliterated": "At-Taghaabun",
+    "nameGerman": "Die Übervorteilung",
+    "verseCount": 18,
+    "revelation": "medinan"
+  },
+  {
+    "number": 65,
+    "nameArabic": "الطلاق",
+    "nameTransliterated": "At-Talaaq",
+    "nameGerman": "Die Scheidung",
+    "verseCount": 12,
+    "revelation": "medinan"
+  },
+  {
+    "number": 66,
+    "nameArabic": "التحريم",
+    "nameTransliterated": "At-Tahrim",
+    "nameGerman": "Das Verbot",
+    "verseCount": 12,
+    "revelation": "medinan"
+  },
+  {
+    "number": 67,
+    "nameArabic": "الملك",
+    "nameTransliterated": "Al-Mulk",
+    "nameGerman": "Die Herrschaft",
+    "verseCount": 30,
+    "revelation": "meccan"
+  },
+  {
+    "number": 68,
+    "nameArabic": "القلم",
+    "nameTransliterated": "Al-Qalam",
+    "nameGerman": "Das Schreibrohr",
+    "verseCount": 52,
+    "revelation": "meccan"
+  },
+  {
+    "number": 69,
+    "nameArabic": "الحاقة",
+    "nameTransliterated": "Al-Haaqqa",
+    "nameGerman": "Die fällig Werdende",
+    "verseCount": 52,
+    "revelation": "meccan"
+  },
+  {
+    "number": 70,
+    "nameArabic": "المعارج",
+    "nameTransliterated": "Al-Ma'aarij",
+    "nameGerman": "Die Aufstiegswege",
+    "verseCount": 44,
+    "revelation": "meccan"
+  },
+  {
+    "number": 71,
+    "nameArabic": "نوح",
+    "nameTransliterated": "Nooh",
+    "nameGerman": "Nuh (Noah)",
+    "verseCount": 28,
+    "revelation": "meccan"
+  },
+  {
+    "number": 72,
+    "nameArabic": "الجن",
+    "nameTransliterated": "Al-Jinn",
+    "nameGerman": "Die Dschinn",
+    "verseCount": 28,
+    "revelation": "meccan"
+  },
+  {
+    "number": 73,
+    "nameArabic": "المزمل",
+    "nameTransliterated": "Al-Muzzammil",
+    "nameGerman": "Der Eingehüllte",
+    "verseCount": 20,
+    "revelation": "meccan"
+  },
+  {
+    "number": 74,
+    "nameArabic": "المدثر",
+    "nameTransliterated": "Al-Muddaththir",
+    "nameGerman": "Der Zugedeckte",
+    "verseCount": 56,
+    "revelation": "meccan"
+  },
+  {
+    "number": 75,
+    "nameArabic": "القيامة",
+    "nameTransliterated": "Al-Qiyaama",
+    "nameGerman": "Die Auferstehung",
+    "verseCount": 40,
+    "revelation": "meccan"
+  },
+  {
+    "number": 76,
+    "nameArabic": "الانسان",
+    "nameTransliterated": "Al-Insaan",
+    "nameGerman": "Der Mensch",
+    "verseCount": 31,
+    "revelation": "medinan"
+  },
+  {
+    "number": 77,
+    "nameArabic": "المرسلات",
+    "nameTransliterated": "Al-Mursalaat",
+    "nameGerman": "Die Entsandten",
+    "verseCount": 50,
+    "revelation": "meccan"
+  },
+  {
+    "number": 78,
+    "nameArabic": "النبإ",
+    "nameTransliterated": "An-Naba",
+    "nameGerman": "Die Kunde",
+    "verseCount": 40,
+    "revelation": "meccan"
+  },
+  {
+    "number": 79,
+    "nameArabic": "النازعات",
+    "nameTransliterated": "An-Naazi'aat",
+    "nameGerman": "Die Entreißenden",
+    "verseCount": 46,
+    "revelation": "meccan"
+  },
+  {
+    "number": 80,
+    "nameArabic": "عبس",
+    "nameTransliterated": "Abasa",
+    "nameGerman": "Er runzelte die Stirn",
+    "verseCount": 42,
+    "revelation": "meccan"
+  },
+  {
+    "number": 81,
+    "nameArabic": "التكوير",
+    "nameTransliterated": "At-Takwir",
+    "nameGerman": "Das Zusammenrollen",
+    "verseCount": 29,
+    "revelation": "meccan"
+  },
+  {
+    "number": 82,
+    "nameArabic": "الإنفطار",
+    "nameTransliterated": "Al-Infitaar",
+    "nameGerman": "Das Zerbrechen",
+    "verseCount": 19,
+    "revelation": "meccan"
+  },
+  {
+    "number": 83,
+    "nameArabic": "المطففين",
+    "nameTransliterated": "Al-Mutaffifin",
+    "nameGerman": "Die das Maß Verkürzenden",
+    "verseCount": 36,
+    "revelation": "meccan"
+  },
+  {
+    "number": 84,
+    "nameArabic": "الإنشقاق",
+    "nameTransliterated": "Al-Inshiqaaq",
+    "nameGerman": "Das Zerreißen",
+    "verseCount": 25,
+    "revelation": "meccan"
+  },
+  {
+    "number": 85,
+    "nameArabic": "البروج",
+    "nameTransliterated": "Al-Burooj",
+    "nameGerman": "Die Türme",
+    "verseCount": 22,
+    "revelation": "meccan"
+  },
+  {
+    "number": 86,
+    "nameArabic": "الطارق",
+    "nameTransliterated": "At-Taariq",
+    "nameGerman": "Der Pochende",
+    "verseCount": 17,
+    "revelation": "meccan"
+  },
+  {
+    "number": 87,
+    "nameArabic": "الأعلى",
+    "nameTransliterated": "Al-A'laa",
+    "nameGerman": "Der Höchste",
+    "verseCount": 19,
+    "revelation": "meccan"
+  },
+  {
+    "number": 88,
+    "nameArabic": "الغاشية",
+    "nameTransliterated": "Al-Ghaashiya",
+    "nameGerman": "Die Bedeckende",
+    "verseCount": 26,
+    "revelation": "meccan"
+  },
+  {
+    "number": 89,
+    "nameArabic": "الفجر",
+    "nameTransliterated": "Al-Fajr",
+    "nameGerman": "Die Morgendämmerung",
+    "verseCount": 30,
+    "revelation": "meccan"
+  },
+  {
+    "number": 90,
+    "nameArabic": "البلد",
+    "nameTransliterated": "Al-Balad",
+    "nameGerman": "Die Stadt",
+    "verseCount": 20,
+    "revelation": "meccan"
+  },
+  {
+    "number": 91,
+    "nameArabic": "الشمس",
+    "nameTransliterated": "Ash-Shams",
+    "nameGerman": "Die Sonne",
+    "verseCount": 15,
+    "revelation": "meccan"
+  },
+  {
+    "number": 92,
+    "nameArabic": "الليل",
+    "nameTransliterated": "Al-Lail",
+    "nameGerman": "Die Nacht",
+    "verseCount": 21,
+    "revelation": "meccan"
+  },
+  {
+    "number": 93,
+    "nameArabic": "الضحى",
+    "nameTransliterated": "Ad-Dhuhaa",
+    "nameGerman": "Die Morgenhelle",
+    "verseCount": 11,
+    "revelation": "meccan"
+  },
+  {
+    "number": 94,
+    "nameArabic": "الشرح",
+    "nameTransliterated": "Ash-Sharh",
+    "nameGerman": "Das Weiten",
+    "verseCount": 8,
+    "revelation": "meccan"
+  },
+  {
+    "number": 95,
+    "nameArabic": "التين",
+    "nameTransliterated": "At-Tin",
+    "nameGerman": "Die Feige",
+    "verseCount": 8,
+    "revelation": "meccan"
+  },
+  {
+    "number": 96,
+    "nameArabic": "العلق",
+    "nameTransliterated": "Al-Alaq",
+    "nameGerman": "Das Anhaftende",
+    "verseCount": 19,
+    "revelation": "meccan"
+  },
+  {
+    "number": 97,
+    "nameArabic": "القدر",
+    "nameTransliterated": "Al-Qadr",
+    "nameGerman": "Die Bestimmung",
+    "verseCount": 5,
+    "revelation": "meccan"
+  },
+  {
+    "number": 98,
+    "nameArabic": "البينة",
+    "nameTransliterated": "Al-Bayyina",
+    "nameGerman": "Der klare Beweis",
+    "verseCount": 8,
+    "revelation": "medinan"
+  },
+  {
+    "number": 99,
+    "nameArabic": "الزلزلة",
+    "nameTransliterated": "Az-Zalzala",
+    "nameGerman": "Das Beben",
+    "verseCount": 8,
+    "revelation": "medinan"
+  },
+  {
+    "number": 100,
+    "nameArabic": "العاديات",
+    "nameTransliterated": "Al-Aadiyaat",
+    "nameGerman": "Die Rennenden",
+    "verseCount": 11,
+    "revelation": "meccan"
+  },
+  {
+    "number": 101,
+    "nameArabic": "القارعة",
+    "nameTransliterated": "Al-Qaari'a",
+    "nameGerman": "Das Verhängnis",
+    "verseCount": 11,
+    "revelation": "meccan"
+  },
+  {
+    "number": 102,
+    "nameArabic": "التكاثر",
+    "nameTransliterated": "At-Takaathur",
+    "nameGerman": "Die Vermehrung",
+    "verseCount": 8,
+    "revelation": "meccan"
+  },
+  {
+    "number": 103,
+    "nameArabic": "العصر",
+    "nameTransliterated": "Al-Asr",
+    "nameGerman": "Das Zeitalter",
+    "verseCount": 3,
+    "revelation": "meccan"
+  },
+  {
+    "number": 104,
+    "nameArabic": "الهمزة",
+    "nameTransliterated": "Al-Humaza",
+    "nameGerman": "Der Stichler",
+    "verseCount": 9,
+    "revelation": "meccan"
+  },
+  {
+    "number": 105,
+    "nameArabic": "الفيل",
+    "nameTransliterated": "Al-Fil",
+    "nameGerman": "Der Elefant",
+    "verseCount": 5,
+    "revelation": "meccan"
+  },
+  {
+    "number": 106,
+    "nameArabic": "قريش",
+    "nameTransliterated": "Quraish",
+    "nameGerman": "Die Quraisch",
+    "verseCount": 4,
+    "revelation": "meccan"
+  },
+  {
+    "number": 107,
+    "nameArabic": "الماعون",
+    "nameTransliterated": "Al-Maa'un",
+    "nameGerman": "Die Hilfeleistung",
+    "verseCount": 7,
+    "revelation": "meccan"
+  },
+  {
+    "number": 108,
+    "nameArabic": "الكوثر",
+    "nameTransliterated": "Al-Kawthar",
+    "nameGerman": "Der Überfluss",
+    "verseCount": 3,
+    "revelation": "meccan"
+  },
+  {
+    "number": 109,
+    "nameArabic": "الكافرون",
+    "nameTransliterated": "Al-Kaafiroon",
+    "nameGerman": "Die Ungläubigen",
+    "verseCount": 6,
+    "revelation": "meccan"
+  },
+  {
+    "number": 110,
+    "nameArabic": "النصر",
+    "nameTransliterated": "An-Nasr",
+    "nameGerman": "Die Hilfe",
+    "verseCount": 3,
+    "revelation": "medinan"
+  },
+  {
+    "number": 111,
+    "nameArabic": "المسد",
+    "nameTransliterated": "Al-Masad",
+    "nameGerman": "Die Palmfasern",
+    "verseCount": 5,
+    "revelation": "meccan"
+  },
+  {
+    "number": 112,
+    "nameArabic": "الإخلاص",
+    "nameTransliterated": "Al-Ikhlaas",
+    "nameGerman": "Die Aufrichtigkeit",
+    "verseCount": 4,
+    "revelation": "meccan"
+  },
+  {
+    "number": 113,
+    "nameArabic": "الفلق",
+    "nameTransliterated": "Al-Falaq",
+    "nameGerman": "Das Frühlicht",
+    "verseCount": 5,
+    "revelation": "meccan"
+  },
+  {
+    "number": 114,
+    "nameArabic": "الناس",
+    "nameTransliterated": "An-Naas",
+    "nameGerman": "Die Menschen",
+    "verseCount": 6,
+    "revelation": "meccan"
+  }
+]
