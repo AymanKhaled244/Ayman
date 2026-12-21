@@ -1,0 +1,571 @@
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { FlatList, StyleSheet, Text, View, type ListViewToken } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Button } from '@/components/Button';
+import { GateMessage, ModelGate } from '@/components/ModelGate';
+import { RecitePanel } from '@/components/RecitePanel';
+import { MemorizeSummary, ResultSummary } from '@/components/ResultSummary';
+import { SegmentedControl, type SegmentOption } from '@/components/SegmentedControl';
+import { SelfCheckPanel } from '@/components/SelfCheckPanel';
+import { SmallAction } from '@/components/SmallAction';
+import { SurahHeader } from '@/components/SurahHeader';
+import { VerseRow } from '@/components/VerseRow';
+import { BISMILLAH, getSurah, getVerses } from '@/quran';
+import { isSpeechSupported } from '@/speech';
+import { useProgress } from '@/state/progress';
+import {
+  applyMemorizeAttempt,
+  firstHiddenVerse,
+  hideVerse,
+  isMarkOnly,
+  isVerseRevealed,
+  nextHiddenWord,
+  nextStartVerse,
+  revealVerse,
+  statusesByVerse,
+  summarizeResult,
+  wordKey,
+  type MemorizeAttempt,
+} from '@/state/recitationSession';
+import { memorizeMarks, practiceMarks, type WordMark } from '@/state/wordMarks';
+import { useTheme } from '@/theme';
+import type { AlignmentResult } from '@/types';
+
+type Mode = 'read' | 'practice' | 'memorize';
+
+const MODES: readonly SegmentOption<Mode>[] = [
+  { value: 'read', label: 'Lesen', accessibilityHint: 'Nur lesen' },
+  { value: 'practice', label: 'Üben', accessibilityHint: 'Rezitieren und Fehler sehen' },
+  { value: 'memorize', label: 'Auswendig', accessibilityHint: 'Verse verdeckt aufsagen' },
+];
+
+const EMPTY_SET: ReadonlySet<string> = new Set();
+const FLASH_MS = 1800;
+
+export default function SurahScreen() {
+  const params = useLocalSearchParams<{ id?: string; verse?: string }>();
+  const surah = Number(params.id);
+  const verse = params.verse ? Number(params.verse) : NaN;
+
+  if (!Number.isInteger(surah) || surah < 1 || surah > 114) {
+    return <SurahNotFound />;
+  }
+  return <SurahView key={surah} surah={surah} verseParam={Number.isInteger(verse) && verse > 0 ? verse : null} />;
+}
+
+function SurahNotFound() {
+  const t = useTheme();
+  const router = useRouter();
+  return (
+    <View style={[styles.flex, { backgroundColor: t.colors.bg, padding: t.space.lg, gap: t.space.md }]}>
+      <Stack.Screen options={{ title: 'Sure' }} />
+      <Text style={[t.type.title3, { color: t.colors.ink }]}>Diese Sure gibt es nicht</Text>
+      <Text style={[t.type.body, { color: t.colors.inkMuted }]}>Es gibt die Suren 1 bis 114.</Text>
+      <Button label="Zur Übersicht" onPress={() => router.replace('/')} />
+    </View>
+  );
+}
+
+function SurahView({ surah, verseParam }: { surah: number; verseParam: number | null }) {
+  const t = useTheme();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const progress = useProgress();
+  const { markLearned, setLastPosition, isLearned, learnedCount } = progress;
+
+  const info = useMemo(() => getSurah(surah), [surah]);
+  const verseTexts = useMemo(() => getVerses(surah), [surah]);
+  const words = useMemo(() => verseTexts.map((v) => v.split(' ')), [verseTexts]);
+  const wordCounts = useMemo(() => words.map((w) => w.length), [words]);
+  // Reine Pausenzeichen (Tanzil trennt sie mit Leerzeichen ab) werden nie verdeckt.
+  const markOnly = useMemo(() => words.map((ws) => ws.map(isMarkOnly)), [words]);
+  const skipMark = useCallback((v: number, i: number) => markOnly[v - 1]?.[i] === true, [markOnly]);
+  const verseNumbers = useMemo(() => words.map((_, i) => i + 1), [words]);
+  const verseCount = verseTexts.length;
+  const clampVerse = useCallback((v: number) => Math.min(Math.max(1, Math.trunc(v)), verseCount), [verseCount]);
+
+  const speechSupported = isSpeechSupported();
+
+  // ----- Zustand -------------------------------------------------------------
+  const [mode, setMode] = useState<Mode>('read');
+  const [startVerse, setStartVerse] = useState(() =>
+    clampVerse(
+      verseParam ?? (progress.lastPosition && progress.lastPosition.surah === surah ? progress.lastPosition.verse : 1),
+    ),
+  );
+  const [hasSelection, setHasSelection] = useState(verseParam !== null);
+  const [busy, setBusy] = useState(false);
+  // Üben
+  const [practiceResult, setPracticeResult] = useState<AlignmentResult | null>(null);
+  // Auswendig
+  const [revealed, setRevealed] = useState<ReadonlySet<string>>(EMPTY_SET);
+  const [flash, setFlash] = useState<ReadonlySet<string>>(EMPTY_SET);
+  const [lastAttempt, setLastAttempt] = useState<{ result: AlignmentResult; attempt: MemorizeAttempt } | null>(null);
+  const [checkVerse, setCheckVerse] = useState<number | null>(null);
+  const [preferSelfCheck, setPreferSelfCheck] = useState(false);
+  const [selfCheckActive, setSelfCheckActive] = useState(false);
+
+  const revealedRef = useRef(revealed);
+  revealedRef.current = revealed;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+
+  // ----- Scrollen ------------------------------------------------------------
+  const listRef = useRef<FlatList<number>>(null);
+  const scrollRetries = useRef(0);
+
+  const scrollToVerse = useCallback(
+    (v: number, animated = true) => {
+      const index = v - 1;
+      if (index < 0 || index >= verseCount) return;
+      scrollRetries.current = 0;
+      listRef.current?.scrollToIndex({ index, animated, viewPosition: 0.1 });
+    },
+    [verseCount],
+  );
+
+  const onScrollToIndexFailed = useCallback((e: { index: number; averageItemLength: number }) => {
+    listRef.current?.scrollToOffset({ offset: Math.max(0, e.averageItemLength * e.index), animated: false });
+    if (scrollRetries.current++ < 5) {
+      setTimeout(() => listRef.current?.scrollToIndex({ index: e.index, animated: true, viewPosition: 0.1 }), 120);
+    }
+  }, []);
+
+  // Von „Weiterlesen“ kommend: einmalig zum Vers springen.
+  const initialVerse = useRef(verseParam);
+  useEffect(() => {
+    const v = initialVerse.current;
+    if (!v || v <= 1) return undefined;
+    const id = setTimeout(() => scrollToVerse(clampVerse(v), false), 200);
+    return () => clearTimeout(id);
+  }, [clampVerse, scrollToVerse]);
+
+  // ----- Leseposition merken ---------------------------------------------------
+  const topVerse = useRef<number | null>(null);
+  const userScrolled = useRef(false);
+  const tappedAfterScroll = useRef(false);
+  const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
+    let min: number | null = null;
+    for (const token of viewableItems) {
+      if (token.isViewable && typeof token.item === 'number' && (min === null || token.item < min)) min = token.item;
+    }
+    if (min !== null) topVerse.current = min;
+  }).current;
+  const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 40 }).current;
+  const setLastPositionRef = useRef(setLastPosition);
+  setLastPositionRef.current = setLastPosition;
+
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        // Beim Verlassen: im Lese-Modus die oberste sichtbare Stelle merken.
+        if (modeRef.current === 'read' && userScrolled.current && !tappedAfterScroll.current && topVerse.current) {
+          setLastPositionRef.current(surah, topVerse.current);
+        }
+      },
+      [surah],
+    ),
+  );
+
+  // ----- Modus ---------------------------------------------------------------
+  const resetMemorize = useCallback(() => {
+    setRevealed(EMPTY_SET);
+    setFlash(EMPTY_SET);
+    setLastAttempt(null);
+    setCheckVerse(null);
+  }, []);
+
+  const changeMode = useCallback(
+    (next: Mode) => {
+      if (busy) return;
+      setMode(next);
+      setPracticeResult(null);
+      resetMemorize();
+      if (next !== 'read') {
+        setHasSelection(true);
+        requestAnimationFrame(() => scrollToVerse(startVerse));
+      }
+    },
+    [busy, resetMemorize, scrollToVerse, startVerse],
+  );
+
+  // ----- Vers antippen ---------------------------------------------------------
+  const pressHandler = useRef<(v: number) => void>(() => {});
+  pressHandler.current = (v: number) => {
+    if (busy) return;
+    const count = wordCounts[v - 1] ?? 0;
+    if (mode === 'memorize' && selfCheckActive && v >= startVerse) {
+      // Selbst prüfen: verdeckten Vers zum Nachsehen aufdecken.
+      if (!isVerseRevealed(revealed, v, count, skipMark) && checkVerse === null) {
+        setRevealed((prev) => revealVerse(prev, v, count));
+        setCheckVerse(v);
+      }
+      return;
+    }
+    setStartVerse(v);
+    setHasSelection(true);
+    setLastPosition(surah, v);
+    tappedAfterScroll.current = true;
+    if (mode === 'practice') setPracticeResult(null);
+    if (mode === 'memorize') resetMemorize();
+  };
+  const onVersePress = useCallback((v: number) => pressHandler.current(v), []);
+
+  const onScrollBeginDrag = useCallback(() => {
+    userScrolled.current = true;
+    tappedAfterScroll.current = false;
+  }, []);
+
+  // ----- Üben ------------------------------------------------------------------
+  const statusMap = useMemo(() => (practiceResult ? statusesByVerse(practiceResult) : null), [practiceResult]);
+
+  const onPracticeResult = useCallback((result: AlignmentResult | null) => setPracticeResult(result), []);
+
+  const continueFrom = useCallback(
+    (v: number) => {
+      const target = clampVerse(v);
+      setStartVerse(target);
+      setLastPosition(surah, target);
+      scrollToVerse(target);
+    },
+    [clampVerse, scrollToVerse, setLastPosition, surah],
+  );
+
+  // ----- Auswendig ---------------------------------------------------------------
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (flashTimer.current) clearTimeout(flashTimer.current);
+    },
+    [],
+  );
+
+  const onMemorizeResult = useCallback(
+    (result: AlignmentResult | null) => {
+      if (!result) return;
+      const attempt = applyMemorizeAttempt(revealedRef.current, result);
+      setRevealed(attempt.revealed);
+      setLastAttempt({ result, attempt });
+      for (const v of attempt.completedVerses) markLearned(surah, v);
+      if (attempt.wrongKeys.length > 0) {
+        setFlash(new Set(attempt.wrongKeys));
+        if (flashTimer.current) clearTimeout(flashTimer.current);
+        flashTimer.current = setTimeout(() => setFlash(EMPTY_SET), FLASH_MS);
+      }
+    },
+    [markLearned, surah],
+  );
+
+  const lastHintVerse = useRef<number | null>(null);
+  const giveHint = useCallback(() => {
+    const next = nextHiddenWord(wordCounts, startVerse, revealedRef.current, skipMark);
+    if (!next) return;
+    setRevealed((prev) => new Set(prev).add(wordKey(next.verse, next.wordIndex)));
+    if (next.verse !== startVerse && next.verse !== lastHintVerse.current) scrollToVerse(next.verse);
+    lastHintVerse.current = next.verse;
+  }, [scrollToVerse, skipMark, startVerse, wordCounts]);
+
+  const showNextVerse = useCallback(() => {
+    const v = firstHiddenVerse(wordCounts, startVerse, revealedRef.current, skipMark);
+    if (v === null) return;
+    setRevealed((prev) => revealVerse(prev, v, wordCounts[v - 1] ?? 0));
+  }, [skipMark, startVerse, wordCounts]);
+
+  const hintAvailable = useMemo(
+    () => nextHiddenWord(wordCounts, startVerse, revealed, skipMark) !== null,
+    [revealed, skipMark, startVerse, wordCounts],
+  );
+
+  const onKnew = useCallback(
+    (v: number) => {
+      markLearned(surah, v);
+      setCheckVerse(null);
+      if (v === startVerse) {
+        const next = firstHiddenVerse(wordCounts, v + 1, revealedRef.current, skipMark);
+        if (next !== null) {
+          setStartVerse(next);
+          setLastPosition(surah, next);
+          scrollToVerse(next);
+        }
+      }
+    },
+    [markLearned, scrollToVerse, setLastPosition, skipMark, startVerse, surah, wordCounts],
+  );
+
+  const onAgainVerse = useCallback(
+    (v: number) => {
+      setRevealed((prev) => hideVerse(prev, v, wordCounts[v - 1] ?? 0));
+      setCheckVerse(null);
+    },
+    [wordCounts],
+  );
+
+  // ----- Verse zeichnen --------------------------------------------------------
+  const verseHint =
+    mode === 'read'
+      ? 'Merkt sich diese Stelle'
+      : mode === 'practice'
+        ? 'Hier mit dem Rezitieren beginnen'
+        : selfCheckActive
+          ? 'Verdeckten Vers aufdecken oder hier beginnen'
+          : 'Hier mit dem Aufsagen beginnen';
+
+  const renderItem = useCallback(
+    ({ item: v }: { item: number }) => {
+      const count = wordCounts[v - 1] ?? 0;
+      let marks: WordMark[] | null = null;
+      if (mode === 'practice' && statusMap) marks = practiceMarks(statusMap.get(v), count);
+      else if (mode === 'memorize') marks = memorizeMarks(v, count, startVerse, revealed, flash, markOnly[v - 1]);
+      const selected = mode === 'read' ? hasSelection && v === startVerse : v === startVerse;
+      return (
+        <VerseRow
+          verse={v}
+          words={words[v - 1]}
+          marks={marks}
+          selected={selected}
+          learned={isLearned(surah, v)}
+          fontSize={t.quran.fontSize}
+          lineHeight={t.quran.lineHeight}
+          tag={mode === 'read' ? undefined : 'Ab hier'}
+          onPress={onVersePress}
+          accessibilityHint={verseHint}
+        />
+      );
+    },
+    [
+      flash,
+      hasSelection,
+      isLearned,
+      markOnly,
+      mode,
+      onVersePress,
+      revealed,
+      startVerse,
+      statusMap,
+      surah,
+      t.quran.fontSize,
+      t.quran.lineHeight,
+      verseHint,
+      wordCounts,
+      words,
+    ],
+  );
+
+  const learned = learnedCount(surah);
+  const header = useMemo(
+    () => <SurahHeader info={info} learned={learned} basmala={surah !== 1 && surah !== 9 ? BISMILLAH : null} />,
+    [info, learned, surah],
+  );
+
+  const footer = useMemo(() => {
+    if (mode !== 'read') return <View style={{ height: t.space.xl }} />;
+    const next = surah < 114 ? getSurah(surah + 1) : null;
+    return (
+      <View style={{ padding: t.space.lg, paddingBottom: insets.bottom + t.space.xl }}>
+        {next ? (
+          <Button
+            label={`Weiter: Sure ${next.number} · ${next.nameTransliterated}`}
+            variant="secondary"
+            icon="forward"
+            onPress={() => router.replace(`/surah/${next.number}`)}
+          />
+        ) : null}
+      </View>
+    );
+  }, [insets.bottom, mode, router, surah, t.space.lg, t.space.xl]);
+
+  // ----- Unterer Bereich ---------------------------------------------------------
+  let panel: ReactNode = null;
+  if (mode === 'practice') {
+    panel = (
+      <ModelGate>
+        {(modelPath) => (
+          <RecitePanel
+            surah={surah}
+            startVerse={startVerse}
+            modelPath={modelPath}
+            verseWordCounts={wordCounts}
+            onResult={onPracticeResult}
+            onBusyChange={setBusy}
+            idleHint={`Rezitiere ab Vers ${startVerse}. Tippe einen anderen Vers an, um dort zu beginnen.`}
+            recordingHint={`Ich höre zu … rezitiere ab Vers ${startVerse}.`}
+            renderResult={(result, from, again) => (
+              <ResultSummary
+                summary={summarizeResult(result)}
+                startVerse={from}
+                nextVerse={nextStartVerse(result, verseCount)}
+                onAgain={() => {
+                  again();
+                  scrollToVerse(from);
+                }}
+                onContinue={continueFrom}
+                onRestart={() => continueFrom(1)}
+              />
+            )}
+          />
+        )}
+      </ModelGate>
+    );
+  } else if (mode === 'memorize') {
+    const allRevealed = !hintAvailable && checkVerse === null;
+    const selfCheck = (
+      <SelfCheckPanel
+        startVerse={startVerse}
+        checkVerse={checkVerse}
+        onKnew={onKnew}
+        onAgain={onAgainVerse}
+        onHint={giveHint}
+        hintDisabled={!hintAvailable}
+        note={speechSupported ? undefined : 'Hier ohne Spracherkennung – du prüfst dich selbst.'}
+        onActiveChange={setSelfCheckActive}
+        onUseSpeech={speechSupported ? () => setPreferSelfCheck(false) : undefined}
+      />
+    );
+    if (allRevealed) {
+      panel = (
+        <GateMessage
+          icon="checkCircle"
+          title="Alles aufgedeckt"
+          text={startVerse >= verseCount ? 'Du bist am Ende der Sure.' : `Ab Vers ${startVerse} ist alles sichtbar.`}>
+          <Button label="Wieder verdecken" icon="eye" onPress={resetMemorize} />
+          {startVerse > 1 ? (
+            <Button
+              label="Von vorn beginnen"
+              variant="plain"
+              onPress={() => {
+                resetMemorize();
+                continueFrom(1);
+              }}
+            />
+          ) : null}
+        </GateMessage>
+      );
+    } else if (preferSelfCheck) {
+      panel = selfCheck;
+    } else {
+      panel = (
+        <ModelGate unsupportedFallback={selfCheck} onUseWithoutSpeech={() => setPreferSelfCheck(true)}>
+          {(modelPath) => (
+            <RecitePanel
+              surah={surah}
+              startVerse={startVerse}
+              modelPath={modelPath}
+              verseWordCounts={wordCounts}
+              onResult={onMemorizeResult}
+              onBusyChange={setBusy}
+              idleHint={`Sag ab Vers ${startVerse} auswendig auf.`}
+              recordingHint="Ich höre zu … richtige Wörter werden aufgedeckt."
+              left={
+                <SmallAction
+                  icon="hint"
+                  label="Tipp"
+                  onPress={giveHint}
+                  disabled={!hintAvailable}
+                  accessibilityHint="Deckt das nächste Wort auf"
+                />
+              }
+              right={
+                <SmallAction
+                  icon="eye"
+                  label="Vers zeigen"
+                  onPress={showNextVerse}
+                  disabled={!hintAvailable}
+                  accessibilityHint="Deckt den nächsten verdeckten Vers ganz auf"
+                />
+              }
+              renderResult={(result, from, again) => {
+                // Im ersten Bild nach dem Ergebnis ist `revealed` evtl. noch der alte Stand.
+                const fresh = lastAttempt && lastAttempt.result === result;
+                const attempt = fresh ? lastAttempt.attempt : applyMemorizeAttempt(revealed, result);
+                const after = fresh ? revealed : attempt.revealed;
+                return (
+                  <MemorizeSummary
+                    completedVerses={attempt.completedVerses}
+                    newlyRevealed={attempt.newlyRevealed}
+                    startVerse={from}
+                    nextVerse={firstHiddenVerse(wordCounts, from, after, skipMark)}
+                    onAgain={again}
+                    onHint={giveHint}
+                    hintDisabled={!hintAvailable}
+                    onContinue={(v) => {
+                      again();
+                      continueFrom(v);
+                    }}
+                  />
+                );
+              }}
+            />
+          )}
+        </ModelGate>
+      );
+    }
+  }
+
+  return (
+    <View style={[styles.flex, { backgroundColor: t.colors.bg }]}>
+      <Stack.Screen options={{ title: info.nameTransliterated }} />
+      <View
+        style={[
+          styles.modeBar,
+          {
+            paddingHorizontal: t.space.lg,
+            paddingBottom: t.space.sm,
+            paddingTop: t.space.xxs,
+            borderBottomColor: t.colors.hairline,
+          },
+        ]}>
+        <SegmentedControl options={MODES} value={mode} onChange={changeMode} disabled={busy} accessibilityLabel="Modus wählen" />
+      </View>
+
+      <FlatList
+        ref={listRef}
+        data={verseNumbers}
+        keyExtractor={String}
+        renderItem={renderItem}
+        ListHeaderComponent={header}
+        ListFooterComponent={footer}
+        onScrollToIndexFailed={onScrollToIndexFailed}
+        onViewableItemsChanged={onViewableItemsChanged}
+        viewabilityConfig={viewabilityConfig}
+        onScrollBeginDrag={onScrollBeginDrag}
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={9}
+        style={styles.flex}
+      />
+
+      {panel ? (
+        <View
+          style={[
+            styles.bottom,
+            {
+              backgroundColor: t.colors.surface,
+              borderTopColor: t.colors.hairline,
+              paddingHorizontal: t.space.lg,
+              paddingTop: t.space.md,
+              paddingBottom: Math.max(insets.bottom, t.space.sm) + t.space.xs,
+              shadowColor: t.colors.shadow,
+            },
+          ]}>
+          {panel}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  modeBar: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  bottom: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: -4 },
+    elevation: 8,
+  },
+});

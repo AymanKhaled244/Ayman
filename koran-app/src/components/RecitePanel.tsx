@@ -1,0 +1,131 @@
+import { useEffect, type ReactNode } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { openAppSettings } from '@/speech';
+import type { AlignmentResult } from '@/types';
+import { useTheme } from '@/theme';
+import { Button } from './Button';
+import { GateMessage } from './ModelGate';
+import { RecordButton, type RecordButtonStatus } from './RecordButton';
+import { useRecitationSession } from './useRecitationSession';
+
+interface RecitePanelProps {
+  surah: number;
+  startVerse: number;
+  modelPath: string;
+  verseWordCounts: readonly number[];
+  onResult: (result: AlignmentResult | null, startVerse: number) => void;
+  onBusyChange: (busy: boolean) => void;
+  /** Inhalt nach der Auswertung; `again` setzt auf „bereit“ zurück. */
+  renderResult: (result: AlignmentResult, startVerse: number, again: () => void) => ReactNode;
+  /** Text über dem Knopf, solange nicht aufgenommen wird. */
+  idleHint: string;
+  /** Text während der Aufnahme. */
+  recordingHint: string;
+  /** Optionale Knöpfe links/rechts neben dem Aufnahmeknopf (z. B. Tipp). */
+  left?: ReactNode;
+  right?: ReactNode;
+}
+
+/** Unterer Bereich zum Rezitieren: Hinweis, großer Knopf, danach das Ergebnis. */
+export function RecitePanel({
+  surah,
+  startVerse,
+  modelPath,
+  verseWordCounts,
+  onResult,
+  onBusyChange,
+  renderResult,
+  idleHint,
+  recordingHint,
+  left,
+  right,
+}: RecitePanelProps) {
+  const t = useTheme();
+  const session = useRecitationSession({ surah, startVerse, modelPath, verseWordCounts, onResult });
+  const { state, busy, reset, start, stop } = session;
+
+  useEffect(() => {
+    onBusyChange(busy);
+  }, [busy, onBusyChange]);
+
+  useEffect(() => () => onBusyChange(false), [onBusyChange]);
+
+  // Neuer Startvers → altes Ergebnis verwerfen.
+  useEffect(() => {
+    reset();
+  }, [startVerse, reset]);
+
+  const permissionDenied = state.phase === 'permission' || (state.phase === 'idle' && session.permission === 'denied');
+
+  if (permissionDenied) {
+    return (
+      <GateMessage
+        icon="warning"
+        tone="warning"
+        title="Mikrofon ist nicht erlaubt"
+        text="Damit die App zuhören kann, erlaube das Mikrofon in den Einstellungen deines Handys.">
+        <Button label="Einstellungen öffnen" icon="settings" onPress={() => void openAppSettings().catch(() => {})} />
+        <Button label="Nochmal versuchen" variant="plain" onPress={start} />
+      </GateMessage>
+    );
+  }
+
+  switch (state.phase) {
+    case 'result':
+      return <>{renderResult(state.result, state.startVerse, reset)}</>;
+    case 'empty':
+      return (
+        <GateMessage icon="ear" title="Ich habe nichts verstanden." text="Sprich etwas lauter und näher am Handy.">
+          <Button label="Nochmal" icon="retry" onPress={reset} />
+        </GateMessage>
+      );
+    case 'error':
+      return (
+        <GateMessage icon="warning" tone="warning" title="Das hat nicht geklappt" text={state.message}>
+          <Button label="Nochmal" icon="retry" onPress={reset} />
+        </GateMessage>
+      );
+    default: {
+      const status: RecordButtonStatus =
+        state.phase === 'recording' ? 'recording' : state.phase === 'transcribing' ? 'transcribing' : state.phase === 'starting' ? 'starting' : 'idle';
+      const hint = status === 'recording' ? recordingHint : status === 'transcribing' ? 'Ich höre mir deine Rezitation an.' : idleHint;
+      return (
+        <View style={{ gap: t.space.xs }}>
+          <Text
+            style={[t.type.subhead, styles.hint, { color: t.colors.inkMuted }]}
+            maxFontSizeMultiplier={1.5}
+            accessibilityLiveRegion="polite">
+            {hint}
+          </Text>
+          <View style={styles.row}>
+            <View style={styles.side}>{status === 'idle' ? left : null}</View>
+            <RecordButton
+              status={status}
+              level={session.level}
+              durationMs={session.durationMs}
+              onPress={status === 'recording' || status === 'starting' ? stop : start}
+            />
+            <View style={styles.side}>{status === 'idle' ? right : null}</View>
+          </View>
+        </View>
+      );
+    }
+  }
+}
+
+const styles = StyleSheet.create({
+  hint: {
+    textAlign: 'center',
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+  },
+  side: {
+    flex: 1,
+    alignItems: 'center',
+    paddingTop: 22,
+  },
+});

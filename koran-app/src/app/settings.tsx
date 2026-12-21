@@ -1,0 +1,218 @@
+import { useRouter } from 'expo-router';
+import { useMemo } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { Icon } from '@/components/Icon';
+import { ScreenContainer } from '@/components/ScreenContainer';
+import { Section } from '@/components/Section';
+import { SegmentedControl, type SegmentOption } from '@/components/SegmentedControl';
+import { SpeechStatus } from '@/components/SpeechStatus';
+import { VerseText } from '@/components/VerseText';
+import { getVerses } from '@/quran';
+import { useSettings } from '@/state/settings';
+import { FONT_SCALE_MAX, FONT_SCALE_MIN, FONT_SCALE_STEP } from '@/state/settingsLogic';
+import { quranMetrics, useTheme } from '@/theme';
+import type { ThemePreference } from '@/types';
+
+const THEME_OPTIONS: readonly SegmentOption<ThemePreference>[] = [
+  { value: 'system', label: 'System', accessibilityHint: 'Folgt der Einstellung deines Handys' },
+  { value: 'light', label: 'Hell' },
+  { value: 'dark', label: 'Dunkel' },
+];
+
+export default function SettingsScreen() {
+  const t = useTheme();
+  const router = useRouter();
+  const { settings, update } = useSettings();
+  const previewWords = useMemo(() => (getVerses(1)[1] ?? '').split(' '), []);
+  const metrics = quranMetrics(settings.fontScale);
+  const percent = Math.round(settings.fontScale * 100);
+  const canShrink = settings.fontScale > FONT_SCALE_MIN + 1e-9;
+  const canGrow = settings.fontScale < FONT_SCALE_MAX - 1e-9;
+
+  return (
+    <ScreenContainer>
+      <Section title="Schriftgröße im Koran">
+        <View style={{ gap: t.space.md }}>
+          <View style={styles.stepper}>
+            <StepButton
+              label="Schrift kleiner"
+              sign="minus"
+              disabled={!canShrink}
+              onPress={() => update({ fontScale: settings.fontScale - FONT_SCALE_STEP })}
+            />
+            <View
+              style={styles.value}
+              accessible
+              accessibilityRole="adjustable"
+              accessibilityLabel="Schriftgröße"
+              accessibilityValue={{ text: `${percent} Prozent` }}
+              accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+              onAccessibilityAction={(e) => {
+                if (e.nativeEvent.actionName === 'increment' && canGrow) {
+                  update({ fontScale: settings.fontScale + FONT_SCALE_STEP });
+                }
+                if (e.nativeEvent.actionName === 'decrement' && canShrink) {
+                  update({ fontScale: settings.fontScale - FONT_SCALE_STEP });
+                }
+              }}>
+              <Text style={[t.type.title, { color: t.colors.ink, fontVariant: ['tabular-nums'] }]} maxFontSizeMultiplier={1.4}>
+                {percent} %
+              </Text>
+              <Text style={[t.type.footnote, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.4}>
+                {metrics.fontSize} pt
+              </Text>
+            </View>
+            <StepButton
+              label="Schrift größer"
+              sign="plus"
+              disabled={!canGrow}
+              onPress={() => update({ fontScale: settings.fontScale + FONT_SCALE_STEP })}
+            />
+          </View>
+          <View
+            style={[
+              styles.preview,
+              { backgroundColor: t.colors.bg, borderRadius: t.radius.md, paddingHorizontal: t.space.sm },
+            ]}
+            accessibilityLabel="Vorschau: Al-Fatiha, Vers 2">
+            <VerseText
+              words={previewWords}
+              verse={2}
+              marks={null}
+              fontSize={metrics.fontSize}
+              lineHeight={metrics.lineHeight}
+              align="center"
+            />
+          </View>
+          {settings.fontScale !== 1 ? (
+            <Pressable
+              onPress={() => update({ fontScale: 1 })}
+              accessibilityRole="button"
+              accessibilityLabel="Schriftgröße zurücksetzen"
+              style={styles.reset}>
+              <Text style={[t.type.headline, { color: t.colors.accent }]}>Zurücksetzen auf 100 %</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </Section>
+
+      <Section title="Darstellung">
+        <SegmentedControl
+          options={THEME_OPTIONS}
+          value={settings.theme}
+          onChange={(theme) => update({ theme })}
+          accessibilityLabel="Hell oder dunkel"
+        />
+      </Section>
+
+      <Section
+        title="Spracherkennung"
+        footer="Die Spracherkennung läuft nur auf deinem Handy. Aufnahmen werden nirgendwohin geschickt.">
+        <SpeechStatus />
+      </Section>
+
+      <Pressable
+        onPress={() => router.push('/about')}
+        accessibilityRole="button"
+        accessibilityLabel="Über die App"
+        accessibilityHint="Zweck, Datenschutz, Quellen und Lizenzen"
+        style={({ pressed }) => [
+          styles.link,
+          {
+            backgroundColor: pressed ? t.colors.sunken : t.colors.surface,
+            borderColor: t.colors.hairline,
+            borderRadius: t.radius.lg,
+            paddingHorizontal: t.space.md,
+          },
+        ]}>
+        <Icon name="info" size={22} color={t.colors.accent} />
+        <View style={styles.flex}>
+          <Text style={[t.type.headline, { color: t.colors.ink }]}>Über die App</Text>
+          <Text style={[t.type.subhead, { color: t.colors.inkMuted }]}>Datenschutz, Quellen und Lizenzen</Text>
+        </View>
+        <Icon name="chevronRight" size={18} color={t.colors.inkMuted} />
+      </Pressable>
+    </ScreenContainer>
+  );
+}
+
+function StepButton({
+  label,
+  sign,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  sign: 'plus' | 'minus';
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const t = useTheme();
+  const bar = { backgroundColor: t.colors.accent, borderRadius: 1.5 };
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [
+        styles.step,
+        {
+          backgroundColor: t.colors.accentSoft,
+          opacity: disabled ? 0.35 : pressed ? 0.7 : 1,
+        },
+      ]}>
+      {/* Plus/Minus gezeichnet statt als Schriftzeichen */}
+      <View style={[styles.hBar, bar]} />
+      {sign === 'plus' ? <View style={[styles.vBar, bar]} /> : null}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  value: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  step: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hBar: {
+    position: 'absolute',
+    width: 20,
+    height: 3,
+  },
+  vBar: {
+    position: 'absolute',
+    width: 3,
+    height: 20,
+  },
+  preview: {
+    paddingVertical: 4,
+  },
+  reset: {
+    alignSelf: 'center',
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  link: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 64,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+});

@@ -41,7 +41,8 @@
         }
       ],
       "expo-status-bar",
-      "expo-asset"
+      "expo-asset",
+      "expo-splash-screen"
     ],
     "scheme": "koranapp"
   }

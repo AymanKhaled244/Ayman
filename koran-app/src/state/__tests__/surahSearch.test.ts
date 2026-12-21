@@ -1,0 +1,68 @@
+/// <reference types="jest" />
+import type { SurahInfo } from '@/types';
+import { filterSurahs, normalizeArabicName, toWesternDigits } from '../surahSearch';
+
+const S = (
+  number: number,
+  nameTransliterated: string,
+  nameGerman: string,
+  nameArabic: string,
+): SurahInfo => ({ number, nameTransliterated, nameGerman, nameArabic, verseCount: 7, revelation: 'meccan' });
+
+const SURAHS: SurahInfo[] = [
+  S(1, 'Al-Faatiha', 'Die Eröffnende', 'الفاتحة'),
+  S(2, 'Al-Baqara', 'Die Kuh', 'البقرة'),
+  S(3, 'Aal-i-Imraan', 'Die Sippe Imrans', 'آل عمران'),
+  S(12, 'Yusuf', 'Josef', 'يوسف'),
+  S(36, 'Yaseen', 'Ya-Sin', 'يس'),
+  S(112, 'Al-Ikhlaas', 'Die Aufrichtigkeit', 'الإخلاص'),
+  S(114, 'An-Naas', 'Die Menschen', 'الناس'),
+];
+
+const numbers = (list: SurahInfo[]) => list.map((s) => s.number);
+
+describe('filterSurahs', () => {
+  it('returns everything for an empty query', () => {
+    expect(filterSurahs(SURAHS, '   ')).toHaveLength(SURAHS.length);
+  });
+
+  it('finds an exact surah number, also in Arabic-Indic digits', () => {
+    expect(numbers(filterSurahs(SURAHS, '2'))).toEqual([2]);
+    expect(numbers(filterSurahs(SURAHS, '١١٤'))).toEqual([114]);
+    expect(numbers(filterSurahs(SURAHS, '99'))).toEqual([]);
+  });
+
+  it('matches transliteration loosely (case, hyphens, doubled vowels)', () => {
+    expect(numbers(filterSurahs(SURAHS, 'fatiha'))).toEqual([1]);
+    expect(numbers(filterSurahs(SURAHS, 'AL-BAQARA'))).toEqual([2]);
+    expect(numbers(filterSurahs(SURAHS, 'imran'))).toEqual([3]);
+    expect(numbers(filterSurahs(SURAHS, 'ikhlas'))).toEqual([112]);
+  });
+
+  it('ignores article assimilation (al-nas finds An-Naas)', () => {
+    expect(numbers(filterSurahs(SURAHS, 'al-nas'))).toEqual([114]);
+  });
+
+  it('matches the German meaning', () => {
+    expect(numbers(filterSurahs(SURAHS, 'kuh'))).toEqual([2]);
+    expect(numbers(filterSurahs(SURAHS, 'eröffnende'))).toEqual([1]);
+    expect(numbers(filterSurahs(SURAHS, 'josef'))).toEqual([12]);
+  });
+
+  it('matches Arabic names with or without diacritics and hamza forms', () => {
+    expect(numbers(filterSurahs(SURAHS, 'البقرة'))).toEqual([2]);
+    expect(numbers(filterSurahs(SURAHS, 'الْبَقَرَة'))).toEqual([2]);
+    expect(numbers(filterSurahs(SURAHS, 'الاخلاص'))).toEqual([112]);
+  });
+});
+
+describe('helpers', () => {
+  it('converts Arabic-Indic digits', () => {
+    expect(toWesternDigits('٢٨٦')).toBe('286');
+    expect(toWesternDigits('۱۲')).toBe('12');
+  });
+
+  it('normalizes Arabic names', () => {
+    expect(normalizeArabicName('ٱلْفَاتِحَة')).toBe('الفاتحه');
+  });
+});

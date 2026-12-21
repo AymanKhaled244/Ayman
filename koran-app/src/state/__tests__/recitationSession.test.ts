@@ -1,0 +1,259 @@
+/// <reference types="jest" />
+import type { AlignmentResult, WordResult, WordStatus } from '@/types';
+import {
+  INITIAL_SESSION,
+  applyMemorizeAttempt,
+  firstHiddenVerse,
+  hideVerse,
+  isMarkOnly,
+  isSessionBusy,
+  isVerseRevealed,
+  nextHiddenWord,
+  nextStartVerse,
+  pickVerseWindow,
+  revealVerse,
+  sessionReducer,
+  statusesByVerse,
+  summarizeResult,
+  wordKey,
+  type SessionAction,
+  type SessionState,
+} from '../recitationSession';
+
+/** Baut ein Ergebnis aus [vers, status, heard?]-Tupeln; wordIndex zählt je Vers hoch. */
+function makeResult(spec: Array<[number, WordStatus, string?]>): AlignmentResult {
+  const perVerse = new Map<number, number>();
+  const words: WordResult[] = spec.map(([verse, status, heard]) => {
+    const wordIndex = perVerse.get(verse) ?? 0;
+    perVerse.set(verse, wordIndex + 1);
+    return { surah: 1, verse, wordIndex, display: `w${verse}.${wordIndex}`, status, heard };
+  });
+  const recitedCount = words.filter((w) => w.status !== 'pending').length;
+  const correctCount = words.filter((w) => w.status === 'correct').length;
+  return { words, extraWords: [], recitedCount, correctCount };
+}
+
+const run = (actions: SessionAction[], from: SessionState = INITIAL_SESSION) =>
+  actions.reduce(sessionReducer, from);
+
+describe('sessionReducer', () => {
+  const good = makeResult([
+    [1, 'correct'],
+    [1, 'wrong', 'x'],
+  ]);
+
+  it('walks the happy path idle → starting → recording → transcribing → result', () => {
+    let s = run([{ type: 'START' }]);
+    expect(s.phase).toBe('starting');
+    expect(isSessionBusy(s)).toBe(true);
+    s = run([{ type: 'RECORDING' }], s);
+    expect(s.phase).toBe('recording');
+    s = run([{ type: 'STOP' }], s);
+    expect(s.phase).toBe('transcribing');
+    s = run([{ type: 'RESULT', result: good, transcript: 'abc', startVerse: 1 }], s);
+    expect(s).toEqual({ phase: 'result', result: good, transcript: 'abc', startVerse: 1 });
+    expect(isSessionBusy(s)).toBe(false);
+  });
+
+  it('treats a result without any recited word as "nothing understood"', () => {
+    const empty = makeResult([[1, 'pending']]);
+    const s = run([
+      { type: 'START' },
+      { type: 'RECORDING' },
+      { type: 'STOP' },
+      { type: 'RESULT', result: empty, transcript: 'x', startVerse: 1 },
+    ]);
+    expect(s.phase).toBe('empty');
+  });
+
+  it('handles empty transcripts, errors and permission denial', () => {
+    expect(run([{ type: 'START' }, { type: 'RECORDING' }, { type: 'STOP' }, { type: 'EMPTY' }]).phase).toBe('empty');
+    expect(run([{ type: 'START' }, { type: 'FAIL', message: 'kaputt' }])).toEqual({ phase: 'error', message: 'kaputt' });
+    expect(run([{ type: 'START' }, { type: 'PERMISSION_DENIED' }]).phase).toBe('permission');
+  });
+
+  it('ignores actions that do not fit the current phase', () => {
+    expect(run([{ type: 'STOP' }])).toBe(INITIAL_SESSION);
+    expect(run([{ type: 'RECORDING' }])).toBe(INITIAL_SESSION);
+    expect(run([{ type: 'RESULT', result: good, transcript: '', startVerse: 1 }])).toBe(INITIAL_SESSION);
+    const recording = run([{ type: 'START' }, { type: 'RECORDING' }]);
+    expect(sessionReducer(recording, { type: 'START' })).toBe(recording);
+    const transcribing = run([{ type: 'STOP' }], recording);
+    expect(sessionReducer(transcribing, { type: 'EMPTY' }).phase).toBe('empty');
+    // A late result after a reset must not resurrect the session.
+    const reset = sessionReducer(transcribing, { type: 'RESET' });
+    expect(sessionReducer(reset, { type: 'RESULT', result: good, transcript: '', startVerse: 1 })).toBe(reset);
+  });
+
+  it('allows starting again from result, empty, error and permission', () => {
+    for (const from of [
+      { phase: 'result', result: good, transcript: '', startVerse: 1 } as SessionState,
+      { phase: 'empty' } as SessionState,
+      { phase: 'error', message: 'x' } as SessionState,
+      { phase: 'permission' } as SessionState,
+    ]) {
+      expect(sessionReducer(from, { type: 'START' }).phase).toBe('starting');
+    }
+  });
+
+  it('can stop while still starting (very short tap)', () => {
+    expect(run([{ type: 'START' }, { type: 'STOP' }]).phase).toBe('transcribing');
+  });
+});
+
+describe('summarizeResult / statusesByVerse', () => {
+  const r = makeResult([
+    [1, 'correct'],
+    [1, 'wrong', 'قال'],
+    [2, 'missing'],
+    [2, 'correct'],
+    [3, 'pending'],
+  ]);
+
+  it('lists mistakes with what was heard', () => {
+    const sum = summarizeResult(r);
+    expect(sum.correct).toBe(2);
+    expect(sum.recited).toBe(4);
+    expect(sum.mistakes).toEqual([
+      { kind: 'wrong', verse: 1, wordIndex: 1, expected: 'w1.1', heard: 'قال' },
+      { kind: 'missing', verse: 2, wordIndex: 0, expected: 'w2.0', heard: undefined },
+    ]);
+  });
+
+  it('groups statuses per verse by word index', () => {
+    const map = statusesByVerse(r);
+    expect(map.get(1)).toEqual(['correct', 'wrong']);
+    expect(map.get(2)).toEqual(['missing', 'correct']);
+    expect(map.get(3)).toEqual(['pending']);
+    expect(map.has(4)).toBe(false);
+  });
+});
+
+describe('nextStartVerse', () => {
+  it('prefers the first verse with a mistake', () => {
+    const r = makeResult([
+      [3, 'correct'],
+      [4, 'correct'],
+      [4, 'missing'],
+      [5, 'wrong'],
+      [6, 'pending'],
+    ]);
+    expect(nextStartVerse(r, 10)).toBe(4);
+  });
+
+  it('otherwise continues at the first verse with pending words', () => {
+    const r = makeResult([
+      [3, 'correct'],
+      [4, 'correct'],
+      [4, 'pending'],
+      [5, 'pending'],
+    ]);
+    expect(nextStartVerse(r, 10)).toBe(4);
+  });
+
+  it('continues after the window when everything was right', () => {
+    const r = makeResult([
+      [3, 'correct'],
+      [4, 'correct'],
+    ]);
+    expect(nextStartVerse(r, 10)).toBe(5);
+    expect(nextStartVerse(r, 4)).toBeNull();
+  });
+
+  it('returns null for an empty result', () => {
+    expect(nextStartVerse(makeResult([]), 7)).toBeNull();
+  });
+});
+
+describe('pickVerseWindow', () => {
+  const counts = [10, 10, 10, 10, 10, 10, 10, 10, 10, 10];
+
+  it('covers at least 1.5× the heard words plus a buffer, in whole verses', () => {
+    // 20 heard → 60 needed → 6 verses from verse 1
+    expect(pickVerseWindow(counts, 1, 20)).toBe(6);
+    // 0 heard → 30 needed → 3 verses from verse 4
+    expect(pickVerseWindow(counts, 4, 0)).toBe(6);
+  });
+
+  it('stops at the end of the surah', () => {
+    expect(pickVerseWindow(counts, 8, 500)).toBe(10);
+    expect(pickVerseWindow(counts, 99, 5)).toBe(10);
+  });
+
+  it('always includes at least the start verse', () => {
+    expect(pickVerseWindow([200, 5], 1, 1)).toBe(1);
+    expect(pickVerseWindow([], 1, 1)).toBe(1);
+  });
+});
+
+describe('memorize helpers', () => {
+  const counts = [2, 3, 1];
+
+  it('reveals correct words, keeps wrong ones hidden and completes perfect verses', () => {
+    const r = makeResult([
+      [1, 'correct'],
+      [1, 'correct'],
+      [2, 'correct'],
+      [2, 'wrong', 'x'],
+      [2, 'missing'],
+      [3, 'pending'],
+    ]);
+    const a = applyMemorizeAttempt(new Set(), r);
+    expect([...a.revealed].sort()).toEqual(['1:0', '1:1', '2:0']);
+    expect(a.completedVerses).toEqual([1]);
+    expect(a.wrongKeys).toEqual(['2:1']);
+    expect(a.newlyRevealed).toBe(3);
+  });
+
+  it('accumulates over attempts and does not flash already revealed words', () => {
+    const first = applyMemorizeAttempt(new Set(), makeResult([[1, 'correct'], [1, 'wrong']]));
+    const second = applyMemorizeAttempt(first.revealed, makeResult([[1, 'wrong'], [1, 'correct']]));
+    expect([...second.revealed].sort()).toEqual(['1:0', '1:1']);
+    expect(second.wrongKeys).toEqual([]);
+    expect(second.newlyRevealed).toBe(1);
+    // Not completed: no single attempt had every word right.
+    expect(second.completedVerses).toEqual([]);
+  });
+
+  it('finds the next hidden word for a hint', () => {
+    let revealed = new Set<string>([wordKey(1, 0)]);
+    expect(nextHiddenWord(counts, 1, revealed)).toEqual({ verse: 1, wordIndex: 1 });
+    revealed = revealVerse(revealed, 1, 2);
+    expect(nextHiddenWord(counts, 1, revealed)).toEqual({ verse: 2, wordIndex: 0 });
+    expect(nextHiddenWord(counts, 3, revealed)).toEqual({ verse: 3, wordIndex: 0 });
+    revealed = revealVerse(revealVerse(revealed, 2, 3), 3, 1);
+    expect(nextHiddenWord(counts, 1, revealed)).toBeNull();
+    expect(firstHiddenVerse(counts, 1, revealed)).toBeNull();
+  });
+
+  it('reveals and hides whole verses', () => {
+    let revealed = revealVerse(new Set(), 2, 3);
+    expect(isVerseRevealed(revealed, 2, 3)).toBe(true);
+    expect(firstHiddenVerse(counts, 1, revealed)).toBe(1);
+    expect(firstHiddenVerse(counts, 2, revealed)).toBe(3);
+    revealed = hideVerse(revealed, 2, 3);
+    expect(isVerseRevealed(revealed, 2, 3)).toBe(false);
+    expect(revealed.size).toBe(0);
+  });
+});
+
+describe('pause marks', () => {
+  it('detects mark-only tokens', () => {
+    expect(isMarkOnly('ۛ')).toBe(true);
+    expect(isMarkOnly('۞')).toBe(true);
+    expect(isMarkOnly('ۖ')).toBe(true);
+    expect(isMarkOnly('فِيهِ')).toBe(false);
+    expect(isMarkOnly('ٱلْكِتَٰبُ')).toBe(false);
+  });
+
+  it('skips marks for hints and revealed checks', () => {
+    // Vers 1: [Wort, Pausenzeichen, Wort]
+    const skip = (v: number, i: number) => v === 1 && i === 1;
+    const revealed = new Set([wordKey(1, 0)]);
+    expect(nextHiddenWord([3], 1, revealed, skip)).toEqual({ verse: 1, wordIndex: 2 });
+    revealed.add(wordKey(1, 2));
+    expect(isVerseRevealed(revealed, 1, 3, skip)).toBe(true);
+    expect(isVerseRevealed(revealed, 1, 3)).toBe(false);
+    expect(firstHiddenVerse([3], 1, revealed, skip)).toBeNull();
+  });
+});
