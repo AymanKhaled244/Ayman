@@ -16,5 +16,19 @@ public class RecordingHapticsModule: Module {
         return false
       }
     }
+
+    /// Apple-Regel 2.23: Große, wieder herunterladbare Dateien (das Sprachmodell)
+    /// dürfen nicht im iCloud-Backup landen. Markiert Datei oder Ordner entsprechend.
+    Function("excludeFromBackup") { (path: String) -> Bool in
+      var url = URL(fileURLWithPath: path)
+      var values = URLResourceValues()
+      values.isExcludedFromBackup = true
+      do {
+        try url.setResourceValues(values)
+        return true
+      } catch {
+        return false
+      }
+    }
   }
 }

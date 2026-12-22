@@ -30,6 +30,7 @@ import {
   type FileProbe,
   type ModelFilesProbe,
 } from './modelLogic';
+import { excludeFromBackup } from '../../modules/recording-haptics';
 import { isSpeechSupported, unsupportedReason } from './support';
 import { releaseWhisper } from './whisper';
 
@@ -181,6 +182,7 @@ async function verifyAndPromote(): Promise<ModelState> {
   if (!check.exists || check.size !== MODEL.sizeBytes) {
     return { kind: 'error', message: MESSAGES.storage };
   }
+  excludeFromBackup(check.uri);
   return { kind: 'ready', path: check.uri };
 }
 
@@ -245,6 +247,8 @@ async function runDownload(): Promise<ModelState> {
     }
     safeDeleteFile(temp);
     dir.create({ intermediates: true, idempotent: true });
+    // Apple-Regel 2.23: Modell nicht ins iCloud-Backup (ganzer Ordner).
+    excludeFromBackup(dir.uri);
   } catch {
     return emit({ kind: 'error', message: MESSAGES.storage });
   }
