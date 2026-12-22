@@ -1,5 +1,5 @@
 import type { ModelSpec } from '../modelConfig';
-import { MODEL } from '../modelConfig';
+import { MODEL, MODELS } from '../modelConfig';
 import {
   decideModelState,
   downloadProgress,
@@ -22,6 +22,7 @@ const PUBLISHED: ModelSpec = {
   sourceUrl: 'https://huggingface.co/x',
   credit: 'Test',
 };
+const UNPUBLISHED: ModelSpec = { ...PUBLISHED, url: 'TODO_HUGGINGFACE_REPO' };
 
 const DIR = 'file:///docs/models/';
 const FINAL = DIR + PUBLISHED.fileName;
@@ -40,9 +41,16 @@ function probe(partial: {
 }
 
 describe('isModelPublished', () => {
-  it('Platzhalter aus Task 3 gilt als nicht veröffentlicht', () => {
-    expect(MODEL.url.startsWith('TODO')).toBe(true);
-    expect(isModelPublished(MODEL)).toBe(false);
+  it('Platzhalter-URL gilt als nicht veröffentlicht', () => {
+    expect(isModelPublished(UNPUBLISHED)).toBe(false);
+  });
+
+  it('die echten Modelle sind veröffentlicht (Hugging Face)', () => {
+    expect(isModelPublished(MODEL)).toBe(true);
+    for (const m of Object.values(MODELS)) {
+      expect(isModelPublished(m)).toBe(true);
+      expect(m.url).toBe(`https://huggingface.co/KoranApp/koran-app-models/resolve/main/${m.fileName}`);
+    }
   });
 
   it('vollständige Konfiguration gilt als veröffentlicht', () => {
@@ -58,7 +66,7 @@ describe('isModelPublished', () => {
 
 describe('decideModelState', () => {
   it('url TODO → error mit deutscher Meldung, nichts wird gelöscht', () => {
-    const d = decideModelState(probe({ final: 123, temp: 5, strays: [DIR + 'alt.bin'] }), MODEL);
+    const d = decideModelState(probe({ final: 123, temp: 5, strays: [DIR + 'alt.bin'] }), UNPUBLISHED);
     expect(d.state).toEqual({ kind: 'error', message: MESSAGES.notPublished });
     expect(d.state.kind === 'error' && d.state.message).toMatch(/noch nicht veröffentlicht/);
     expect(d.deleteUris).toEqual([]);
