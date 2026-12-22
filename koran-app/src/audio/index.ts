@@ -6,7 +6,15 @@
  *   import { useWordAudio } from '@/audio/useWordAudio';
  * Einbau-Anleitung: docs/audio-integration.md
  */
-export { RECITERS, DEFAULT_RECITER_ID, getReciter, isReciterId, reciterLabel, type Reciter } from './reciters';
+export {
+  RECITERS,
+  DEFAULT_RECITER_ID,
+  getReciter,
+  isReciterId,
+  reciterLabel,
+  reciterShortLabel,
+  type Reciter,
+} from './reciters';
 export { chapterAudioUrl, timingUrl, wordAudioUrl, wordAudioUrlFromNumber } from './urls';
 export {
   sourceToOurRange,
@@ -37,3 +45,14 @@ export { AUDIO_MESSAGES, AudioError, type AudioErrorKind } from './errors';
 export { claimAudio, releaseAudio, setRecordingActive, isRecordingActive } from './audioFocus';
 export { PLAYBACK_RATES, formatRate, isWordInRange, verseWordCounts, type PlaybackRate } from './playback';
 export { AUDIO_ATTRIBUTION, AUDIO_PRIVACY_NOTE, reciterCredits } from './credits';
+export {
+  FOLLOW_PAUSE_AFTER_SCROLL_MS,
+  activeWordsFor,
+  sameRange,
+  shouldFollowVerse,
+  soundingWordFor,
+  verseNeedsScroll,
+  verseOutOfView,
+  wordAudioKey,
+  type WordRangeTuple,
+} from './verseHighlight';

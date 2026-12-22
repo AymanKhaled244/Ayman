@@ -10,7 +10,7 @@ interface ReciterPickerProps {
   onChange: (reciterId: string) => void;
 }
 
-/** Auswahl des Scheichs für die Einstellungen – eine ruhige Liste mit Häkchen. */
+/** Auswahl des Scheichs für die Einstellungen – eine ruhige Liste, die Wahl mit Smaragd-Häkchen. */
 export function ReciterPicker({ value, onChange }: ReciterPickerProps) {
   const t = useTheme();
   const c = t.colors;
@@ -38,15 +38,23 @@ export function ReciterPicker({ value, onChange }: ReciterPickerProps) {
               },
             ]}>
             <View style={styles.texts}>
-              <Text style={[t.type.body, { color: c.ink }]} maxFontSizeMultiplier={1.6}>
+              <Text style={[t.type.headline, { color: c.ink }]} maxFontSizeMultiplier={1.6}>
                 {r.name}
               </Text>
-              <Text style={[t.type.footnote, { color: c.inkMuted }]} maxFontSizeMultiplier={1.6}>
+              <Text style={[t.type.subhead, { color: c.inkMuted, marginTop: 1 }]} maxFontSizeMultiplier={1.6}>
                 {r.style}
-                {r.hint ? ` – ${r.hint}` : ''}
+                {r.hint ? `\n${r.hint}` : ''}
               </Text>
             </View>
-            <View style={styles.check}>{selected ? <AudioIcon name="check" size={20} color={c.accent} /> : null}</View>
+            <View
+              style={[
+                styles.check,
+                selected
+                  ? { backgroundColor: c.accent }
+                  : { borderWidth: 1.5, borderColor: c.hairline },
+              ]}>
+              {selected ? <AudioIcon name="check" size={16} color={c.onAccent} /> : null}
+            </View>
           </Pressable>
         );
       })}
@@ -65,7 +73,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   check: {
-    width: 24,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     alignItems: 'center',
+    justifyContent: 'center',
   },
 });

@@ -100,3 +100,9 @@ export function reciterLabel(reciter: Reciter): string {
   const sameName = RECITERS.filter((r) => r.name === reciter.name).length > 1;
   return sameName ? `${reciter.name} · ${reciter.style}` : reciter.name;
 }
+
+/** Kurzform für enge Stellen (Abspiel-Leiste): Familienname, z. B. "Alafasy", "Al-Husary". */
+export function reciterShortLabel(reciter: Reciter): string {
+  const parts = reciter.name.split(' ');
+  return parts[parts.length - 1] || reciter.name;
+}

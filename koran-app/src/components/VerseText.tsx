@@ -1,9 +1,11 @@
 import { memo, type ReactNode } from 'react';
 import { StyleSheet, Text, type TextStyle } from 'react-native';
 
+import { isWordInRange } from '@/audio/playback';
+import { sameRange } from '@/audio/verseHighlight';
 import { verseMarker } from '@/state/format';
 import { sameMarks, type WordMark } from '@/state/wordMarks';
-import { useTheme, type Palette } from '@/theme';
+import { alpha, useTheme, type Palette } from '@/theme';
 
 export interface VerseTextProps {
   /** Wörter des Verses, unverändert aus dem Tanzil-Text. */
@@ -16,6 +18,12 @@ export interface VerseTextProps {
   /** Vers ist gelernt → Verszeichen in Grün. */
   learned?: boolean;
   align?: 'right' | 'center';
+  /** Gerade rezitierte Wörter [erstes, letztes] (Mitlesen); `null` = keins. */
+  activeWords?: readonly [number, number] | null;
+  /** Gerade per Antippen klingendes Wort. */
+  soundingWord?: number | null;
+  /** Wort antippen → Aussprache. Fehlt = Wörter nicht antippbar. Verdeckte Wörter sind nie antippbar. */
+  onWordPress?: (wordIndex: number) => void;
 }
 
 function markStyle(mark: WordMark, c: Palette): TextStyle | undefined {
@@ -60,17 +68,39 @@ function markStyle(mark: WordMark, c: Palette): TextStyle | undefined {
  * verschachteltes <Text> im Eltern-<Text>, damit der Zeilenumbruch natürlich bleibt
  * und einzelne Wörter eingefärbt oder verdeckt werden können, ohne das Layout zu ändern.
  */
-function VerseTextBase({ words, verse, marks, fontSize, lineHeight, learned, align = 'right' }: VerseTextProps) {
+function VerseTextBase({
+  words,
+  verse,
+  marks,
+  fontSize,
+  lineHeight,
+  learned,
+  align = 'right',
+  activeWords,
+  soundingWord,
+  onWordPress,
+}: VerseTextProps) {
   const t = useTheme();
   const c = t.colors;
   const anyHidden = !!marks && marks.some((m) => m === 'hidden' || m === 'hiddenWrong');
+  // „Gerade gesprochen“ (Mitlesen oder angetippt): zarte Smaragd-Fläche, Textfarbe bleibt –
+  // so sieht es nicht wie „richtig“ (grüner Text) aus, und Rot/Bernstein bleiben lesbar.
+  // Nachts halbtransparent, sonst wäre die Fläche auf der Glut des aktiven Verses kaum zu sehen.
+  const speaking: TextStyle = {
+    backgroundColor: t.scheme === 'dark' ? alpha(c.accent, 0.28) : c.accentSoft,
+    borderRadius: 6,
+  };
 
   const children: ReactNode[] = [];
   for (let i = 0; i < words.length; i++) {
-    const style = marks ? markStyle(marks[i] ?? 'plain', c) : undefined;
+    const mark = marks ? (marks[i] ?? 'plain') : 'plain';
+    const hidden = mark === 'hidden' || mark === 'hiddenWrong';
+    const markS = markStyle(mark, c);
+    const active = !hidden && (soundingWord === i || isWordInRange(activeWords, i));
+    const press = onWordPress && !hidden ? () => onWordPress(i) : undefined;
     children.push(
-      style ? (
-        <Text key={i} style={style}>
+      markS || active || press ? (
+        <Text key={i} style={active ? [markS, speaking] : markS} onPress={press} suppressHighlighting>
           {words[i]}
         </Text>
       ) : (
@@ -111,6 +141,9 @@ export const VerseText = memo(
     a.lineHeight === b.lineHeight &&
     a.learned === b.learned &&
     a.align === b.align &&
+    a.soundingWord === b.soundingWord &&
+    a.onWordPress === b.onWordPress &&
+    sameRange(a.activeWords, b.activeWords) &&
     sameMarks(a.marks, b.marks),
 );
 

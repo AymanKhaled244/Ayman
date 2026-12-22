@@ -1,7 +1,14 @@
 # Audio einbauen – Anleitung für die Bildschirme
 
-Fertig und getestet ist die Logik in `src/audio/**` und die Bausteine in `src/components/audio/**`.
-Noch **nicht** eingebaut sind sie in `src/app/**`, `VerseText`/`VerseRow` – das geht so:
+> **Stand: eingebaut** (Sure-Bildschirm, `VerseText`/`VerseRow`, `ResultSummary`, Einstellungen,
+> „Über die App“, `_layout.tsx`, `LICENSES.md`). Abweichungen vom Plan unten:
+> - Üben ohne Ergebnis: Wort antippen spielt das Wort **und** setzt den Startvers dort hin.
+> - Auswendig: Wörter gar nicht antippbar (Antippen deckt dort Verse auf bzw. wählt den Start).
+> - Mitscrollen: pausiert 5 s nach eigenem Scrollen; scrollt erst, wenn der aktive Vers unten
+>   ankommt oder gar nicht im Bild ist (`verseNeedsScroll`/`verseOutOfView` in `verseHighlight.ts`).
+> - Während der Rezitation liegt der gerade rezitierte Vers im Morgenlicht (`selected`).
+
+Die Logik liegt in `src/audio/**`, die Bausteine in `src/components/audio/**`. Ursprünglicher Plan:
 
 ## 0. Überblick der Bausteine
 

@@ -12,7 +12,7 @@ interface AudioNoticeProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** Kleiner, ruhiger Hinweis (z. B. „Keine Internetverbindung“) – blendet sich selbst aus. */
+/** Kleiner, ruhiger Hinweis als schwebende Pille (z. B. „Keine Internetverbindung“) – blendet sich selbst aus. */
 export function AudioNotice({ message, onDismiss, autoHideMs = 3500, style }: AudioNoticeProps) {
   const t = useTheme();
   useEffect(() => {
@@ -27,17 +27,20 @@ export function AudioNotice({ message, onDismiss, autoHideMs = 3500, style }: Au
       onPress={onDismiss}
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
+      accessibilityHint="Hinweis schließen"
       style={[
         styles.wrap,
         {
           backgroundColor: t.colors.surface,
-          borderColor: t.colors.hairline,
-          borderRadius: t.radius.md,
-          padding: t.space.sm,
+          borderColor: t.scheme === 'dark' ? t.colors.hairline : 'transparent',
+          borderRadius: t.radius.pill,
+          paddingHorizontal: t.space.md,
+          paddingVertical: t.space.xs + 2,
+          boxShadow: t.elevation.raised,
         },
         style,
       ]}>
-      <Text style={[t.type.footnote, { color: t.colors.ink }]} maxFontSizeMultiplier={1.5}>
+      <Text style={[t.type.subhead, { color: t.colors.ink, textAlign: 'center' }]} maxFontSizeMultiplier={1.5}>
         {message}
       </Text>
     </Pressable>
@@ -46,6 +49,10 @@ export function AudioNotice({ message, onDismiss, autoHideMs = 3500, style }: Au
 
 const styles = StyleSheet.create({
   wrap: {
+    alignSelf: 'center',
+    maxWidth: 360,
+    minHeight: 40,
+    justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
   },
 });

@@ -1,6 +1,6 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { formatRate, reciterLabel } from '@/audio';
+import { formatRate, reciterLabel, reciterShortLabel } from '@/audio';
 import type { RecitationPlayer } from '@/audio/useRecitationPlayer';
 import { useTheme } from '@/theme';
 
@@ -14,14 +14,17 @@ interface RecitationPlayerBarProps {
   startVerse?: number;
   /** Während einer Aufnahme ausgegraut */
   disabled?: boolean;
+  /** Leiser Hinweis unter der Leiste, solange nichts läuft (z. B. „Tippe auf ein Wort …“) */
+  idleHint?: string;
   style?: StyleProp<ViewStyle>;
 }
 
 /**
- * Ruhige Abspiel-Leiste: Play/Pause, Scheich, Vers-Fortschritt, Vers wiederholen,
- * Geschwindigkeit, Schließen. Nur Theme-Farben, alles ≥ 48 pt antippbar.
+ * Ruhige Abspiel-Leiste (Morgenlicht): runder Smaragd-Knopf, Scheich und Vers, daneben
+ * leise Pillen für „Vers wiederholen“, Tempo und Schließen. Ohne eigene Karte – sie sitzt
+ * im unteren Blatt der Sure. Nur Theme-Farben und -Schriften, alles ≥ 44 pt antippbar.
  */
-export function RecitationPlayerBar({ player, verseCount, startVerse, disabled, style }: RecitationPlayerBarProps) {
+export function RecitationPlayerBar({ player, verseCount, startVerse, disabled, idleHint, style }: RecitationPlayerBarProps) {
   const t = useTheme();
   const c = t.colors;
   const active = player.phase !== 'idle';
@@ -36,21 +39,10 @@ export function RecitationPlayerBar({ player, verseCount, startVerse, disabled, 
   else status = player.followAlong ? 'Mitlesen bereit' : 'Ohne Mitlesen';
 
   const message = player.error ?? player.notice;
+  const repeating = player.repeatVerse !== null;
 
   return (
-    <View
-      style={[
-        styles.wrap,
-        {
-          backgroundColor: c.surface,
-          borderColor: c.hairline,
-          borderRadius: t.radius.lg,
-          paddingHorizontal: t.space.sm,
-          paddingVertical: t.space.xs,
-          opacity: disabled ? 0.5 : 1,
-        },
-        style,
-      ]}>
+    <View style={[{ opacity: disabled ? 0.5 : 1 }, style]}>
       <View style={styles.row}>
         <Pressable
           onPress={() => player.toggle(startVerse)}
@@ -61,20 +53,32 @@ export function RecitationPlayerBar({ player, verseCount, startVerse, disabled, 
           accessibilityState={{ disabled: !!disabled, busy: loading }}
           style={({ pressed }) => [
             styles.playButton,
-            { backgroundColor: c.accent, opacity: pressed ? 0.85 : 1, borderRadius: t.radius.pill },
+            {
+              backgroundColor: c.accent,
+              opacity: pressed ? 0.85 : 1,
+              borderRadius: t.radius.pill,
+              boxShadow: t.elevation.button,
+            },
           ]}>
           {loading ? (
             <ActivityIndicator color={c.onAccent} />
           ) : (
-            <AudioIcon name={playing ? 'pause' : 'play'} size={24} color={c.onAccent} />
+            <PlayPauseGlyph playing={playing} color={c.onAccent} />
           )}
         </Pressable>
 
-        <View style={styles.texts} accessible accessibilityRole="text">
-          <Text style={[t.type.subhead, { color: c.ink, fontWeight: '600' }]} numberOfLines={1} maxFontSizeMultiplier={1.4}>
-            {reciterLabel(player.reciter)}
+        <View
+          style={styles.texts}
+          accessible
+          accessibilityRole="text"
+          accessibilityLabel={`${reciterLabel(player.reciter)}, ${status}`}>
+          <Text style={[t.type.headline, { color: c.ink }]} numberOfLines={1} maxFontSizeMultiplier={1.4}>
+            {active ? reciterShortLabel(player.reciter) : reciterLabel(player.reciter)}
           </Text>
-          <Text style={[t.type.footnote, { color: c.inkMuted }]} numberOfLines={1} maxFontSizeMultiplier={1.4}>
+          <Text
+            style={[t.type.subhead, { color: playing ? c.accent : c.inkMuted, fontFamily: playing ? t.fonts.medium : t.fonts.regular }]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.4}>
             {status}
           </Text>
         </View>
@@ -86,16 +90,16 @@ export function RecitationPlayerBar({ player, verseCount, startVerse, disabled, 
               disabled={disabled}
               accessibilityRole="switch"
               accessibilityLabel="Vers wiederholen"
-              accessibilityState={{ checked: player.repeatVerse !== null, disabled: !!disabled }}
+              accessibilityState={{ checked: repeating, disabled: !!disabled }}
               style={({ pressed }) => [
                 styles.smallButton,
                 {
-                  backgroundColor: player.repeatVerse !== null ? c.accentSoft : 'transparent',
+                  backgroundColor: repeating ? c.accentSoft : c.sunken,
                   borderRadius: t.radius.pill,
                   opacity: pressed ? 0.7 : 1,
                 },
               ]}>
-              <AudioIcon name="repeat" size={20} color={player.repeatVerse !== null ? c.accent : c.inkMuted} />
+              <AudioIcon name="repeat" size={20} color={repeating ? c.accent : c.inkMuted} />
             </Pressable>
             <Pressable
               onPress={player.cycleRate}
@@ -103,8 +107,17 @@ export function RecitationPlayerBar({ player, verseCount, startVerse, disabled, 
               accessibilityRole="button"
               accessibilityLabel={`Geschwindigkeit ${formatRate(player.rate)}`}
               accessibilityHint="Wechselt zwischen langsamer, normaler und schnellerer Wiedergabe"
-              style={({ pressed }) => [styles.smallButton, { opacity: pressed ? 0.7 : 1 }]}>
-              <Text style={[t.type.footnote, { color: player.rate === 1 ? c.inkMuted : c.accent, fontWeight: '600' }]} maxFontSizeMultiplier={1.3}>
+              style={({ pressed }) => [
+                styles.smallButton,
+                {
+                  backgroundColor: player.rate === 1 ? c.sunken : c.accentSoft,
+                  borderRadius: t.radius.pill,
+                  opacity: pressed ? 0.7 : 1,
+                },
+              ]}>
+              <Text
+                style={[t.type.caption, { color: player.rate === 1 ? c.inkMuted : c.accent, fontVariant: ['tabular-nums'] }]}
+                maxFontSizeMultiplier={1.3}>
                 {formatRate(player.rate)}
               </Text>
             </Pressable>
@@ -112,7 +125,8 @@ export function RecitationPlayerBar({ player, verseCount, startVerse, disabled, 
               onPress={player.stop}
               accessibilityRole="button"
               accessibilityLabel="Wiedergabe beenden"
-              style={({ pressed }) => [styles.smallButton, { opacity: pressed ? 0.7 : 1 }]}>
+              hitSlop={{ left: 4, right: 8, top: 2, bottom: 2 }}
+              style={({ pressed }) => [styles.closeButton, { opacity: pressed ? 0.6 : 1 }]}>
               <AudioIcon name="close" size={18} color={c.inkMuted} />
             </Pressable>
           </>
@@ -122,31 +136,74 @@ export function RecitationPlayerBar({ player, verseCount, startVerse, disabled, 
       {message ? (
         <Pressable onPress={player.clearMessages} accessibilityRole="button" accessibilityHint="Hinweis schließen">
           <Text
-            style={[t.type.footnote, { color: player.error ? c.wrong : c.inkMuted, marginTop: t.space.xxs }]}
+            style={[t.type.footnote, { color: player.error ? c.wrong : c.inkMuted, marginTop: t.space.xs }]}
             accessibilityLiveRegion="polite"
             maxFontSizeMultiplier={1.4}>
             {message}
           </Text>
         </Pressable>
+      ) : !active && idleHint ? (
+        <Text style={[t.type.footnote, { color: c.inkMuted, marginTop: t.space.xs }]} maxFontSizeMultiplier={1.4}>
+          {idleHint}
+        </Text>
       ) : null}
     </View>
   );
 }
 
+/**
+ * Play/Pause gefüllt: auf iOS als SF Symbol, sonst gezeichnet (Material Symbols gibt es auf
+ * Android/Web nur als Umriss – das wirkte unruhig).
+ */
+function PlayPauseGlyph({ playing, color }: { playing: boolean; color: string }) {
+  if (Platform.OS === 'ios') {
+    return <AudioIcon name={playing ? 'pause' : 'play'} size={24} color={color} style={playing ? undefined : styles.playNudge} />;
+  }
+  if (playing) {
+    return (
+      <View style={styles.pauseGlyph}>
+        <View style={[styles.pauseBar, { backgroundColor: color }]} />
+        <View style={[styles.pauseBar, { backgroundColor: color }]} />
+      </View>
+    );
+  }
+  return <View style={[styles.playTriangle, { borderLeftColor: color }]} />;
+}
+
 const styles = StyleSheet.create({
-  wrap: {
-    borderWidth: StyleSheet.hairlineWidth,
-  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
   playButton: {
-    width: 52,
-    height: 52,
+    width: 56,
+    height: 56,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  /** Das Dreieck optisch mittig setzen */
+  playNudge: {
+    marginLeft: 3,
+  },
+  playTriangle: {
+    width: 0,
+    height: 0,
+    marginLeft: 5,
+    borderLeftWidth: 19,
+    borderTopWidth: 11,
+    borderBottomWidth: 11,
+    borderTopColor: 'transparent',
+    borderBottomColor: 'transparent',
+  },
+  pauseGlyph: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  pauseBar: {
+    width: 6,
+    height: 20,
+    borderRadius: 2,
   },
   texts: {
     flex: 1,
@@ -155,9 +212,15 @@ const styles = StyleSheet.create({
   },
   smallButton: {
     minWidth: 44,
-    height: 48,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
+    paddingHorizontal: 8,
+  },
+  closeButton: {
+    width: 36,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

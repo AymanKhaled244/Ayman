@@ -16,7 +16,12 @@
   - Echte Fehlerrate bei normalen Nutzern wird höher sein (Testdaten waren teils Trainingsdaten)
 - ✅ 314 automatische Tests grün (inkl. echter Modell-Ergebnisse), iPhone-Paket baut fehlerfrei
 - ✅ Sprachmodelle online: huggingface.co/KoranApp/koran-app-models (Download + Prüfsumme getestet)
-- 🔄 In Arbeit: Design „Morgenlicht“ für die ganze App; Audio (Wort antippen, Scheich-Rezitationen, Mitlesen Wort für Wort) inkl. Prüfung, welche Quellen wir rechtlich nutzen dürfen
+- ✅ Design „Morgenlicht“ (hell + Nacht), eigenes App-Symbol + Startbildschirm
+- ✅ Audio: Wort antippen → Aussprache; 7 Scheichs (Alafasy, Husary, Husary Lehr-Stil, Minshawi, Abdul Basit ×2, Sudais); Mitlesen Wort für Wort mit Auto-Scrollen; Vers wiederholen, Tempo 0,75–1,25×
+  - Quelle: Quran Foundation (quran.com), Werbung erlaubt, Nennung Pflicht (in „Über die App“). Details: `docs/audio-sources.md`
+  - Risiko: Schnittstelle für Mitlese-Zeiten ist „veraltet“ – fällt sie weg, laufen Audio + Wort antippen weiter, nur das Aufleuchten nicht
+- ✅ Sprachmodell nicht im iCloud-Backup (Apple-Regel 2.23)
+- 386 automatische Tests grün
 
 ## Entscheidungen von Ayman
 - Genauigkeit vor Geschwindigkeit. Neue iPhones (14+) haben Vorrang, iPhone 11–13 nur „halbwegs benutzbar“.
@@ -28,8 +33,8 @@
 ## Was Ayman tun muss
 1. ~~Design~~ ✅ B  2. ~~Fehler-Ton~~ ✅ 1
 3. ~~Hugging-Face-Konto~~ ✅ (KoranApp)
-4. **Bald:** Apple-Developer-Konto (99 €/Jahr) – Anleitung folgt, sobald das Modell fertig ist
-5. **Bald:** Expo-Konto (gratis) – Anleitung folgt
+4. **Jetzt:** Expo-Konto + Schlüssel (für Gratis-Test in „Expo Go“, ohne Spracherkennung) – dann „Expo fertig“ schreiben
+5. **Bald:** Apple-Developer-Konto (99 €/Jahr) – Anleitung folgt, sobald das Modell fertig ist
 
 ## Test-Ideen für Ayman (sobald die App auf dem iPhone ist)
 **Grundtest (10 Min.)**
@@ -46,6 +51,12 @@
 - Andere Stimmen: Kind, ältere Person, Frau – Erkennung genauso gut?
 - iPhone 11 vs. neueres iPhone: wie lange dauert die Auswertung?
 
+**Hören & Mitlesen**
+- Al-Mulk mit Alafasy abspielen → leuchtet immer das richtige Wort?
+- Wort antippen in Lesen und nach einem Fehler in Üben
+- Sperrbildschirm, Stummschalter, Kopfhörer: läuft der Ton weiter?
+- Erst rezitieren, dann abspielen: klappt der Wechsel?
+
 **Auswendig-Modus**
 - Al-Ikhlas verdeckt rezitieren → Wörter decken sich auf, Vers wird „gelernt“?
 - Tipp-Knopf, Fortschritt in der Suren-Liste
@@ -58,7 +69,6 @@
 
 ## Später nicht vergessen
 - Name + Logo (nicht „Tarteel“)
-- Vor App-Store-Einreichung: Modell nicht im iCloud-Backup speichern (Apple-Regel 2.23)
 - Android (Samsung) erst nach iPhone-Version
 - Auf echtem iPhone messen: Wie schnell ist das große Modell? Evtl. Grenze für „genau/schnell“ anpassen
 - Einstellung „Modell selbst wählen“ (genau/schnell)

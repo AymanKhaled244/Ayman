@@ -13,6 +13,7 @@ import * as SystemUI from 'expo-system-ui';
 import { useEffect, useMemo } from 'react';
 import { Appearance, Platform, View } from 'react-native';
 
+import { defaultTimingDeps, pruneTimingCache } from '@/audio';
 import { HeaderButton } from '@/components/HeaderButton';
 import { ProgressProvider, useProgress } from '@/state/progress';
 import { SettingsProvider, useSettings } from '@/state/settings';
@@ -34,6 +35,10 @@ export default function RootLayout() {
     Figtree_700Bold,
     NotoKufiArabic_600SemiBold,
   });
+  // Abgelaufene Zeitmarken fürs Mitlesen löschen (höchstens 7 Tage speichern – Quran-Foundation-Bedingungen).
+  useEffect(() => {
+    pruneTimingCache(defaultTimingDeps()).catch(() => undefined);
+  }, []);
   return (
     <SettingsProvider>
       <ProgressProvider>

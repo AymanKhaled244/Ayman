@@ -30,3 +30,17 @@ unverändert. Auswahl und Messwerte: `tools/model/REPORT.md`.
 - **whisper.cpp / whisper.rn** – MIT
 
 Apache-2.0: <https://www.apache.org/licenses/LICENSE-2.0>
+
+## Rezitationen und Wort-Aussprache
+
+Pflicht-Hinweis laut Quran Foundation: Quran Foundation **und** die Rezitatoren werden genannt
+(in der App unter „Über die App“ → „Quellen und Lizenzen“).
+
+- **Audio:** Quran Foundation (QuranicAudio, quran.com) – <https://quran.foundation>
+  - Ganze Suren von `download.quranicaudio.com`, Wort-Aussprache von `audio.qurancdn.com`.
+  - Die Aufnahmen werden **gestreamt, nicht kopiert** und nicht verändert.
+- **Rezitatoren:** Mishary Rashid Alafasy, Mahmoud Khalil Al-Husary (Murattal und Muallim),
+  Mohamed Siddiq Al-Minshawi, Abdul Basit Abdus-Samad, Abdur-Rahman As-Sudais
+- **Zeitmarken zum Mitlesen:** quran.com (`api.qurancdn.com`); auf dem Gerät höchstens 7 Tage
+  gespeichert, beim App-Start wird Älteres gelöscht.
+- **Bedingungen:** <https://api-docs.quran.foundation/legal/developer-terms/> – Details: `docs/audio-sources.md`

@@ -5,6 +5,7 @@ import { Icon } from '@/components/Icon';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { Section } from '@/components/Section';
 import { SunMark } from '@/components/Sky';
+import { AUDIO_ATTRIBUTION, reciterCredits } from '@/audio';
 import { TANZIL_ATTRIBUTION } from '@/quran';
 import { MODEL } from '@/speech';
 import { useTheme } from '@/theme';
@@ -40,15 +41,22 @@ export default function AboutScreen() {
 
       <Section title="Datenschutz">
         <View style={{ gap: t.space.sm }}>
-          <Point icon="privacy" text="Keine Daten verlassen dein Handy. Deine Aufnahmen werden direkt auf dem Gerät ausgewertet und danach gelöscht." />
+          <Point icon="privacy" text="Deine Stimme verlässt dein Handy nie. Deine Aufnahmen werden direkt auf dem Gerät ausgewertet und danach gelöscht." />
           <Point icon="book" text="Dein Lernfortschritt und deine Einstellungen bleiben auf diesem Gerät. Es gibt kein Konto, kein Tracking und keine Analyse." />
-          <Point icon="download" text="Nur die Spracherkennung wird einmalig aus dem Internet geladen. Dabei wird nichts von dir gesendet." />
+          <Point icon="download" text="Die Spracherkennung wird einmalig aus dem Internet geladen. Dabei wird nichts von dir gesendet." />
+          <Point icon="ear" text="Wenn du zuhörst, kommen Rezitationen, Wort-Aussprache und Zeitmarken zum Mitlesen direkt von den Servern der Quran Foundation. Es wird nichts Persönliches gesendet – die Server sehen nur deine IP-Adresse und welche Sure du hörst. Zeitmarken bleiben höchstens 7 Tage auf dem Gerät." />
         </View>
       </Section>
 
       <Section title="Quellen und Lizenzen">
         <View style={{ gap: t.space.lg }}>
           <Source title="Koran-Text" text={`${TANZIL_ATTRIBUTION}\nDer Text wird unverändert angezeigt.`} link="https://tanzil.net" linkLabel="tanzil.net öffnen" />
+          <Source
+            title="Rezitationen und Wort-Aussprache"
+            text={`${AUDIO_ATTRIBUTION}\n${reciterCredits()}`}
+            link="https://quran.foundation"
+            linkLabel="quran.foundation öffnen"
+          />
           <Source title="Schrift" text="Amiri Quran von Khaled Hosny, SIL Open Font License 1.1." />
           <Source
             title="Spracherkennung"
@@ -64,7 +72,7 @@ export default function AboutScreen() {
   );
 }
 
-function Point({ icon, text }: { icon: 'privacy' | 'book' | 'download'; text: string }) {
+function Point({ icon, text }: { icon: 'privacy' | 'book' | 'download' | 'ear'; text: string }) {
   const t = useTheme();
   return (
     <View style={[styles.point, { gap: t.space.sm }]}>

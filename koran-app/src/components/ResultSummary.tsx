@@ -1,4 +1,7 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { wordAudioKey } from '@/audio/verseHighlight';
+import { AudioIcon } from '@/components/audio/AudioIcon';
 
 import type { Mistake, ResultSummaryData } from '@/state/recitationSession';
 import { useTheme } from '@/theme';
@@ -17,6 +20,10 @@ interface ResultSummaryProps {
   onRestart: () => void;
   /** Status der rezitierten Wörter in Reihenfolge – für den Wort-Balken. */
   statuses?: readonly WordStatus[];
+  /** Richtiges Wort anhören (Fehlerliste antippbar). Fehlt = Liste nur zum Lesen. */
+  onPlayWord?: (verse: number, wordIndex: number) => void;
+  /** "vers:wortIndex" des gerade klingenden Wortes (useWordAudio().playingKey) */
+  soundingKey?: string | null;
 }
 
 function headline(s: ResultSummaryData): { title: string; note: string } {
@@ -48,6 +55,8 @@ export function ResultSummary({
   onContinue,
   onRestart,
   statuses,
+  onPlayWord,
+  soundingKey,
 }: ResultSummaryProps) {
   const t = useTheme();
   const { title, note } = headline(summary);
@@ -70,10 +79,26 @@ export function ResultSummary({
       {listed.length > 0 && summary.correct > 0 ? (
         <>
           <Legend />
+          {onPlayWord ? (
+            <View style={[styles.listenHint, { gap: t.space.xxs + 2 }]}>
+              <AudioIcon name="speaker" size={16} color={t.colors.accent} />
+              <Text style={[t.type.footnote, styles.flex, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.4}>
+                Antippen, um die richtige Aussprache zu hören.
+              </Text>
+            </View>
+          ) : null}
           <ScrollView style={styles.list} contentContainerStyle={{ gap: 2 }} nestedScrollEnabled>
-            {listed.map((m) => (
-              <MistakeLine key={`${m.verse}:${m.wordIndex}`} mistake={m} />
-            ))}
+            {listed.map((m) => {
+              const key = wordAudioKey(m.verse, m.wordIndex);
+              return (
+                <MistakeLine
+                  key={key}
+                  mistake={m}
+                  sounding={soundingKey === key}
+                  onPlay={onPlayWord ? () => onPlayWord(m.verse, m.wordIndex) : undefined}
+                />
+              );
+            })}
             {more > 0 ? (
               <Text style={[t.type.footnote, { color: t.colors.inkMuted }]}>
                 … und {more} {more === 1 ? 'weiteres Wort' : 'weitere Wörter'} im Text markiert
@@ -102,7 +127,7 @@ export function ResultSummary({
   );
 }
 
-function MistakeLine({ mistake }: { mistake: Mistake }) {
+function MistakeLine({ mistake, sounding, onPlay }: { mistake: Mistake; sounding?: boolean; onPlay?: () => void }) {
   const t = useTheme();
   const arabic = { fontFamily: t.quran.fontFamily, fontSize: 21, color: t.colors.ink };
   const label =
@@ -111,8 +136,11 @@ function MistakeLine({ mistake }: { mistake: Mistake }) {
       : mistake.heard
         ? `Vers ${mistake.verse}: anderes Wort gehört`
         : `Vers ${mistake.verse}: Wort nicht richtig`;
-  return (
-    <Text style={[t.type.callout, styles.line, { color: t.colors.inkMuted }]} accessibilityLabel={label} maxFontSizeMultiplier={1.3}>
+  const line = (
+    <Text
+      style={[t.type.callout, styles.line, onPlay ? styles.flex : undefined, { color: t.colors.inkMuted }]}
+      accessibilityLabel={onPlay ? undefined : label}
+      maxFontSizeMultiplier={1.3}>
       <Text style={{ color: t.colors.ink, fontFamily: t.fonts.semibold }}>Vers {mistake.verse}: </Text>
       {mistake.kind === 'missing' ? (
         <>
@@ -133,6 +161,29 @@ function MistakeLine({ mistake }: { mistake: Mistake }) {
         </>
       )}
     </Text>
+  );
+  if (!onPlay) return line;
+  // Ganze Zeile antippbar (große Fläche) – spielt das richtige Wort.
+  return (
+    <Pressable
+      onPress={onPlay}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint="Spielt die richtige Aussprache ab"
+      style={({ pressed }) => [
+        styles.mistakeRow,
+        {
+          backgroundColor: sounding ? t.colors.accentSoft : pressed ? t.colors.sunken : 'transparent',
+          borderRadius: t.radius.md,
+          paddingHorizontal: t.space.xs,
+          gap: t.space.xs,
+        },
+      ]}>
+      {line}
+      <View style={[styles.speaker, { backgroundColor: sounding ? t.colors.accent : t.colors.accentSoft }]}>
+        <AudioIcon name="speaker" size={16} color={sounding ? t.colors.onAccent : t.colors.accent} />
+      </View>
+    </Pressable>
   );
 }
 
@@ -281,6 +332,22 @@ export function MemorizeSummary({
 const styles = StyleSheet.create({
   list: {
     maxHeight: 170,
+  },
+  listenHint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  mistakeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 44,
+  },
+  speaker: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   line: {
     lineHeight: 38,

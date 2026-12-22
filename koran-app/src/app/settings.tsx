@@ -2,6 +2,8 @@ import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { AUDIO_PRIVACY_NOTE } from '@/audio';
+import { ReciterPicker } from '@/components/audio/ReciterPicker';
 import { Icon } from '@/components/Icon';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { Section } from '@/components/Section';
@@ -112,6 +114,15 @@ export default function SettingsScreen() {
           onChange={(theme) => update({ theme })}
           accessibilityLabel="Hell oder dunkel"
         />
+      </Section>
+
+      <Section title="Rezitation zum Anhören" footer={AUDIO_PRIVACY_NOTE}>
+        <View style={{ gap: t.space.xxs }}>
+          <Text style={[t.type.subhead, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.5}>
+            Diesen Scheich hörst du beim Lesen über die Abspiel-Leiste.
+          </Text>
+          <ReciterPicker value={settings.reciterId} onChange={(reciterId) => update({ reciterId })} />
+        </View>
       </Section>
 
       <Section

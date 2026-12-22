@@ -1,6 +1,7 @@
-import { memo } from 'react';
+import { memo, useCallback } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { sameRange } from '@/audio/verseHighlight';
 import { sameMarks, type WordMark } from '@/state/wordMarks';
 import { useTheme } from '@/theme';
 import { NumberTile } from './NumberTile';
@@ -18,6 +19,12 @@ interface VerseRowProps {
   tag?: string;
   onPress: (verse: number) => void;
   accessibilityHint?: string;
+  /** Mitlesen: gerade rezitierte Wörter dieses Verses (nur der aktive Vers bekommt einen Wert). */
+  activeWords?: readonly [number, number] | null;
+  /** Angetipptes, gerade klingendes Wort dieses Verses. */
+  soundingWord?: number | null;
+  /** Wort antippen → Aussprache. Für alle Zeilen dieselbe (stabile) Funktion übergeben. */
+  onWordPress?: (verse: number, wordIndex: number) => void;
 }
 
 function VerseRowBase({
@@ -31,8 +38,13 @@ function VerseRowBase({
   tag,
   onPress,
   accessibilityHint,
+  activeWords,
+  soundingWord,
+  onWordPress,
 }: VerseRowProps) {
   const t = useTheme();
+  // Pro Vers stabil, damit VerseText nur bei echten Änderungen neu zeichnet.
+  const pressWord = useCallback((i: number) => onWordPress?.(verse, i), [onWordPress, verse]);
   // Nummern-Kachel mittig zur ersten Textzeile ausrichten (Amiri Quran sitzt etwas unter der Zeilenmitte).
   const tileTop = Math.max(0, Math.round((lineHeight - TILE) / 2 + fontSize * 0.14));
   return (
@@ -71,6 +83,9 @@ function VerseRowBase({
                 fontSize={fontSize}
                 lineHeight={lineHeight}
                 learned={learned}
+                activeWords={activeWords}
+                soundingWord={soundingWord}
+                onWordPress={onWordPress ? pressWord : undefined}
               />
             </View>
           </View>
@@ -93,6 +108,9 @@ export const VerseRow = memo(
     a.tag === b.tag &&
     a.onPress === b.onPress &&
     a.accessibilityHint === b.accessibilityHint &&
+    a.soundingWord === b.soundingWord &&
+    a.onWordPress === b.onWordPress &&
+    sameRange(a.activeWords, b.activeWords) &&
     sameMarks(a.marks, b.marks),
 );
 
