@@ -11,12 +11,11 @@ import java.nio.LongBuffer
 
 /** Kürzer als das ist kein Wort (nur Stille oder ein Knacken). */
 private const val MIN_FRAMES = 20
+/** Auf dem PC gemessen: 2 sind am schnellsten, mehr warten nur aufeinander und verbrauchen Akku. */
+private const val THREADS = 2
 
 /** Buchstaben-Modell (FastConformer-CTC). Nicht threadsicher: alle Aufrufe kommen nacheinander aus einer Warteschlange. */
-internal class LetterModel(
-  // Handys mischen schnelle und sparsame Kerne: höchstens die halbe Kernzahl, mehr als 4 bringt nichts.
-  private val threads: Int = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
-) {
+internal class LetterModel {
   private val env by lazy { OrtEnvironment.getEnvironment() }
   private var session: OrtSession? = null
   private var path: String? = null
@@ -26,7 +25,7 @@ internal class LetterModel(
     release()
     if (!File(newPath).isFile) throw IllegalStateException("Die Modell-Datei fehlt.")
     session = OrtSession.SessionOptions().use { options ->
-      options.setIntraOpNumThreads(threads)
+      options.setIntraOpNumThreads(THREADS)
       env.createSession(newPath, options)
     }
     path = newPath

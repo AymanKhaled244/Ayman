@@ -66,11 +66,11 @@ export default function AboutScreen() {
           />
           <Source
             title="Schriften"
-            text="Amiri Quran von Khaled Hosny, Noto Kufi Arabic, Bricolage Grotesque und Figtree, alle SIL Open Font License 1.1."
+            text="Amiri Quran von Khaled Hosny, Noto Kufi Arabic, Bricolage Grotesque und Figtree, alle SIL Open Font License 1.1. Symbole: Material Symbols von Google, Apache License 2.0."
           />
           <Source
             title="Spracherkennung"
-            text={`${MODEL.displayName}: ${MODEL.credit}. Ins int8-Format quantisiert übernommen. Ausgeführt mit ONNX Runtime von Microsoft (MIT).`}
+            text={`${MODEL.displayName}: ${MODEL.credit}. Verwendet wird die verkleinerte (int8-)Fassung von mrmuminov, unverändert. Ausgeführt mit ONNX Runtime von Microsoft (MIT).`}
             links={[
               ['Modell öffnen', MODEL.sourceUrl],
               ['NVIDIA-Grundmodell öffnen', 'https://huggingface.co/nvidia/stt_ar_fastconformer_hybrid_large_pcd_v1.0'],

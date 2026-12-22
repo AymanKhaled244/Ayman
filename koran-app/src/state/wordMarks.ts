@@ -42,15 +42,13 @@ export function memorizeMarks(
   startVerse: number,
   revealed: ReadonlySet<string>,
   flash: ReadonlySet<string>,
-  /** Reine Pausenzeichen etc. – bleiben immer sichtbar. */
-  alwaysVisible?: readonly boolean[],
 ): WordMark[] | null {
   if (verse < startVerse) return null;
   const marks: WordMark[] = new Array(wordCount);
   let anyHidden = false;
   for (let i = 0; i < wordCount; i++) {
     const key = wordKey(verse, i);
-    if (alwaysVisible?.[i] || revealed.has(key)) {
+    if (revealed.has(key)) {
       marks[i] = 'plain';
     } else {
       marks[i] = flash.has(key) ? 'hiddenWrong' : 'hidden';

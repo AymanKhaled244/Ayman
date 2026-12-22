@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { sameRange } from '@/audio/verseHighlight';
 import { sameMarks, type WordMark } from '@/state/wordMarks';
-import { useTheme } from '@/theme';
+import { quranOverhang, useTheme } from '@/theme';
 import { NumberTile } from './NumberTile';
 import { VerseText } from './VerseText';
 
@@ -57,9 +57,13 @@ function VerseRowBase({
       {({ pressed }) => (
         <>
           <View
+            // Ohne das verliert die Fläche auf Android beim Auswählen ihre runden Ecken.
+            collapsable={false}
             style={[
               styles.inner,
               {
+                // Platz für tiefe Kasra-Zeichen, sonst deckt der nächste Vers sie zu.
+                paddingBottom: quranOverhang(fontSize) - SEPARATOR_GAP,
                 borderRadius: t.radius.lg,
                 backgroundColor: selected ? t.colors.highlight : pressed ? t.colors.sunken : 'transparent',
               },
@@ -115,6 +119,8 @@ export const VerseRow = memo(
 );
 
 const TILE = 32;
+/** Abstand zwischen Vers und Trennlinie */
+const SEPARATOR_GAP = 4;
 /** Höhe der „Ab hier“-Zeile (caption 16 + Abstand), damit die Kachel bei der ersten Koran-Zeile bleibt. */
 const TAG_SPACE = 22;
 
@@ -129,7 +135,7 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingLeft: 10,
     paddingRight: 14,
-    paddingVertical: 6,
+    paddingTop: 6,
   },
   side: {
     width: TILE,
@@ -143,7 +149,7 @@ const styles = StyleSheet.create({
   },
   separator: {
     height: StyleSheet.hairlineWidth,
-    marginTop: 4,
+    marginTop: SEPARATOR_GAP,
     marginHorizontal: 12,
   },
 });

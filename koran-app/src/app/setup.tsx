@@ -31,15 +31,19 @@ export default function SetupScreen() {
         <Text style={[t.type.body, styles.center, { color: t.colors.inkMuted }]}>
           {state.kind === 'ready'
             ? 'Die App kann dir jetzt beim Rezitieren zuhören – auch ohne Internet.'
-            : `Damit die App dir beim Rezitieren zuhören kann, lädt sie einmalig ein Sprachmodell${size ? ` (${size})` : ''}.`}
+            : `Damit die App dir beim Rezitieren zuhören kann, lädt sie einmalig die Spracherkennung${size ? ` (${size})` : ''}.`}
         </Text>
       </View>
 
       {state.kind !== 'ready' ? (
         <Card>
           <View style={{ gap: t.space.md }}>
-            <Point icon="book" text="Das Modell bleibt auf deinem Handy. Danach geht alles ohne Internet." />
+            <Point icon="book" text="Die Spracherkennung bleibt auf deinem Handy. Üben geht danach ohne Internet. Nur zum Anhören der Rezitationen brauchst du Internet." />
             <Point icon="privacy" text="Deine Aufnahmen verlassen nie das Handy." />
+            <Point
+              icon="ear"
+              text="Die App prüft Wörter und kurze Vokale, nicht Dehnung und Tadschwid. Sie kann sich irren und ersetzt keinen Lehrer."
+            />
             <Point icon="download" text={`Am besten im WLAN laden${size ? ` – es sind ${size}` : ''}.`} />
           </View>
         </Card>

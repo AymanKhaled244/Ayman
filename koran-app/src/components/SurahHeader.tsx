@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { plural } from '@/state/format';
-import { useTheme } from '@/theme';
+import { quranOverhang, useTheme } from '@/theme';
 import type { SurahInfo } from '@/types';
 
 interface SurahHeaderProps {
@@ -79,10 +79,10 @@ export function SurahHeader({ info, learned, basmala }: SurahHeaderProps) {
             backgroundColor: t.colors.surface,
             borderTopLeftRadius: t.radius.xl + 4,
             borderTopRightRadius: t.radius.xl + 4,
-            boxShadow: t.elevation.dock,
+            // Ohne Basmala ist die Fläche nur 12 hoch; Android zeichnet den Schatten dann als grauen Balken.
+            boxShadow: basmala ? t.elevation.dock : undefined,
             paddingTop: basmala ? t.space.md : t.space.sm,
-            // Platz für die tiefen Bögen der Schrift, sonst deckt die erste Verszeile sie ab.
-            paddingBottom: basmala ? t.space.sm : 0,
+            paddingBottom: basmala ? quranOverhang(t.quran.fontSize) : 0,
           },
         ]}>
         {basmala ? (
@@ -94,6 +94,7 @@ export function SurahHeader({ info, learned, basmala }: SurahHeaderProps) {
               color: t.colors.ink,
               textAlign: 'center',
               writingDirection: 'rtl',
+              overflow: 'visible',
               paddingHorizontal: t.space.lg,
             }}
             maxFontSizeMultiplier={1.4}>

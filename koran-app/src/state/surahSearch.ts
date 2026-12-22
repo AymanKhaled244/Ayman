@@ -37,6 +37,25 @@ export function foldLatin(text: string): string {
   return normalizeLatin(text).replace(/(.)\1+/g, '$1');
 }
 
+/**
+ * Grobe Lautform, damit übliche deutsche Schreibweisen treffen: „ichlas“ = „Ikhlaas“,
+ * „kauthar“ = „Kawthar“, „jusuf“ = „Yusuf“, „muminun“ = „Muminoon“.
+ */
+export function soundLatin(text: string): string {
+  return normalizeLatin(text)
+    .replace(/oo|ou/g, 'u')
+    .replace(/ee/g, 'i')
+    .replace(/au/g, 'aw')
+    .replace(/dsch|dj/g, 'j')
+    .replace(/sch/g, 'sh')
+    .replace(/ch/g, 'kh')
+    .replace(/dh/g, 'd')
+    .replace(/y/g, 'j')
+    .replace(/i(?=[aou])/g, 'j')
+    .replace(/ua/g, 'a')
+    .replace(/(.)\1+/g, '$1');
+}
+
 /** Entfernt einen arabischen Artikel am Anfang: "An-Naas" → "Naas", "Al Baqara" → "Baqara". */
 export function stripArticle(text: string): string {
   return text.trim().replace(/^a[a-z]{1,2}[-\s']+/i, '');
@@ -70,7 +89,7 @@ export function filterSurahs(surahs: readonly SurahInfo[], query: string): Surah
   // Artikel ignorieren: "al-nas" / "alnas" finden auch "An-Naas"
   const qBare = foldLatin(stripArticle(trimmed));
   const qBareAlt = q.length > 3 && q.startsWith('al') ? q.slice(2) : '';
-  return surahs.filter((s) => {
+  const exact = surahs.filter((s) => {
     const translit = foldLatin(s.nameTransliterated);
     if (translit.includes(q)) return true;
     const bare = foldLatin(stripArticle(s.nameTransliterated));
@@ -78,4 +97,7 @@ export function filterSurahs(surahs: readonly SurahInfo[], query: string): Surah
     if (qBareAlt.length >= 2 && bare.includes(qBareAlt)) return true;
     return foldLatin(s.nameGerman).includes(q);
   });
+  if (exact.length > 0) return exact;
+  const sound = soundLatin(stripArticle(trimmed));
+  return sound.length >= 3 ? surahs.filter((s) => soundLatin(stripArticle(s.nameTransliterated)).includes(sound)) : [];
 }

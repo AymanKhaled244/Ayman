@@ -26,6 +26,12 @@ export interface VerseTextProps {
   onWordPress?: (wordIndex: number) => void;
 }
 
+/**
+ * Unsichtbare Schrift. Nicht 'transparent': Farbwert 0 gilt auf Android als „keine Farbe“,
+ * die verdeckten Wörter wären dann lesbar.
+ */
+const INVISIBLE = 'rgba(0, 0, 0, 0.01)';
+
 function markStyle(mark: WordMark, c: Palette): TextStyle | undefined {
   switch (mark) {
     case 'correct':
@@ -65,10 +71,10 @@ function markStyle(mark: WordMark, c: Palette): TextStyle | undefined {
         textDecorationColor: c.inkMuted,
       };
     case 'hidden':
-      return { color: 'transparent', backgroundColor: c.hiddenPill };
+      return { color: INVISIBLE, backgroundColor: c.hiddenPill };
     case 'hiddenWrong':
       return {
-        color: 'transparent',
+        color: INVISIBLE,
         backgroundColor: c.wrongSoft,
         textDecorationLine: 'underline',
         textDecorationStyle: 'solid',
@@ -166,5 +172,7 @@ export const VerseText = memo(
 const styles = StyleSheet.create({
   verse: {
     writingDirection: 'rtl',
+    // Android schneidet sonst die Kasra-Zeichen der letzten Zeile ab.
+    overflow: 'visible',
   },
 });

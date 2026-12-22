@@ -15,11 +15,13 @@ Diese App nutzt Inhalte und Werkzeuge anderer. Danke an alle, die sie frei zur V
 - **Amiri Quran** (Koran-Text) von Khaled Hosny – <https://github.com/aliftype/amiri>
 - **Noto Kufi Arabic**, **Bricolage Grotesque**, **Figtree** (Oberfläche) – über Google Fonts, <https://fonts.google.com>
 - **Lizenz:** alle SIL Open Font License 1.1 (OFL-1.1)
+- **Material Symbols** (Symbole auf Android) von Google – <https://github.com/google/material-design-icons>, Apache License 2.0
 
 ## Spracherkennung
 
-Die App lädt das Modell beim ersten Einrichten einmalig herunter. Es wird ins int8-Format
-quantisiert übernommen und nicht weiter verändert.
+Die App lädt das Modell beim ersten Einrichten einmalig herunter. Verwendet wird die
+verkleinerte (int8-)Fassung von mrmuminov, unverändert. Geladen wird sie aus der eigenen Kopie
+<https://huggingface.co/KoranApp/koran-app-models> (`quran-letters-int8-v1.onnx`).
 
 - **quran-fastconformer-ctc-ar** von mrmuminov – <https://huggingface.co/mrmuminov/quran-fastconformer-ctc-ar>
   - Lizenz: Creative Commons Namensnennung 4.0 (CC BY 4.0)

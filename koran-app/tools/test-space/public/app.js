@@ -265,6 +265,8 @@ function renderIdle() {
     : 'Lade oben zuerst das Sprachmodell.';
   const btn = dock.querySelector('[data-action="start"]');
   btn.disabled = !ready;
+  // Erst festkleben, wenn das Modell da ist: sonst verdeckt das Blatt auf kleinen Handys „Laden“.
+  dock.classList.toggle('waiting', !ready);
   btn.addEventListener('click', startRecording);
   setControlsDisabled(false);
 }
@@ -417,10 +419,12 @@ function renderResult(job) {
     buttons.append(button('Sure von vorn', 'retry', () => goto(1)), button('Nochmal', 'retry', again, true));
   } else if (next === job.verse) {
     buttons.append(button(`Nochmal ab Vers ${job.verse}`, 'retry', again));
+    const skip = L.nextStartVerse(job.result, state.verses.length, job.verse);
+    if (skip !== null) buttons.append(button(`Trotzdem weiter ab Vers ${skip}`, 'forward', () => goto(skip), true));
   } else {
     buttons.append(button(`Weiter ab Vers ${next}`, 'forward', () => goto(next)), button(`Nochmal ab Vers ${job.verse}`, 'retry', again, true));
   }
-  dock.append(buttons);
+  dock.append(el('p', { class: 'r-note', text: L.RESULT_CAVEAT }), buttons);
   setControlsDisabled(false);
   dock.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
@@ -659,7 +663,8 @@ async function recognize(blob, mime) {
       job.nextVerse = L.nextStartVerse(job.result, state.verses.length);
       renderResult(job);
     } else {
-      gate('ear', 'Ich habe nichts verstanden.', 'Sprich etwas lauter und näher am Handy.', `Nichts erkannt: ${job.reason}`);
+      const { title, text } = L.emptyMessage(outcome.reason, job.verse);
+      gate('ear', title, text, `Nichts erkannt: ${job.reason}`);
     }
   } catch (e) {
     clearInterval(tick);

@@ -10,7 +10,7 @@ export type AudioErrorKind =
 export const AUDIO_MESSAGES: Readonly<Record<AudioErrorKind, string>> = Object.freeze({
   offline: 'Keine Internetverbindung. Die Rezitationen werden aus dem Internet abgespielt – bitte später noch einmal versuchen.',
   timing: 'Mitlesen ist für diese Sure gerade nicht verfügbar. Die Rezitation läuft trotzdem.',
-  playback: 'Die Aufnahme ließ sich nicht abspielen. Bitte noch einmal versuchen.',
+  playback: 'Das ließ sich nicht abspielen. Bist du mit dem Internet verbunden? Dann versuch es gleich nochmal.',
   noWordAudio: 'Für dieses Wort gibt es keine Einzel-Aufnahme.',
   busy: 'Während du rezitierst, wird nichts abgespielt.',
 });

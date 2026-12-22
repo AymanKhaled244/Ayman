@@ -8,13 +8,16 @@ import type { AlignmentResult, WordStatus } from '@/types';
 // Zustandsmaschine: idle → starting → recording → transcribing → result|empty|error
 // ---------------------------------------------------------------------------
 
+/** Warum es kein Ergebnis gibt: zu kurz, zu leise oder kein Wort passte zum Text. */
+export type EmptyReason = 'short' | 'quiet' | 'noMatch';
+
 export type SessionState =
   | { phase: 'idle' }
   | { phase: 'starting' }
   | { phase: 'recording'; live?: LiveView }
   | { phase: 'transcribing'; live?: LiveView }
   | { phase: 'result'; result: AlignmentResult; startVerse: number }
-  | { phase: 'empty' }
+  | { phase: 'empty'; reason: EmptyReason }
   | { phase: 'permission' }
   | { phase: 'error'; message: string };
 
@@ -35,7 +38,7 @@ export type SessionAction =
   | { type: 'STOP' }
   | { type: 'LIVE'; live: LiveView }
   | { type: 'RESULT'; result: AlignmentResult; startVerse: number }
-  | { type: 'EMPTY' }
+  | { type: 'EMPTY'; reason: EmptyReason }
   | { type: 'FAIL'; message: string }
   | { type: 'RESET' };
 
@@ -58,10 +61,10 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
       return state.phase === 'recording' ? { phase: 'recording', live: action.live } : state;
     case 'RESULT':
       if (state.phase !== 'transcribing') return state;
-      if (action.result.recitedCount === 0) return { phase: 'empty' };
+      if (action.result.recitedCount === 0) return { phase: 'empty', reason: 'noMatch' };
       return { phase: 'result', result: action.result, startVerse: action.startVerse };
     case 'EMPTY':
-      return state.phase === 'transcribing' ? { phase: 'empty' } : state;
+      return state.phase === 'transcribing' ? { phase: 'empty', reason: action.reason } : state;
     case 'FAIL':
       return state.phase === 'starting' || state.phase === 'recording' || state.phase === 'transcribing'
         ? { phase: 'error', message: action.message }
@@ -70,6 +73,21 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
       return state.phase === 'idle' ? state : INITIAL_SESSION;
     default:
       return state;
+  }
+}
+
+/** Was die App sagt, wenn es kein Ergebnis gibt (auch auf der Testseite). */
+export function emptyMessage(reason: EmptyReason, startVerse: number): { title: string; text: string } {
+  switch (reason) {
+    case 'noMatch':
+      return {
+        title: `Das passte nicht zu Vers ${startVerse}`,
+        text: 'Hast du woanders angefangen? Tippe den Vers an, mit dem du beginnst.',
+      };
+    case 'short':
+      return { title: 'Das war sehr kurz', text: 'Tippe auf das Mikrofon und rezitiere mindestens ein paar Wörter.' };
+    case 'quiet':
+      return { title: 'Ich konnte dich kaum hören', text: 'Sprich etwas lauter und näher am Handy.' };
   }
 }
 
@@ -128,6 +146,9 @@ export function summarizeResult(result: AlignmentResult): ResultSummaryData {
   return { correct: result.correctCount, recited: result.recitedCount, mistakes, unsure };
 }
 
+/** Steht unter jedem Ergebnis: Die App darf nicht sicherer klingen, als sie ist. */
+export const RESULT_CAVEAT = 'Kann sich irren. Prüft Dehnung und Tadschwid nicht.';
+
 /** Status je Vers, Index = wordIndex. Verse ohne Ergebnis fehlen in der Map. */
 export function statusesByVerse(result: AlignmentResult): Map<number, WordStatus[]> {
   const map = new Map<number, WordStatus[]>();
@@ -145,13 +166,14 @@ export function statusesByVerse(result: AlignmentResult): Map<number, WordStatus
 /**
  * Wo geht es weiter? Erster Vers mit Fehler (falsch/fehlt), sonst erster Vers mit
  * noch nicht erreichten Wörtern, sonst der Vers nach dem ausgewerteten Bereich.
- * `null`, wenn die Sure zu Ende ist.
+ * `null`, wenn die Sure zu Ende ist. `after`: Verse bis hier nicht mehr beachten („trotzdem weiter“).
  */
-export function nextStartVerse(result: AlignmentResult, lastVerseOfSurah: number): number | null {
+export function nextStartVerse(result: AlignmentResult, lastVerseOfSurah: number, after = 0): number | null {
   let firstMistake: number | null = null;
   let firstPending: number | null = null;
-  let maxVerse = 0;
+  let maxVerse = after;
   for (const w of result.words) {
+    if (w.verse <= after) continue;
     if (w.verse > maxVerse) maxVerse = w.verse;
     if ((w.status === 'wrong' || w.status === 'vowel' || w.status === 'missing') && (firstMistake === null || w.verse < firstMistake)) {
       firstMistake = w.verse;
@@ -173,20 +195,6 @@ export function nextStartVerse(result: AlignmentResult, lastVerseOfSurah: number
 export function wordKey(verse: number, wordIndex: number): string {
   return `${verse}:${wordIndex}`;
 }
-
-/** Arabische Buchstaben (ohne Tashkeel, Tatweel und Koran-Zeichen). */
-const ARABIC_LETTER = /[\u0621-\u063A\u0641-\u064A\u066E\u066F\u0671-\u06D3\u06D5\u06EE\u06EF\u06FA-\u06FC\u06FF]/;
-
-/**
- * Besteht das „Wort“ nur aus Zeichen ohne Buchstaben, z. B. ein einzelnes Pausenzeichen
- * „ۛ“ oder „۞“? Solche Tokens werden im Auswendig-Modus nie verdeckt und nicht als Tipp gezählt.
- */
-export function isMarkOnly(word: string): boolean {
-  return !ARABIC_LETTER.test(word);
-}
-
-/** Optional: welche Wörter übersprungen werden (z. B. reine Pausenzeichen). */
-export type SkipWord = (verse: number, wordIndex: number) => boolean;
 
 export interface MemorizeAttempt {
   /** Alle aufgedeckten Wörter nach diesem Versuch (alte + neue). */
@@ -246,12 +254,10 @@ export function nextHiddenWord(
   verseWordCounts: readonly number[],
   startVerse: number,
   revealed: ReadonlySet<string>,
-  skip?: SkipWord,
 ): { verse: number; wordIndex: number } | null {
   for (let v = Math.max(1, startVerse); v <= verseWordCounts.length; v++) {
     const count = verseWordCounts[v - 1] ?? 0;
     for (let i = 0; i < count; i++) {
-      if (skip?.(v, i)) continue;
       if (!revealed.has(wordKey(v, i))) return { verse: v, wordIndex: i };
     }
   }
@@ -263,10 +269,8 @@ export function isVerseRevealed(
   revealed: ReadonlySet<string>,
   verse: number,
   wordCount: number,
-  skip?: SkipWord,
 ): boolean {
   for (let i = 0; i < wordCount; i++) {
-    if (skip?.(verse, i)) continue;
     if (!revealed.has(wordKey(verse, i))) return false;
   }
   return true;
@@ -277,8 +281,7 @@ export function firstHiddenVerse(
   verseWordCounts: readonly number[],
   startVerse: number,
   revealed: ReadonlySet<string>,
-  skip?: SkipWord,
 ): number | null {
-  const next = nextHiddenWord(verseWordCounts, startVerse, revealed, skip);
+  const next = nextHiddenWord(verseWordCounts, startVerse, revealed);
   return next ? next.verse : null;
 }

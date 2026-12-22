@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Alert, Platform, Text, View } from 'react-native';
 
-import { MODEL, deleteModel, isSpeechSupported, unsupportedReason, useModelState } from '@/speech';
+import { deleteModel, isSpeechSupported, unsupportedReason, useModelState } from '@/speech';
 import { formatPercent } from '@/state/format';
 import { useTheme } from '@/theme';
 import { Button } from './Button';
@@ -50,7 +50,6 @@ export function SpeechStatus() {
     switch (state.kind) {
       case 'ready':
         status = 'Bereit – funktioniert ohne Internet';
-        detail = MODEL.displayName;
         action = (
           <Button label="Spracherkennung löschen" variant="danger" icon="trash" onPress={confirmDelete} loading={deleting} />
         );

@@ -1,15 +1,18 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { wordAudioKey } from '@/audio/verseHighlight';
 import { AudioIcon } from '@/components/audio/AudioIcon';
 
-import type { Mistake, ResultSummaryData } from '@/state/recitationSession';
+import { RESULT_CAVEAT, type Mistake, type ResultSummaryData } from '@/state/recitationSession';
 import { useTheme } from '@/theme';
 import type { WordStatus } from '@/types';
 import { Button } from './Button';
 
 const MAX_LISTED = 8;
 const MAX_UNSURE = 3;
+/** Höchstens so viel vom Bildschirm; darüber bleiben die markierten Verse sichtbar. */
+const MAX_SCREEN_SHARE = 0.48;
 
 interface ResultSummaryProps {
   summary: ResultSummaryData;
@@ -19,6 +22,8 @@ interface ResultSummaryProps {
   onAgain: () => void;
   onContinue: (verse: number) => void;
   onRestart: () => void;
+  /** Vers hinter dem ersten Fehler, falls man trotzdem weiterwill; `null` = keiner. */
+  skipToVerse?: number | null;
   /** Status der rezitierten Wörter in Reihenfolge – für den Wort-Balken. */
   statuses?: readonly WordStatus[];
   /** Richtiges Wort anhören (Fehlerliste antippbar). Fehlt = Liste nur zum Lesen. */
@@ -47,11 +52,29 @@ function headline(s: ResultSummaryData): { title: string; note: string } {
   };
 }
 
+/** Ergebnis-Blatt: Der Inhalt scrollt, Hinweis und Knöpfe bleiben auch bei kleinem Bild und großer Schrift sichtbar. */
+function SummarySheet({ children, buttons }: { children: ReactNode; buttons: ReactNode }) {
+  const t = useTheme();
+  const { height } = useWindowDimensions();
+  return (
+    <View style={{ gap: t.space.xs, maxHeight: height * MAX_SCREEN_SHARE }}>
+      <ScrollView style={styles.scroll} contentContainerStyle={{ gap: t.space.sm }}>
+        {children}
+      </ScrollView>
+      <Text style={[t.type.footnote, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.2}>
+        {RESULT_CAVEAT}
+      </Text>
+      <View style={{ gap: t.space.xxs }}>{buttons}</View>
+    </View>
+  );
+}
+
 /** Zusammenfassung nach dem Üben: Anzahl richtig, Fehlerliste, nächster Schritt. */
 export function ResultSummary({
   summary,
   startVerse,
   nextVerse,
+  skipToVerse = null,
   onAgain,
   onContinue,
   onRestart,
@@ -64,77 +87,84 @@ export function ResultSummary({
   const listed = summary.mistakes.slice(0, MAX_LISTED);
   const more = summary.mistakes.length - listed.length;
   const { unsure } = summary;
+  const showList = listed.length > 0 && summary.correct > 0;
+
+  const again = `Nochmal ab Vers ${startVerse}`;
+  const buttons =
+    nextVerse === null ? (
+      <>
+        <Button label="Sure von vorn" icon="retry" onPress={onRestart} />
+        <Button label="Nochmal" variant="plain" icon="retry" onPress={onAgain} />
+      </>
+    ) : nextVerse === startVerse ? (
+      <>
+        <Button label={again} icon="retry" onPress={onAgain} />
+        {skipToVerse !== null ? (
+          <Button label={`Trotzdem weiter ab Vers ${skipToVerse}`} variant="plain" icon="forward" onPress={() => onContinue(skipToVerse)} />
+        ) : null}
+      </>
+    ) : (
+      <>
+        <Button label={`Weiter ab Vers ${nextVerse}`} icon="forward" onPress={() => onContinue(nextVerse)} />
+        <Button label={again} variant="plain" icon="retry" onPress={onAgain} />
+      </>
+    );
 
   return (
-    <View style={{ gap: t.space.sm }}>
+    <SummarySheet buttons={buttons}>
       <View accessible accessibilityLabel={`${title}. ${note}`}>
         <Text style={[t.type.title2, { color: t.colors.ink }]} maxFontSizeMultiplier={1.5}>
           {title}
         </Text>
-        <Text style={[t.type.subhead, { color: t.colors.inkMuted, marginTop: 2 }]} maxFontSizeMultiplier={1.5}>
-          {note}
-        </Text>
-        {unsure.length > 0 ? (
+        {showList ? null : (
           <Text style={[t.type.subhead, { color: t.colors.inkMuted, marginTop: 2 }]} maxFontSizeMultiplier={1.5}>
-            Nicht sicher erkannt:{' '}
-            <Text style={{ fontFamily: t.quran.fontFamily, fontSize: 19, color: t.colors.ink }}>
-              {unsure.slice(0, MAX_UNSURE).map((w) => w.expected).join(' · ')}
-            </Text>
-            {unsure.length > MAX_UNSURE ? ` und ${unsure.length - MAX_UNSURE} weitere` : ''}. Zählt nicht als Fehler.
+            {note}
           </Text>
-        ) : null}
+        )}
       </View>
 
       {statuses && statuses.length > 0 && summary.correct > 0 ? <WordBar statuses={statuses} /> : null}
 
-      {listed.length > 0 && summary.correct > 0 ? (
-        <>
-          <Legend vowel={summary.mistakes.some((m) => m.kind === 'vowel')} />
-          {onPlayWord ? (
-            <View style={[styles.listenHint, { gap: t.space.xxs + 2 }]}>
-              <AudioIcon name="speaker" size={16} color={t.colors.accent} />
-              <Text style={[t.type.footnote, styles.flex, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.4}>
-                Antippen, um die richtige Aussprache zu hören.
-              </Text>
-            </View>
+      {/* Die Fehler zuerst: Auf kleinen Handys ist nur der obere Teil ohne Scrollen zu sehen. */}
+      {showList ? (
+        <View style={{ gap: 2 }}>
+          {listed.map((m) => {
+            const key = wordAudioKey(m.verse, m.wordIndex);
+            return (
+              <MistakeLine
+                key={key}
+                mistake={m}
+                sounding={soundingKey === key}
+                onPlay={onPlayWord && m.kind !== 'verse' ? () => onPlayWord(m.verse, m.wordIndex) : undefined}
+              />
+            );
+          })}
+          {more > 0 ? (
+            <Text style={[t.type.footnote, { color: t.colors.inkMuted }]}>
+              … und {more} {more === 1 ? 'weitere Stelle' : 'weitere Stellen'} im Text markiert
+            </Text>
           ) : null}
-          <ScrollView style={styles.list} contentContainerStyle={{ gap: 2 }} nestedScrollEnabled>
-            {listed.map((m) => {
-              const key = wordAudioKey(m.verse, m.wordIndex);
-              return (
-                <MistakeLine
-                  key={key}
-                  mistake={m}
-                  sounding={soundingKey === key}
-                  onPlay={onPlayWord && m.kind !== 'verse' ? () => onPlayWord(m.verse, m.wordIndex) : undefined}
-                />
-              );
-            })}
-            {more > 0 ? (
-              <Text style={[t.type.footnote, { color: t.colors.inkMuted }]}>
-                … und {more} {more === 1 ? 'weitere Stelle' : 'weitere Stellen'} im Text markiert
-              </Text>
-            ) : null}
-          </ScrollView>
-        </>
+        </View>
       ) : null}
-
-      <View style={{ gap: t.space.xxs }}>
-        {nextVerse === null ? (
-          <>
-            <Button label="Sure von vorn" icon="retry" onPress={onRestart} />
-            <Button label="Nochmal" variant="plain" icon="retry" onPress={onAgain} />
-          </>
-        ) : nextVerse === startVerse ? (
-          <Button label={`Nochmal ab Vers ${startVerse}`} icon="retry" onPress={onAgain} />
-        ) : (
-          <>
-            <Button label={`Weiter ab Vers ${nextVerse}`} icon="forward" onPress={() => onContinue(nextVerse)} />
-            <Button label={`Nochmal ab Vers ${startVerse}`} variant="plain" icon="retry" onPress={onAgain} />
-          </>
-        )}
-      </View>
-    </View>
+      {unsure.length > 0 ? (
+        <Text style={[t.type.subhead, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.5}>
+          Nicht sicher erkannt:{' '}
+          <Text style={{ fontFamily: t.quran.fontFamily, fontSize: 19, color: t.colors.ink }}>
+            {unsure.slice(0, MAX_UNSURE).map((w) => w.expected).join(' · ')}
+          </Text>
+          {unsure.length > MAX_UNSURE ? ` und ${unsure.length - MAX_UNSURE} weitere` : ''}. Zählt nicht als Fehler.
+        </Text>
+      ) : null}
+      {showList ? <Legend vowel={summary.mistakes.some((m) => m.kind === 'vowel')} unsure={unsure.length > 0} /> : null}
+      {showList && onPlayWord ? (
+        <View style={[styles.listenHint, { gap: t.space.xxs + 2 }]}>
+          <AudioIcon name="speaker" size={16} color={t.colors.accent} />
+          <Text style={[t.type.footnote, styles.flex, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.4}>
+            Tippe einen Fehler an, um die richtige Aussprache zu hören.
+          </Text>
+        </View>
+      ) : null}
+    </SummarySheet>
   );
 }
 
@@ -145,12 +175,12 @@ function MistakeLine({ mistake, sounding, onPlay }: { mistake: Mistake; sounding
     mistake.kind === 'verse'
       ? `Vers ${mistake.verse} ausgelassen`
       : mistake.kind === 'vowel'
-      ? `Vers ${mistake.verse}: Vokal prüfen`
+      ? `Vers ${mistake.verse}: Vokal prüfen bei ${mistake.expected}`
       : mistake.kind === 'missing'
-      ? `Vers ${mistake.verse}: ein Wort ausgelassen`
+      ? `Vers ${mistake.verse}: ${mistake.expected} ausgelassen`
       : mistake.heard
-        ? `Vers ${mistake.verse}: anderes Wort gehört`
-        : `Vers ${mistake.verse}: Wort nicht richtig`;
+        ? `Vers ${mistake.verse}: statt ${mistake.expected} wurde ${mistake.heard} gehört`
+        : `Vers ${mistake.verse}: ${mistake.expected} nicht richtig`;
   const line = mistake.kind === 'verse' ? (
     <Text style={[t.type.callout, styles.line, { color: t.colors.missing, fontFamily: t.fonts.semibold }]} maxFontSizeMultiplier={1.3}>
       {label}
@@ -247,7 +277,7 @@ export function WordBar({ statuses }: { statuses: readonly WordStatus[] }) {
 }
 
 /** Kleine Legende: Farbe + Linie, damit niemand sich auf Farbe allein verlassen muss. */
-export function Legend({ vowel = false }: { vowel?: boolean }) {
+export function Legend({ vowel = false, unsure = false }: { vowel?: boolean; unsure?: boolean }) {
   const t = useTheme();
   const item = (label: string, color: string, decoration?: 'solid' | 'dotted' | 'dashed') => (
     <View style={styles.legendItem}>
@@ -272,17 +302,20 @@ export function Legend({ vowel = false }: { vowel?: boolean }) {
     <View
       style={[styles.legend, { gap: t.space.md }]}
       accessible
-      accessibilityLabel="Legende: Grün heißt richtig, rot unterstrichen heißt falsch, blau gestrichelt heißt Vokal prüfen, gepunktet unterstrichen heißt ausgelassen.">
+      accessibilityLabel="Legende: Grün heißt richtig, rot unterstrichen heißt falsch, blau gestrichelt heißt Vokal prüfen, gepunktet unterstrichen heißt ausgelassen, grau gestrichelt heißt nicht sicher erkannt.">
       {item('richtig', t.colors.correct)}
       {item('falsch', t.colors.wrong, 'solid')}
       {vowel ? item('Vokal prüfen', t.colors.vowel, 'dashed') : null}
       {item('ausgelassen', t.colors.missing, 'dotted')}
+      {unsure ? item('nicht sicher', t.colors.inkMuted, 'dashed') : null}
     </View>
   );
 }
 
 interface MemorizeSummaryProps {
   completedVerses: number[];
+  /** Davon mit „Tipp“ oder „Vers zeigen“ aufgedeckt: zählen nicht als gelernt. */
+  helpedVerses: number[];
   newlyRevealed: number;
   startVerse: number;
   nextVerse: number | null;
@@ -303,6 +336,7 @@ function versesText(verses: number[]): string {
 /** Zusammenfassung im Auswendig-Modus. */
 export function MemorizeSummary({
   completedVerses,
+  helpedVerses,
   newlyRevealed,
   startVerse,
   nextVerse,
@@ -312,19 +346,48 @@ export function MemorizeSummary({
   hintDisabled,
 }: MemorizeSummaryProps) {
   const t = useTheme();
+  const learned = completedVerses.filter((v) => !helpedVerses.includes(v));
+  const helped = helpedVerses.length > 0;
   const title =
-    completedVerses.length > 0
-      ? `${versesText(completedVerses)} – Mashallah!`
+    learned.length > 0
+      ? `${versesText(learned)} – Mashallah!`
+      : helped
+      ? 'Richtig gelesen'
       : newlyRevealed > 0
         ? `${newlyRevealed} ${newlyRevealed === 1 ? 'Wort' : 'Wörter'} aufgedeckt`
         : 'Noch kein neues Wort erkannt';
   const note =
-    completedVerses.length > 0
+    helped
+      ? `${learned.length > 0 ? 'Als gelernt gespeichert. ' : ''}${helpedVerses.length === 1 ? `Vers ${helpedVerses[0]} war` : 'Einige Verse waren'} mit Hilfe aufgedeckt. Jetzt nochmal ohne Hilfe.`
+      : learned.length > 0
       ? 'Als gelernt gespeichert.'
-      : 'Was noch verdeckt ist, kommt beim nächsten Versuch. Ein Tipp hilft beim Anfangen.';
+      : newlyRevealed > 0
+      ? 'Verdeckte Wörter waren falsch, fehlten oder wurden nicht sicher erkannt. „Tipp“ deckt das nächste auf.'
+      : 'Sag die Stelle nochmal auf. Ein Tipp hilft beim Anfangen.';
+
+  const canContinue = nextVerse !== null && nextVerse !== startVerse;
+  const goOn = canContinue ? () => onContinue(nextVerse) : undefined;
+  const buttons = helped ? (
+    <>
+      <Button label="Nochmal ohne Hilfe" icon="retry" onPress={onAgain} />
+      {goOn ? <Button label={`Weiter ab Vers ${nextVerse}`} variant="plain" icon="forward" onPress={goOn} /> : null}
+    </>
+  ) : (
+    <>
+      {goOn ? (
+        <Button label={`Weiter ab Vers ${nextVerse}`} icon="forward" onPress={goOn} />
+      ) : (
+        <Button label="Nochmal" icon="retry" onPress={onAgain} />
+      )}
+      <View style={styles.buttons}>
+        <Button label="Tipp" variant="plain" icon="hint" onPress={onHint} disabled={hintDisabled} style={styles.flex} />
+        {goOn ? <Button label="Nochmal" variant="plain" icon="retry" onPress={onAgain} style={styles.flex} /> : null}
+      </View>
+    </>
+  );
 
   return (
-    <View style={{ gap: t.space.sm }}>
+    <SummarySheet buttons={buttons}>
       <View accessible accessibilityLabel={`${title}. ${note}`}>
         <Text style={[t.type.title2, { color: t.colors.ink }]} maxFontSizeMultiplier={1.5}>
           {title}
@@ -333,26 +396,14 @@ export function MemorizeSummary({
           {note}
         </Text>
       </View>
-      <View style={{ gap: t.space.xxs }}>
-        {nextVerse !== null && nextVerse !== startVerse ? (
-          <Button label={`Weiter ab Vers ${nextVerse}`} icon="forward" onPress={() => onContinue(nextVerse)} />
-        ) : (
-          <Button label="Nochmal" icon="retry" onPress={onAgain} />
-        )}
-        <View style={styles.buttons}>
-          <Button label="Tipp" variant="plain" icon="hint" onPress={onHint} disabled={hintDisabled} style={styles.flex} />
-          {nextVerse !== null && nextVerse !== startVerse ? (
-            <Button label="Nochmal" variant="plain" icon="retry" onPress={onAgain} style={styles.flex} />
-          ) : null}
-        </View>
-      </View>
-    </View>
+    </SummarySheet>
   );
 }
 
 const styles = StyleSheet.create({
-  list: {
-    maxHeight: 170,
+  scroll: {
+    flexGrow: 0,
+    flexShrink: 1,
   },
   listenHint: {
     flexDirection: 'row',
@@ -372,6 +423,7 @@ const styles = StyleSheet.create({
   },
   line: {
     lineHeight: 38,
+    overflow: 'visible',
   },
   legend: {
     flexDirection: 'row',

@@ -5,10 +5,10 @@ import {
   applyMemorizeAttempt,
   firstHiddenVerse,
   hideVerse,
-  isMarkOnly,
   isSessionBusy,
   isVerseRevealed,
   nextHiddenWord,
+  emptyMessage,
   nextStartVerse,
   revealVerse,
   sessionReducer,
@@ -66,7 +66,10 @@ describe('sessionReducer', () => {
   });
 
   it('handles empty results, errors and permission denial', () => {
-    expect(run([{ type: 'START' }, { type: 'RECORDING' }, { type: 'STOP' }, { type: 'EMPTY' }]).phase).toBe('empty');
+    expect(run([{ type: 'START' }, { type: 'RECORDING' }, { type: 'STOP' }, { type: 'EMPTY', reason: 'quiet' }])).toEqual({
+      phase: 'empty',
+      reason: 'quiet',
+    });
     expect(run([{ type: 'START' }, { type: 'FAIL', message: 'kaputt' }])).toEqual({ phase: 'error', message: 'kaputt' });
     expect(run([{ type: 'START' }, { type: 'PERMISSION_DENIED' }]).phase).toBe('permission');
   });
@@ -78,7 +81,7 @@ describe('sessionReducer', () => {
     const recording = run([{ type: 'START' }, { type: 'RECORDING' }]);
     expect(sessionReducer(recording, { type: 'START' })).toBe(recording);
     const transcribing = run([{ type: 'STOP' }], recording);
-    expect(sessionReducer(transcribing, { type: 'EMPTY' }).phase).toBe('empty');
+    expect(sessionReducer(transcribing, { type: 'EMPTY', reason: 'short' }).phase).toBe('empty');
     // A late result after a reset must not resurrect the session.
     const reset = sessionReducer(transcribing, { type: 'RESET' });
     expect(sessionReducer(reset, { type: 'RESULT', result: good, startVerse: 1 })).toBe(reset);
@@ -156,6 +159,14 @@ describe('summarizeResult / statusesByVerse', () => {
   });
 });
 
+describe('emptyMessage', () => {
+  it('names the real reason', () => {
+    expect(emptyMessage('noMatch', 12).title).toContain('Vers 12');
+    expect(emptyMessage('short', 1).title).toContain('kurz');
+    expect(emptyMessage('quiet', 1).title).toContain('hören');
+  });
+});
+
 describe('nextStartVerse', () => {
   it('prefers the first verse with a mistake', () => {
     const r = makeResult([
@@ -189,6 +200,17 @@ describe('nextStartVerse', () => {
 
   it('returns null for an empty result', () => {
     expect(nextStartVerse(makeResult([]), 7)).toBeNull();
+  });
+
+  it('skips the start verse when continuing anyway', () => {
+    const r = makeResult([
+      [3, 'wrong'],
+      [4, 'correct'],
+      [5, 'missing'],
+    ]);
+    expect(nextStartVerse(r, 10, 3)).toBe(5);
+    expect(nextStartVerse(makeResult([[3, 'wrong']]), 10, 3)).toBe(4);
+    expect(nextStartVerse(makeResult([[10, 'wrong']]), 10, 10)).toBeNull();
   });
 });
 
@@ -240,26 +262,5 @@ describe('memorize helpers', () => {
     revealed = hideVerse(revealed, 2, 3);
     expect(isVerseRevealed(revealed, 2, 3)).toBe(false);
     expect(revealed.size).toBe(0);
-  });
-});
-
-describe('pause marks', () => {
-  it('detects mark-only tokens', () => {
-    expect(isMarkOnly('ۛ')).toBe(true);
-    expect(isMarkOnly('۞')).toBe(true);
-    expect(isMarkOnly('ۖ')).toBe(true);
-    expect(isMarkOnly('فِيهِ')).toBe(false);
-    expect(isMarkOnly('ٱلْكِتَٰبُ')).toBe(false);
-  });
-
-  it('skips marks for hints and revealed checks', () => {
-    // Vers 1: [Wort, Pausenzeichen, Wort]
-    const skip = (v: number, i: number) => v === 1 && i === 1;
-    const revealed = new Set([wordKey(1, 0)]);
-    expect(nextHiddenWord([3], 1, revealed, skip)).toEqual({ verse: 1, wordIndex: 2 });
-    revealed.add(wordKey(1, 2));
-    expect(isVerseRevealed(revealed, 1, 3, skip)).toBe(true);
-    expect(isVerseRevealed(revealed, 1, 3)).toBe(false);
-    expect(firstHiddenVerse([3], 1, revealed, skip)).toBeNull();
   });
 });

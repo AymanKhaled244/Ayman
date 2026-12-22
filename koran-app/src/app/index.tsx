@@ -117,7 +117,7 @@ export default function SurahListScreen() {
             <FeatureCard
               surah={surahs[0]}
               subtitle={`${surahs[0].nameGerman} · ${plural(surahs[0].verseCount, 'Vers', 'Verse')}`}
-              action="Mit Al-Fatiha beginnen"
+              action={`Mit ${surahs[0].nameTransliterated} beginnen`}
               onPress={() => router.push('/surah/1')}
             />
           )

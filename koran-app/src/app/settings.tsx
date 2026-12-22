@@ -1,5 +1,4 @@
 import { useRouter } from 'expo-router';
-import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AUDIO_PRIVACY_NOTE } from '@/audio';
@@ -12,7 +11,7 @@ import { SettingSwitch } from '@/components/SettingSwitch';
 import { SpeechStatus } from '@/components/SpeechStatus';
 import { VerseText } from '@/components/VerseText';
 import { previewHaptic, previewMistakeSound } from '@/feedback/cues';
-import { getVerses } from '@/quran';
+import { getVerseWords } from '@/quran';
 import { useSettings } from '@/state/settings';
 import { FONT_SCALE_MAX, FONT_SCALE_MIN, FONT_SCALE_STEP } from '@/state/settingsLogic';
 import { quranMetrics, useTheme } from '@/theme';
@@ -21,7 +20,7 @@ import type { MistakeSound, ThemePreference } from '@/types';
 const THEME_OPTIONS: readonly SegmentOption<ThemePreference>[] = [
   { value: 'light', label: 'Hell' },
   { value: 'dark', label: 'Dunkel' },
-  { value: 'system', label: 'Wie Handy', accessibilityHint: 'Folgt der Einstellung deines Handys' },
+  { value: 'system', label: 'Auto', accessibilityHint: 'Folgt der Einstellung deines Handys' },
 ];
 
 const SOUND_OPTIONS: readonly SegmentOption<`${MistakeSound}`>[] = [
@@ -34,7 +33,7 @@ export default function SettingsScreen() {
   const t = useTheme();
   const router = useRouter();
   const { settings, update } = useSettings();
-  const previewWords = useMemo(() => (getVerses(1)[1] ?? '').split(' '), []);
+  const previewWords = getVerseWords(1)[1];
   const metrics = quranMetrics(settings.fontScale);
   const percent = Math.round(settings.fontScale * 100);
   const canShrink = settings.fontScale > FONT_SCALE_MIN + 1e-9;
@@ -69,9 +68,6 @@ export default function SettingsScreen() {
               <Text style={[t.type.title, { color: t.colors.ink, fontVariant: ['tabular-nums'] }]} maxFontSizeMultiplier={1.4}>
                 {percent} %
               </Text>
-              <Text style={[t.type.footnote, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.4}>
-                {metrics.fontSize} pt
-              </Text>
             </View>
             <StepButton
               label="Schrift größer"
@@ -85,7 +81,7 @@ export default function SettingsScreen() {
               styles.preview,
               { backgroundColor: t.colors.bg, borderRadius: t.radius.md, paddingHorizontal: t.space.sm },
             ]}
-            accessibilityLabel="Vorschau: Al-Fatiha, Vers 2">
+            accessibilityLabel="Vorschau: Al-Faatiha, Vers 2">
             <VerseText
               words={previewWords}
               verse={2}

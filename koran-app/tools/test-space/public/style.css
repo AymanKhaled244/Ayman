@@ -171,7 +171,7 @@ select:focus-visible, input:focus-visible, button:focus-visible { outline: 2px s
   padding: 18px 18px 20px; display: flex; flex-direction: column; gap: 12px;
   position: sticky; bottom: calc(env(safe-area-inset-bottom) + 8px);
 }
-.dock.result { position: static; }
+.dock.result, .dock.waiting { position: static; }
 .hint { margin: 0; text-align: center; color: var(--ink-muted); font-size: 15px; line-height: 20px; }
 .rec-wrap { position: relative; display: grid; place-items: center; height: 92px; }
 .rec {

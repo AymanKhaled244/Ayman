@@ -6,6 +6,7 @@ import {
   getRefWords,
   getSurah,
   getSurahs,
+  getVerseWords,
   getVerses,
 } from '../index';
 
@@ -237,5 +238,25 @@ describe('Lizenz', () => {
     expect(TANZIL_ATTRIBUTION).toContain('Tanzil');
     expect(TANZIL_ATTRIBUTION).toContain('https://tanzil.net');
     expect(TANZIL_ATTRIBUTION).toContain('CC BY 3.0');
+  });
+});
+
+describe('getVerseWords', () => {
+  it('counts exactly like the recognition in all 6236 verses and keeps the text unchanged', () => {
+    let verses = 0;
+    const off: string[] = [];
+    for (const { number, verseCount } of getSurahs()) {
+      const shown = getVerseWords(number);
+      const texts = getVerses(number);
+      expect(shown).toHaveLength(verseCount);
+      const perVerse = new Map<number, number>();
+      for (const w of getRefWords(number, 1, verseCount)) perVerse.set(w.verse, (perVerse.get(w.verse) ?? 0) + 1);
+      shown.forEach((ws, i) => {
+        verses++;
+        if (ws.length !== perVerse.get(i + 1) || ws.join(' ') !== texts[i]) off.push(`${number}:${i + 1}`);
+      });
+    }
+    expect(verses).toBe(6236);
+    expect(off).toEqual([]);
   });
 });

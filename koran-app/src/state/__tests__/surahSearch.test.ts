@@ -1,5 +1,6 @@
 /// <reference types="jest" />
 import type { SurahInfo } from '@/types';
+import { getSurahs } from '@/quran';
 import { filterSurahs, normalizeArabicName, toWesternDigits } from '../surahSearch';
 
 const S = (
@@ -53,6 +54,31 @@ describe('filterSurahs', () => {
     expect(numbers(filterSurahs(SURAHS, 'البقرة'))).toEqual([2]);
     expect(numbers(filterSurahs(SURAHS, 'الْبَقَرَة'))).toEqual([2]);
     expect(numbers(filterSurahs(SURAHS, 'الاخلاص'))).toEqual([112]);
+  });
+});
+
+describe('usual German spellings (all 114 surahs)', () => {
+  it.each([
+    ['ichlas', 112],
+    ['al-ichlas', 112],
+    ['kauthar', 108],
+    ['kafirun', 109],
+    ['duha', 93],
+    ['muminun', 23],
+    ['mariam', 19],
+    ['jusuf', 12],
+    ['juma', 62],
+    ['yasin', 36],
+    ['rahman', 55],
+    ['mulk', 67],
+    ['waqia', 56],
+    ['luqman', 31],
+  ])('%s finds surah %i', (query, number) => {
+    expect(numbers(filterSurahs(getSurahs() as SurahInfo[], query))).toContain(number);
+  });
+
+  it('finds nothing for nonsense', () => {
+    expect(filterSurahs(getSurahs() as SurahInfo[], 'xyzxyz')).toEqual([]);
   });
 });
 

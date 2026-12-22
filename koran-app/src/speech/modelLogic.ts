@@ -49,7 +49,7 @@ export const MESSAGES = {
   sizeMismatch:
     'Die heruntergeladene Datei ist unvollständig. Sie wurde gelöscht – bitte versuche es erneut.',
   hashMismatch:
-    'Die heruntergeladene Datei ist beschädigt (Prüfsumme stimmt nicht). Sie wurde gelöscht – bitte versuche es erneut.',
+    'Beim Laden ist etwas schiefgegangen. Bitte versuche es nochmal.',
   diskSpace: (neededMb: number) =>
     `Nicht genug freier Speicher auf dem Handy. Für das Sprachmodell werden etwa ${neededMb} MB benötigt. Bitte schaffe Platz und versuche es erneut.`,
   storage:

@@ -5,6 +5,7 @@ import type { CueSettings } from '@/feedback/cues';
 import type { LiveFeedbackUpdate } from '@/recitation';
 import { openAppSettings } from '@/speech';
 import { useSettings } from '@/state/settings';
+import { emptyMessage } from '@/state/recitationSession';
 import type { AlignmentResult } from '@/types';
 import { useTheme } from '@/theme';
 import { Button } from './Button';
@@ -90,10 +91,19 @@ export function RecitePanel({
 
   switch (state.phase) {
     case 'result':
-      return <>{renderResult(state.result, state.startVerse, reset)}</>;
+      return (
+        <View style={{ gap: t.space.xs }}>
+          {session.autoStopped ? (
+            <Text style={[t.type.footnote, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.4}>
+              Die Aufnahme hat von selbst geendet (höchstens 5 Minuten am Stück).
+            </Text>
+          ) : null}
+          {renderResult(state.result, state.startVerse, reset)}
+        </View>
+      );
     case 'empty':
       return (
-        <GateMessage icon="ear" title="Ich habe nichts verstanden." text="Sprich etwas lauter und näher am Handy.">
+        <GateMessage icon="ear" {...emptyMessage(state.reason, startVerse)}>
           <Button label="Nochmal" icon="retry" onPress={reset} />
         </GateMessage>
       );

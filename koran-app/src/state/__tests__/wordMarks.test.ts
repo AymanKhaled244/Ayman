@@ -26,11 +26,6 @@ describe('memorizeMarks', () => {
     expect(memorizeMarks(2, 3, 2, new Set(['2:0']), new Set(['2:2']))).toEqual(['plain', 'hidden', 'hiddenWrong']);
   });
 
-  it('never hides tokens marked as always visible (pause marks)', () => {
-    expect(memorizeMarks(1, 3, 1, new Set(), new Set(), [false, true, false])).toEqual(['hidden', 'plain', 'hidden']);
-    expect(memorizeMarks(1, 2, 1, new Set(['1:0']), new Set(), [false, true])).toBeNull();
-  });
-
   it('returns null once a verse is fully revealed', () => {
     expect(memorizeMarks(2, 2, 1, new Set(['2:0', '2:1']), new Set())).toBeNull();
   });

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useColorScheme } from 'react-native';
+import { PixelRatio, useColorScheme } from 'react-native';
 
 import { useSettings } from '@/state/settings';
 import type { ThemePreference } from '@/types';
@@ -58,6 +58,11 @@ export function quranMetrics(fontScale: number, multiplier = 1) {
     lineHeight: Math.round(fontSize * QURAN_LINE_HEIGHT),
     fontScale,
   };
+}
+
+/** So weit reichen die tiefsten Kasra-Zeichen der Koran-Schrift unter ihre Zeile (am ganzen Text gemessen). */
+export function quranOverhang(fontSize: number): number {
+  return Math.ceil(fontSize * 0.56 * Math.min(PixelRatio.getFontScale(), 1.4));
 }
 
 /** Aktuelles Farbschema (Einstellung oder System) plus Schriftmaße. */

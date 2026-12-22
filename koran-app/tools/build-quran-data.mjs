@@ -218,7 +218,8 @@ function parseMetadata(xml) {
     assert(s.name && s.tname, `Sure ${number}: name und tname`);
     return {
       number,
-      nameArabic: s.name,
+      // Tanzil schreibt den Namen von Sure 14 ohne Hamza; nur der Name, nie der Koran-Text.
+      nameArabic: number === 14 ? '\u0625\u0628\u0631\u0627\u0647\u064a\u0645' : s.name,
       nameTransliterated: s.tname,
       nameGerman: GERMAN_NAMES[i],
       verseCount,

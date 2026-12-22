@@ -7,7 +7,7 @@
 export { getRefWords, getSurahs, getVerses } from '@/quran';
 export { frameRms, isQuiet, msToSamples, planChunks, PCM_SAMPLE_RATE, samplesToMs } from '@/speech/pcm';
 export { hear, MIN_AUDIO_MS, recognizeRecitation, TOO_QUIET_RMS } from '@/recitation/acoustic/recognize';
-export { nextStartVerse, summarizeResult } from '@/state/recitationSession';
+export { emptyMessage, nextStartVerse, RESULT_CAVEAT, summarizeResult } from '@/state/recitationSession';
 export { verseMarker } from '@/state/format';
 export { alignAcoustic, concatFrames, DEFAULT_ACOUSTIC_COSTS, foldPosteriors, pickVerseWindowByLetters } from '@/recitation/acoustic/alignAcoustic';
 export { melFeatures } from '@/recitation/acoustic/features';

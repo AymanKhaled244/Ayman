@@ -96,6 +96,16 @@ export function getVerses(surah: number): string[] {
 }
 
 /**
+ * Anzeige-Wörter je Vers, Index 0 = Vers 1. Dieselbe Zählung wie `getRefWords`: freistehende
+ * Pausenzeichen hängen am Nachbarwort. Verse nie selbst an Leerzeichen trennen, sonst verrutschen
+ * Markierungen, Wort-Ton und Mitlesen.
+ */
+export function getVerseWords(surah: number): readonly (readonly string[])[] {
+  getSurah(surah);
+  return versesAsWords(surah);
+}
+
+/**
  * Soll-Wörter für den Abgleich, Verse `fromVerse`..`toVerse` (1-basiert, inklusive).
  * `toVerse` wird auf die Versanzahl begrenzt (auch `Infinity` ist erlaubt).
  * `display` ist der Original-Text des Wortes; Koran-Zeichen hängen am Nachbarwort.

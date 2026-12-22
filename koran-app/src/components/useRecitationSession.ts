@@ -64,6 +64,8 @@ export interface RecitationSession {
   level: number;
   permission: 'unknown' | 'granted' | 'denied';
   liveStatus: LiveStatus;
+  /** Aufnahme endete ohne Tippen (5-Minuten-Grenze, Anruf). */
+  autoStopped: boolean;
   start(): void;
   stop(): void;
   reset(): void;
@@ -258,7 +260,7 @@ export function useRecitationSession({
       recorded = await uriPromise;
       if (token.current !== my) return;
       if (!recorded) {
-        dispatch({ type: 'EMPTY' });
+        dispatch({ type: 'EMPTY', reason: 'short' });
         return;
       }
       const { surah: s, modelPath: path } = params.current;
@@ -270,7 +272,7 @@ export function useRecitationSession({
       });
       if (token.current !== my) return;
       if (outcome.kind === 'result') dispatch({ type: 'RESULT', result: outcome.result, startVerse: from });
-      else dispatch({ type: 'EMPTY' });
+      else if (outcome.kind === 'nothing') dispatch({ type: 'EMPTY', reason: outcome.reason });
     })()
       .catch((e: unknown) => {
         if (token.current !== my) return;
@@ -339,6 +341,7 @@ export function useRecitationSession({
     level: recorder.level,
     permission: recorder.permission,
     liveStatus,
+    autoStopped: recorder.autoStopped,
     start,
     stop,
     reset,
