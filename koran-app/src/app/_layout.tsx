@@ -1,4 +1,11 @@
 import { AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
+import { BricolageGrotesque_600SemiBold } from '@expo-google-fonts/bricolage-grotesque/600SemiBold';
+import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque/700Bold';
+import { Figtree_400Regular } from '@expo-google-fonts/figtree/400Regular';
+import { Figtree_500Medium } from '@expo-google-fonts/figtree/500Medium';
+import { Figtree_600SemiBold } from '@expo-google-fonts/figtree/600SemiBold';
+import { Figtree_700Bold } from '@expo-google-fonts/figtree/700Bold';
+import { NotoKufiArabic_600SemiBold } from '@expo-google-fonts/noto-kufi-arabic/600SemiBold';
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider, useRouter, type Theme as NavTheme } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -16,7 +23,17 @@ import { useTheme } from '@/theme';
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({ AmiriQuran_400Regular });
+  // Nur die Stärken laden, die die App wirklich nutzt (Einzel-Importe statt ganzer Familien).
+  const [fontsLoaded, fontError] = useFonts({
+    AmiriQuran_400Regular,
+    BricolageGrotesque_600SemiBold,
+    BricolageGrotesque_700Bold,
+    Figtree_400Regular,
+    Figtree_500Medium,
+    Figtree_600SemiBold,
+    Figtree_700Bold,
+    NotoKufiArabic_600SemiBold,
+  });
   return (
     <SettingsProvider>
       <ProgressProvider>
@@ -24,11 +41,6 @@ export default function RootLayout() {
       </ProgressProvider>
     </SettingsProvider>
   );
-}
-
-function SettingsHeaderButton() {
-  const router = useRouter();
-  return <HeaderButton icon="settings" label="Einstellungen" onPress={() => router.push('/settings')} />;
 }
 
 function CloseHeaderButton() {
@@ -76,7 +88,7 @@ function AppShell({ fontsReady }: { fontsReady: boolean }) {
         ...base.colors,
         primary: t.colors.accent,
         background: t.colors.bg,
-        card: t.colors.bg,
+        card: t.colors.dawn,
         text: t.colors.ink,
         border: t.colors.hairline,
         notification: t.colors.wrong,
@@ -93,23 +105,15 @@ function AppShell({ fontsReady }: { fontsReady: boolean }) {
       <StatusBar style={t.scheme === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
-          // Eigene Hintergrundfarbe → undurchsichtiger Header, Inhalt beginnt darunter.
-          headerStyle: { backgroundColor: t.colors.bg },
-          headerTintColor: t.colors.accent,
-          headerTitleStyle: { color: t.colors.ink },
+          // Kopfzeile in Morgenröte: der Himmel (<Sky />) im Inhalt setzt den Verlauf nahtlos fort.
+          headerStyle: { backgroundColor: t.colors.dawn },
+          headerTintColor: t.colors.ink,
+          headerTitleStyle: { color: t.colors.ink, fontFamily: t.fonts.semibold, fontSize: 17 },
+          headerBackButtonDisplayMode: 'minimal',
           headerShadowVisible: false,
           contentStyle: { backgroundColor: t.colors.bg },
         }}>
-        <Stack.Screen
-          name="index"
-          options={{
-            title: 'Koran',
-            headerLargeTitleEnabled: true,
-            headerLargeStyle: { backgroundColor: t.colors.bg },
-            headerLargeTitleStyle: { color: t.colors.ink },
-            headerRight: () => <SettingsHeaderButton />,
-          }}
-        />
+        <Stack.Screen name="index" options={{ title: 'Suren', headerShown: false }} />
         <Stack.Screen name="surah/[id]" options={{ title: 'Sure' }} />
         <Stack.Screen name="settings" options={{ title: 'Einstellungen' }} />
         <Stack.Screen name="about" options={{ title: 'Über die App' }} />

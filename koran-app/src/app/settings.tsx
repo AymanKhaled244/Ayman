@@ -169,12 +169,15 @@ export default function SettingsScreen() {
           styles.link,
           {
             backgroundColor: pressed ? t.colors.sunken : t.colors.surface,
-            borderColor: t.colors.hairline,
-            borderRadius: t.radius.lg,
-            paddingHorizontal: t.space.md,
+            borderColor: t.scheme === 'dark' ? t.colors.hairline : 'transparent',
+            borderRadius: t.radius.xl - 2,
+            paddingHorizontal: t.space.md + 2,
+            boxShadow: t.elevation.card,
           },
         ]}>
-        <Icon name="info" size={22} color={t.colors.accent} />
+        <View style={[styles.linkIcon, { backgroundColor: t.colors.accentSoft }]}>
+          <Icon name="info" size={22} color={t.colors.accent} />
+        </View>
         <View style={styles.flex}>
           <Text style={[t.type.headline, { color: t.colors.ink }]}>Über die App</Text>
           <Text style={[t.type.subhead, { color: t.colors.inkMuted }]}>Datenschutz, Quellen und Lizenzen</Text>
@@ -256,11 +259,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 8,
   },
+  linkIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   link: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    minHeight: 64,
+    minHeight: 72,
     borderWidth: StyleSheet.hairlineWidth,
   },
 });

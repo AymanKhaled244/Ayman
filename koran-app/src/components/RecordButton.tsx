@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { formatDuration } from '@/state/format';
-import { useTheme } from '@/theme';
+import { alpha, useTheme } from '@/theme';
 import { Icon } from './Icon';
 import { useReduceMotion } from './useReduceMotion';
 
@@ -22,7 +22,7 @@ interface RecordButtonProps {
  * Großer runder Aufnahmeknopf. Ruhig grün mit Mikrofon; während der Aufnahme
  * rot mit Stopp-Quadrat, einem atmenden Ring und einem Ring, der der Stimme folgt.
  */
-export function RecordButton({ status, level, durationMs, onPress, disabled, size = 84 }: RecordButtonProps) {
+export function RecordButton({ status, level, durationMs, onPress, disabled, size = 80 }: RecordButtonProps) {
   const t = useTheme();
   const reduceMotion = useReduceMotion();
   const recording = status === 'recording';
@@ -82,6 +82,21 @@ export function RecordButton({ status, level, durationMs, onPress, disabled, siz
   return (
     <View style={styles.wrap}>
       <View style={{ width: ring, height: ring, alignItems: 'center', justifyContent: 'center' }}>
+        {status === 'idle' && !disabled ? (
+          // Ruhiger Lichthof um das Mikrofon – lädt zum Antippen ein.
+          <View
+            pointerEvents="none"
+            style={[
+              styles.level,
+              {
+                width: ring,
+                height: ring,
+                borderRadius: ring / 2,
+                backgroundImage: `radial-gradient(closest-side, ${alpha(t.colors.accent, 0.2)} 0%, ${alpha(t.colors.accent, 0.07)} 72%, ${alpha(t.colors.accent, 0)} 100%)`,
+              },
+            ]}
+          />
+        ) : null}
         {recording ? (
           <>
             {!reduceMotion ? (
@@ -132,12 +147,12 @@ export function RecordButton({ status, level, durationMs, onPress, disabled, siz
               alignItems: 'center',
               justifyContent: 'center',
               opacity: disabled ? 0.45 : 1,
-              transform: [{ scale: pressed ? 0.96 : 1 }],
-              shadowColor: t.colors.shadow,
-              shadowOpacity: busy ? 0 : t.scheme === 'dark' ? 0.5 : 0.18,
-              shadowRadius: 10,
-              shadowOffset: { width: 0, height: 4 },
-              elevation: busy ? 0 : 3,
+              transform: [{ scale: pressed ? 0.95 : 1 }],
+              boxShadow: busy
+                ? undefined
+                : recording
+                  ? `0px 12px 24px -10px ${alpha(t.colors.recording, 0.6)}`
+                  : t.elevation.button,
             },
           ]}>
           {busy ? (
@@ -152,7 +167,7 @@ export function RecordButton({ status, level, durationMs, onPress, disabled, siz
       <Text
         style={[
           t.type.subhead,
-          { color: recording ? t.colors.ink : t.colors.inkMuted, fontVariant: ['tabular-nums'], fontWeight: '500' },
+          { color: recording ? t.colors.ink : t.colors.inkMuted, fontVariant: ['tabular-nums'], fontFamily: t.fonts.semibold },
         ]}
         maxFontSizeMultiplier={1.5}
         accessibilityLiveRegion="polite">

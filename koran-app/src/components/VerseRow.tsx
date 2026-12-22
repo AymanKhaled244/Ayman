@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { sameMarks, type WordMark } from '@/state/wordMarks';
 import { useTheme } from '@/theme';
+import { NumberTile } from './NumberTile';
 import { VerseText } from './VerseText';
 
 interface VerseRowProps {
@@ -32,36 +33,49 @@ function VerseRowBase({
   accessibilityHint,
 }: VerseRowProps) {
   const t = useTheme();
+  // Nummern-Kachel mittig zur ersten Textzeile ausrichten (Amiri Quran sitzt etwas unter der Zeilenmitte).
+  const tileTop = Math.max(0, Math.round((lineHeight - TILE) / 2 + fontSize * 0.14));
   return (
     <Pressable
       onPress={() => onPress(verse)}
       accessibilityRole="button"
       accessibilityHint={accessibilityHint}
       accessibilityState={{ selected }}
-      style={styles.outer}>
+      style={[styles.outer, { backgroundColor: t.colors.surface }]}>
       {({ pressed }) => (
-        <View
-          style={[
-            styles.inner,
-            {
-              borderRadius: t.radius.md,
-              backgroundColor: selected ? t.colors.highlight : pressed ? t.colors.sunken : 'transparent',
-            },
-          ]}>
-          {selected && tag ? (
-            <Text style={[t.type.caption, styles.tag, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.4}>
-              {tag}
-            </Text>
-          ) : null}
-          <VerseText
-            words={words}
-            verse={verse}
-            marks={marks}
-            fontSize={fontSize}
-            lineHeight={lineHeight}
-            learned={learned}
-          />
-        </View>
+        <>
+          <View
+            style={[
+              styles.inner,
+              {
+                borderRadius: t.radius.lg,
+                backgroundColor: selected ? t.colors.highlight : pressed ? t.colors.sunken : 'transparent',
+              },
+            ]}>
+            <View style={[styles.side, { paddingTop: tileTop + (selected && tag ? TAG_SPACE : 0) }]}>
+              <NumberTile number={verse} size={TILE} tone={selected ? 'solid' : learned ? 'soft' : 'quiet'} />
+            </View>
+            <View style={styles.text}>
+              {selected && tag ? (
+                <Text
+                  style={[t.type.caption, styles.tag, { color: t.colors.accent }]}
+                  maxFontSizeMultiplier={1.4}
+                  numberOfLines={1}>
+                  {tag}
+                </Text>
+              ) : null}
+              <VerseText
+                words={words}
+                verse={verse}
+                marks={marks}
+                fontSize={fontSize}
+                lineHeight={lineHeight}
+                learned={learned}
+              />
+            </View>
+          </View>
+          <View style={[styles.separator, { backgroundColor: t.colors.hairline }]} />
+        </>
       )}
     </Pressable>
   );
@@ -82,17 +96,36 @@ export const VerseRow = memo(
     sameMarks(a.marks, b.marks),
 );
 
+const TILE = 32;
+/** Höhe der „Ab hier“-Zeile (caption 16 + Abstand), damit die Kachel bei der ersten Koran-Zeile bleibt. */
+const TAG_SPACE = 22;
+
 const styles = StyleSheet.create({
   outer: {
     paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingTop: 4,
   },
   inner: {
-    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    paddingLeft: 10,
+    paddingRight: 14,
     paddingVertical: 6,
   },
+  side: {
+    width: TILE,
+    alignItems: 'center',
+  },
+  text: {
+    flex: 1,
+  },
   tag: {
-    textTransform: 'none',
+    marginTop: 6,
+  },
+  separator: {
+    height: StyleSheet.hairlineWidth,
     marginTop: 4,
+    marginHorizontal: 12,
   },
 });

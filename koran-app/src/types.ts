@@ -77,4 +77,6 @@ export interface Settings {
   haptics: boolean;
   /** Gewählter Fehler-Ton (Standard: 1). */
   mistakeSound: MistakeSound;
+  /** Gewählter Rezitator für ganze Suren (ID aus src/audio/reciters.ts, Standard: 'alafasy'). */
+  reciterId: string;
 }

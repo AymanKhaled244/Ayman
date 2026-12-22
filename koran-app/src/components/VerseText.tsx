@@ -23,15 +23,19 @@ function markStyle(mark: WordMark, c: Palette): TextStyle | undefined {
     case 'correct':
       return { color: c.correct };
     case 'wrong':
+      // Rot auf zartem Rot, durchgezogen unterstrichen – auch ohne Farbsehen erkennbar.
       return {
         color: c.wrong,
+        backgroundColor: c.wrongSoft,
         textDecorationLine: 'underline',
         textDecorationStyle: 'solid',
         textDecorationColor: c.wrong,
       };
     case 'missing':
+      // Bernstein auf zartem Bernstein, gepunktet unterstrichen.
       return {
         color: c.missing,
+        backgroundColor: c.missingSoft,
         textDecorationLine: 'underline',
         textDecorationStyle: 'dotted',
         textDecorationColor: c.missing,

@@ -22,7 +22,7 @@ export function HeaderButton({ label, onPress, icon, showLabel }: HeaderButtonPr
       hitSlop={8}
       style={({ pressed }) => [styles.button, { opacity: pressed ? 0.6 : 1 }]}>
       {icon && !showLabel ? (
-        <Icon name={icon} size={24} color={t.colors.accent} />
+        <Icon name={icon} size={22} color={t.colors.ink} />
       ) : (
         <Text style={[t.type.headline, { color: t.colors.accent }]} maxFontSizeMultiplier={1.3}>
           {label}

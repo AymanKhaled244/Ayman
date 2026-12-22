@@ -2,9 +2,9 @@ import Constants from 'expo-constants';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
-import { Medallion } from '@/components/Medallion';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { Section } from '@/components/Section';
+import { SunMark } from '@/components/Sky';
 import { TANZIL_ATTRIBUTION } from '@/quran';
 import { MODEL } from '@/speech';
 import { useTheme } from '@/theme';
@@ -17,9 +17,9 @@ export default function AboutScreen() {
 
   return (
     <ScreenContainer>
-      <View style={[styles.hero, { gap: t.space.xs, paddingVertical: t.space.sm }]}>
-        <Medallion size={56} />
-        <Text style={[t.type.title2, { color: t.colors.ink }]} accessibilityRole="header">
+      <View style={[styles.hero, { gap: t.space.xs, paddingTop: t.space.md, paddingBottom: t.space.xs }]}>
+        <SunMark size={64} />
+        <Text style={[t.type.title, { color: t.colors.ink, marginTop: t.space.sm }]} accessibilityRole="header">
           Koran-App
         </Text>
         <Text style={[muted, styles.center]}>Lesen, rezitieren, auswendig lernen.</Text>

@@ -1,0 +1,39 @@
+/**
+ * Audio: Wort antippen und hören, ganze Suren von großen Scheichs, Wort für Wort mitlesen.
+ *
+ * Hier nur die reine Logik (ohne expo-audio) – die Hooks bitte direkt importieren:
+ *   import { useRecitationPlayer } from '@/audio/useRecitationPlayer';
+ *   import { useWordAudio } from '@/audio/useWordAudio';
+ * Einbau-Anleitung: docs/audio-integration.md
+ */
+export { RECITERS, DEFAULT_RECITER_ID, getReciter, isReciterId, reciterLabel, type Reciter } from './reciters';
+export { chapterAudioUrl, timingUrl, wordAudioUrl, wordAudioUrlFromNumber } from './urls';
+export {
+  sourceToOurRange,
+  ourToSourcePosition,
+  sourceWordCount,
+  wordAudioNumber,
+  type WordRange,
+} from './wordMap';
+export {
+  parseChapterTiming,
+  buildTimeline,
+  currentWordAt,
+  currentVerseAt,
+  highlightAt,
+  sameHighlight,
+  verseStartMs,
+  verseWindow,
+  wordSegmentFor,
+  type ChapterTiming,
+  type Highlight,
+  type Timeline,
+  type TimelineEntry,
+  type VerseTiming,
+  type WordSegment,
+} from './segments';
+export { loadChapterTiming, pruneTimingCache, defaultTimingDeps, TIMING_CACHE_TTL_MS } from './timingCache';
+export { AUDIO_MESSAGES, AudioError, type AudioErrorKind } from './errors';
+export { claimAudio, releaseAudio, setRecordingActive, isRecordingActive } from './audioFocus';
+export { PLAYBACK_RATES, formatRate, isWordInRange, verseWordCounts, type PlaybackRate } from './playback';
+export { AUDIO_ATTRIBUTION, AUDIO_PRIVACY_NOTE, reciterCredits } from './credits';

@@ -11,7 +11,7 @@ interface SmallActionProps {
   accessibilityHint?: string;
 }
 
-/** Runder Neben-Knopf mit Beschriftung darunter (z. B. „Tipp“ neben dem Aufnahmeknopf). */
+/** Weicher Neben-Knopf mit Beschriftung darunter (z. B. „Tipp“ neben dem Aufnahmeknopf). */
 export function SmallAction({ icon, label, onPress, disabled, accessibilityHint }: SmallActionProps) {
   const t = useTheme();
   return (
@@ -23,10 +23,10 @@ export function SmallAction({ icon, label, onPress, disabled, accessibilityHint 
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => [styles.wrap, { opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}>
-      <View style={[styles.circle, { backgroundColor: t.colors.accentSoft }]}>
-        <Icon name={icon} size={24} color={t.colors.accent} />
+      <View style={[styles.circle, { backgroundColor: t.colors.sunken }]}>
+        <Icon name={icon} size={24} color={t.colors.ink} />
       </View>
-      <Text style={[t.type.footnote, { color: t.colors.accent, fontWeight: '600' }]} maxFontSizeMultiplier={1.4}>
+      <Text style={[t.type.footnote, { color: t.colors.inkMuted, fontFamily: t.fonts.semibold }]} maxFontSizeMultiplier={1.4}>
         {label}
       </Text>
     </Pressable>
@@ -43,7 +43,7 @@ const styles = StyleSheet.create({
   circle: {
     width: 52,
     height: 52,
-    borderRadius: 26,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },

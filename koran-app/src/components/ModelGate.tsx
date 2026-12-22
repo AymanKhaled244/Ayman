@@ -99,12 +99,12 @@ export function GateMessage({ icon, title, text, tone = 'plain', children }: Gat
         <View
           style={[
             styles.badge,
-            { backgroundColor: tone === 'warning' ? t.colors.wrongSoft : t.colors.accentSoft },
+            { backgroundColor: tone === 'warning' ? t.colors.missingSoft : t.colors.accentSoft },
           ]}>
-          <Icon name={icon} size={22} color={tone === 'warning' ? t.colors.wrong : t.colors.accent} />
+          <Icon name={icon} size={22} color={tone === 'warning' ? t.colors.missing : t.colors.accent} />
         </View>
         <View style={styles.flex}>
-          <Text style={[t.type.headline, { color: t.colors.ink }]} maxFontSizeMultiplier={1.5}>
+          <Text style={[t.type.title3, { color: t.colors.ink }]} maxFontSizeMultiplier={1.5}>
             {title}
           </Text>
           <Text style={[t.type.subhead, { color: t.colors.inkMuted, marginTop: 2 }]} maxFontSizeMultiplier={1.5}>
@@ -123,9 +123,9 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   badge: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },

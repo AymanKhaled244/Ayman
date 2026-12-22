@@ -43,6 +43,8 @@ const MODES: readonly SegmentOption<Mode>[] = [
 ];
 
 const EMPTY_SET: ReadonlySet<string> = new Set();
+/** Eckenradius des unteren Docks (Aufnahme, Ergebnis). */
+const DOCK_RADIUS = 30;
 const FLASH_MS = 1800;
 
 export default function SurahScreen() {
@@ -432,10 +434,17 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
   );
 
   const footer = useMemo(() => {
-    if (mode !== 'read') return <View style={{ height: t.space.xl }} />;
+    // Das weiße Blatt läuft bis zum unteren Rand (auch bei kurzen Suren).
+    // Das Dock überlappt das Blatt um seinen Eckenradius → so viel Luft zusätzlich lassen.
+    if (mode !== 'read')
+      return <View style={[styles.flex, { minHeight: t.space.xl + DOCK_RADIUS, backgroundColor: t.colors.surface }]} />;
     const next = surah < 114 ? getSurah(surah + 1) : null;
     return (
-      <View style={{ padding: t.space.lg, paddingBottom: insets.bottom + t.space.xl }}>
+      <View
+        style={[
+          styles.flex,
+          { padding: t.space.lg, paddingBottom: insets.bottom + t.space.xl, backgroundColor: t.colors.surface },
+        ]}>
         {next ? (
           <Button
             label={`Weiter: Sure ${next.number} · ${next.nameTransliterated}`}
@@ -446,7 +455,7 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
         ) : null}
       </View>
     );
-  }, [insets.bottom, mode, router, surah, t.space.lg, t.space.xl]);
+  }, [insets.bottom, mode, router, surah, t.colors.surface, t.space.lg, t.space.xl]);
 
   // ----- Unterer Bereich ---------------------------------------------------------
   let panel: ReactNode = null;
@@ -467,6 +476,7 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
             renderResult={(result, from, again) => (
               <ResultSummary
                 summary={summarizeResult(result)}
+                statuses={result.words.map((w) => w.status)}
                 startVerse={from}
                 nextVerse={nextStartVerse(result, verseCount)}
                 onAgain={() => {
@@ -581,16 +591,21 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
     <View style={[styles.flex, { backgroundColor: t.colors.bg }]}>
       <Stack.Screen options={{ title: info.nameTransliterated }} />
       <View
-        style={[
-          styles.modeBar,
-          {
-            paddingHorizontal: t.space.lg,
-            paddingBottom: t.space.sm,
-            paddingTop: t.space.xxs,
-            borderBottomColor: t.colors.hairline,
-          },
-        ]}>
-        <SegmentedControl options={MODES} value={mode} onChange={changeMode} disabled={busy} accessibilityLabel="Modus wählen" />
+        style={{
+          paddingHorizontal: t.space.lg,
+          paddingBottom: t.space.sm,
+          paddingTop: t.space.xxs,
+          // Morgenhimmel: setzt die Kopfzeile (Morgenröte) fort und geht im Sure-Kopf in den Grund über.
+          backgroundImage: `linear-gradient(180deg, ${t.colors.dawn} 0%, ${t.colors.dawnEnd} 100%)`,
+        }}>
+        <SegmentedControl
+          options={MODES}
+          value={mode}
+          onChange={changeMode}
+          disabled={busy}
+          accessibilityLabel="Modus wählen"
+          onSky
+        />
       </View>
 
       <FlatList
@@ -608,6 +623,8 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
         maxToRenderPerBatch={6}
         windowSize={9}
         style={styles.flex}
+        contentContainerStyle={styles.grow}
+        ListFooterComponentStyle={styles.flex}
       />
 
       {panel ? (
@@ -616,11 +633,15 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
             styles.bottom,
             {
               backgroundColor: t.colors.surface,
-              borderTopColor: t.colors.hairline,
+              // Hell trägt der weiche Schatten die Kante, nachts eine Haarlinie.
+              borderColor: t.scheme === 'dark' ? t.colors.hairline : 'transparent',
+              borderTopLeftRadius: DOCK_RADIUS,
+              borderTopRightRadius: DOCK_RADIUS,
+              marginTop: -DOCK_RADIUS,
               paddingHorizontal: t.space.lg,
-              paddingTop: t.space.md,
+              paddingTop: t.space.lg,
               paddingBottom: Math.max(insets.bottom, t.space.sm) + t.space.xs,
-              shadowColor: t.colors.shadow,
+              boxShadow: t.elevation.dock,
             },
           ]}>
           {panel}
@@ -632,14 +653,9 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  modeBar: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
+  grow: { flexGrow: 1 },
   bottom: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: -4 },
-    elevation: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 0,
   },
 });

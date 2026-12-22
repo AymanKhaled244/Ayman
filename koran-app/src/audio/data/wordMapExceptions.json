@@ -1,0 +1,17 @@
+{
+  "source": "quran.com (api.qurancdn.com/api/qdc, verses/by_chapter?words=true)",
+  "generated": "2026-12-22",
+  "note": "map[quellPosition-1] = [erster, letzter] wordIndex der App (fehlt = 1:1). approx = Zuordnung nur ungefähr. Wort-Audio-Datei = Quell-Position (geprüft mit check-wbw-files.mjs).",
+  "totals": {
+    "ours": 77433,
+    "source": 77429,
+    "mismatchedVerses": 4,
+    "approx": 0
+  },
+  "verses": {
+    "2:181": {"ours":14,"source":13,"map":[[0,0],[1,1],[2,3],[4,4],[5,5],[6,6],[7,7],[8,8],[9,9],[10,10],[11,11],[12,12],[13,13]]},
+    "8:6": {"ours":12,"source":11,"map":[[0,0],[1,1],[2,2],[3,4],[5,5],[6,6],[7,7],[8,8],[9,9],[10,10],[11,11]]},
+    "13:37": {"ours":20,"source":19,"map":[[0,0],[1,1],[2,2],[3,3],[4,4],[5,5],[6,6],[7,8],[9,9],[10,10],[11,11],[12,12],[13,13],[14,14],[15,15],[16,16],[17,17],[18,18],[19,19]]},
+    "37:130": {"ours":4,"source":3,"map":[[0,0],[1,1],[2,3]]}
+  }
+}

@@ -3,19 +3,22 @@ import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 're
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/theme';
+import { Sky } from './Sky';
 
 interface ScreenContainerProps {
   children: ReactNode;
   /** Inhalt scrollt (Standard) – sonst einfache Fläche. */
   scroll?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
+  /** Morgenhimmel oben (setzt die Kopfzeile fort). Standard: an. */
+  sky?: boolean;
 }
 
 /**
- * Papierfläche für einen Bildschirm. Oben sorgt der (undurchsichtige) Header für
- * Abstand, unten halten wir den Home-Indikator frei.
+ * Grundfläche für einen Bildschirm. Oben setzt der Himmel die Kopfzeile in
+ * Morgenröte fort, unten halten wir den Home-Indikator frei.
  */
-export function ScreenContainer({ children, scroll = true, contentStyle }: ScreenContainerProps) {
+export function ScreenContainer({ children, scroll = true, contentStyle, sky = true }: ScreenContainerProps) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const padding = {
@@ -25,8 +28,15 @@ export function ScreenContainer({ children, scroll = true, contentStyle }: Scree
     gap: t.space.lg,
   };
 
+  const backdrop = sky ? <Sky height={260} sun={false} /> : null;
+
   if (!scroll) {
-    return <View style={[styles.flex, { backgroundColor: t.colors.bg }, padding, contentStyle]}>{children}</View>;
+    return (
+      <View style={[styles.flex, { backgroundColor: t.colors.bg }, padding, contentStyle]}>
+        {backdrop}
+        {children}
+      </View>
+    );
   }
   return (
     <ScrollView
@@ -35,6 +45,7 @@ export function ScreenContainer({ children, scroll = true, contentStyle }: Scree
       // Header ist undurchsichtig; unteren Abstand setzen wir selbst (kein doppelter Inset).
       contentInsetAdjustmentBehavior="never"
       keyboardShouldPersistTaps="handled">
+      {backdrop}
       {children}
     </ScrollView>
   );

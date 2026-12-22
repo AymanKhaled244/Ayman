@@ -18,7 +18,7 @@ interface ButtonProps {
   stretch?: boolean;
 }
 
-/** Großer, klarer Knopf (mind. 52 pt hoch). */
+/** Großer, klarer Knopf in Pillenform (mind. 52 pt hoch). */
 export function Button({
   label,
   onPress,
@@ -37,9 +37,9 @@ export function Button({
 
   const palette = {
     primary: { bg: c.accent, fg: c.onAccent, border: 'transparent' },
-    secondary: { bg: c.surface, fg: c.accent, border: c.hairline },
+    secondary: { bg: c.accentSoft, fg: c.accent, border: 'transparent' },
     plain: { bg: 'transparent', fg: c.accent, border: 'transparent' },
-    danger: { bg: c.surface, fg: c.wrong, border: c.hairline },
+    danger: { bg: c.wrongSoft, fg: c.wrong, border: 'transparent' },
   }[variant];
 
   return (
@@ -56,9 +56,10 @@ export function Button({
         {
           backgroundColor: palette.bg,
           borderColor: palette.border,
-          borderRadius: t.radius.md,
-          opacity: inactive ? 0.45 : pressed ? 0.8 : 1,
-          transform: [{ scale: pressed && !inactive ? 0.985 : 1 }],
+          borderRadius: t.radius.pill,
+          opacity: inactive ? 0.45 : pressed ? 0.86 : 1,
+          transform: [{ scale: pressed && !inactive ? 0.98 : 1 }],
+          boxShadow: variant === 'primary' && !inactive ? t.elevation.button : undefined,
           alignSelf: stretch ? 'stretch' : 'flex-start',
           paddingHorizontal: variant === 'plain' ? t.space.xs : t.space.lg,
         },
@@ -71,7 +72,7 @@ export function Button({
           <Icon name={icon} size={20} color={palette.fg} />
         ) : null}
         <Text
-          style={[t.type.headline, { color: palette.fg }]}
+          style={[t.type.headline, styles.label, { color: palette.fg }]}
           maxFontSizeMultiplier={1.6}
           numberOfLines={2}>
           {label}
@@ -86,6 +87,10 @@ const styles = StyleSheet.create({
     minHeight: 52,
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  label: {
+    textAlign: 'center',
+    flexShrink: 1,
   },
   row: {
     flexDirection: 'row',

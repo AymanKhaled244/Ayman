@@ -11,7 +11,7 @@ interface ProgressBarProps {
   style?: StyleProp<ViewStyle>;
 }
 
-export function ProgressBar({ value, height = 4, accessibilityLabel, style }: ProgressBarProps) {
+export function ProgressBar({ value, height = 8, accessibilityLabel, style }: ProgressBarProps) {
   const t = useTheme();
   const clamped = Math.min(1, Math.max(0, Number.isFinite(value) ? value : 0));
   return (

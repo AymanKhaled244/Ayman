@@ -36,7 +36,7 @@
         {
           "microphonePermission": "Die App hört deiner Rezitation zu, um Fehler zu erkennen. Die Aufnahme bleibt auf deinem iPhone.",
           "recordAudioAndroid": true,
-          "enableBackgroundPlayback": false,
+          "enableBackgroundPlayback": true,
           "enableBackgroundRecording": false
         }
       ],

@@ -2,6 +2,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { Mistake, ResultSummaryData } from '@/state/recitationSession';
 import { useTheme } from '@/theme';
+import type { WordStatus } from '@/types';
 import { Button } from './Button';
 
 const MAX_LISTED = 8;
@@ -14,6 +15,8 @@ interface ResultSummaryProps {
   onAgain: () => void;
   onContinue: (verse: number) => void;
   onRestart: () => void;
+  /** Status der rezitierten Wörter in Reihenfolge – für den Wort-Balken. */
+  statuses?: readonly WordStatus[];
 }
 
 function headline(s: ResultSummaryData): { title: string; note: string } {
@@ -37,7 +40,15 @@ function headline(s: ResultSummaryData): { title: string; note: string } {
 }
 
 /** Zusammenfassung nach dem Üben: Anzahl richtig, Fehlerliste, nächster Schritt. */
-export function ResultSummary({ summary, startVerse, nextVerse, onAgain, onContinue, onRestart }: ResultSummaryProps) {
+export function ResultSummary({
+  summary,
+  startVerse,
+  nextVerse,
+  onAgain,
+  onContinue,
+  onRestart,
+  statuses,
+}: ResultSummaryProps) {
   const t = useTheme();
   const { title, note } = headline(summary);
   const listed = summary.mistakes.slice(0, MAX_LISTED);
@@ -46,13 +57,15 @@ export function ResultSummary({ summary, startVerse, nextVerse, onAgain, onConti
   return (
     <View style={{ gap: t.space.sm }}>
       <View accessible accessibilityLabel={`${title}. ${note}`}>
-        <Text style={[t.type.title3, { color: t.colors.ink }]} maxFontSizeMultiplier={1.5}>
+        <Text style={[t.type.title2, { color: t.colors.ink }]} maxFontSizeMultiplier={1.5}>
           {title}
         </Text>
         <Text style={[t.type.subhead, { color: t.colors.inkMuted, marginTop: 2 }]} maxFontSizeMultiplier={1.5}>
           {note}
         </Text>
       </View>
+
+      {statuses && statuses.length > 0 && summary.correct > 0 ? <WordBar statuses={statuses} /> : null}
 
       {listed.length > 0 && summary.correct > 0 ? (
         <>
@@ -100,7 +113,7 @@ function MistakeLine({ mistake }: { mistake: Mistake }) {
         : `Vers ${mistake.verse}: Wort nicht richtig`;
   return (
     <Text style={[t.type.callout, styles.line, { color: t.colors.inkMuted }]} accessibilityLabel={label} maxFontSizeMultiplier={1.3}>
-      <Text style={{ color: t.colors.ink, fontWeight: '600' }}>Vers {mistake.verse}: </Text>
+      <Text style={{ color: t.colors.ink, fontFamily: t.fonts.semibold }}>Vers {mistake.verse}: </Text>
       {mistake.kind === 'missing' ? (
         <>
           <Text style={[arabic, { color: t.colors.missing }]}>{mistake.expected}</Text>
@@ -123,24 +136,66 @@ function MistakeLine({ mistake }: { mistake: Mistake }) {
   );
 }
 
+/**
+ * Wort-Balken: ein Strich je rezitiertem Wort, in Reihenfolge – zeigt auf einen Blick,
+ * wo es gehakt hat. Bei sehr vielen Wörtern werden gleiche Nachbarn zu Abschnitten zusammengefasst.
+ */
+export function WordBar({ statuses }: { statuses: readonly WordStatus[] }) {
+  const t = useTheme();
+  const color = (s: WordStatus) => (s === 'wrong' ? t.colors.wrong : s === 'missing' ? t.colors.missing : t.colors.correct);
+  const shown = statuses.filter((s) => s !== 'pending');
+  if (shown.length === 0) return null;
+  let segments: { status: WordStatus; count: number }[];
+  if (shown.length <= 36) {
+    segments = shown.map((status) => ({ status, count: 1 }));
+  } else {
+    segments = [];
+    for (const s of shown) {
+      const last = segments[segments.length - 1];
+      if (last && last.status === s) last.count++;
+      else segments.push({ status: s, count: 1 });
+    }
+  }
+  return (
+    <View style={styles.bar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {segments.map((seg, i) => (
+        <View
+          key={i}
+          style={{
+            flexGrow: seg.count,
+            flexBasis: 0,
+            minWidth: 4,
+            height: 8,
+            borderRadius: 4,
+            backgroundColor: color(seg.status),
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+
 /** Kleine Legende: Farbe + Linie, damit niemand sich auf Farbe allein verlassen muss. */
 export function Legend() {
   const t = useTheme();
   const item = (label: string, color: string, decoration?: 'solid' | 'dotted') => (
-    <Text
-      style={[
-        t.type.footnote,
-        {
-          color,
-          fontWeight: '600',
-          textDecorationLine: decoration ? 'underline' : 'none',
-          textDecorationStyle: decoration,
-          textDecorationColor: color,
-        },
-      ]}
-      maxFontSizeMultiplier={1.4}>
-      {label}
-    </Text>
+    <View style={styles.legendItem}>
+      <View style={[styles.dot, { backgroundColor: color }]} />
+      <Text
+        style={[
+          t.type.footnote,
+          {
+            color,
+            fontFamily: t.fonts.semibold,
+            textDecorationLine: decoration ? 'underline' : 'none',
+            textDecorationStyle: decoration,
+            textDecorationColor: color,
+          },
+        ]}
+        maxFontSizeMultiplier={1.4}>
+        {label}
+      </Text>
+    </View>
   );
   return (
     <View
@@ -199,7 +254,7 @@ export function MemorizeSummary({
   return (
     <View style={{ gap: t.space.sm }}>
       <View accessible accessibilityLabel={`${title}. ${note}`}>
-        <Text style={[t.type.title3, { color: t.colors.ink }]} maxFontSizeMultiplier={1.5}>
+        <Text style={[t.type.title2, { color: t.colors.ink }]} maxFontSizeMultiplier={1.5}>
           {title}
         </Text>
         <Text style={[t.type.subhead, { color: t.colors.inkMuted, marginTop: 2 }]} maxFontSizeMultiplier={1.5}>
@@ -233,6 +288,20 @@ const styles = StyleSheet.create({
   legend: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  dot: {
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
+  },
+  bar: {
+    flexDirection: 'row',
+    gap: 3,
   },
   buttons: {
     flexDirection: 'row',

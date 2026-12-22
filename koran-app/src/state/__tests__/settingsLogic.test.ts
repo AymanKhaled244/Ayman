@@ -58,7 +58,24 @@ describe('parseSettings', () => {
       sounds: true,
       haptics: true,
       mistakeSound: 1,
+      reciterId: 'alafasy',
     });
+  });
+
+  it('reads older settings without reciterId (migration) and rejects unknown reciters', () => {
+    const before = '{"fontScale":1.1,"theme":"dark","liveFeedback":false,"sounds":true,"haptics":true,"mistakeSound":2}';
+    expect(parseSettings(before)).toEqual({
+      fontScale: 1.1,
+      theme: 'dark',
+      liveFeedback: false,
+      sounds: true,
+      haptics: true,
+      mistakeSound: 2,
+      reciterId: 'alafasy',
+    });
+    expect(parseSettings('{"reciterId":"minshawi"}').reciterId).toBe('minshawi');
+    expect(parseSettings('{"reciterId":"gibt-es-nicht"}').reciterId).toBe('alafasy');
+    expect(parseSettings('{"reciterId":7}').reciterId).toBe('alafasy');
   });
 
   it('reads the feedback switches and rejects junk values', () => {
@@ -79,6 +96,7 @@ describe('parseSettings', () => {
       sounds: true,
       haptics: false,
       mistakeSound: 2 as const,
+      reciterId: 'husary-muallim',
     };
     expect(parseSettings(serializeSettings(s))).toEqual(s);
   });
@@ -101,10 +119,16 @@ describe('mergeSettings', () => {
     expect(mergeSettings(DEFAULT_SETTINGS, { mistakeSound: 9 as never }).mistakeSound).toBe(1);
   });
 
+  it('changes the reciter only to a known one', () => {
+    expect(mergeSettings(DEFAULT_SETTINGS, { reciterId: 'sudais' }).reciterId).toBe('sudais');
+    expect(mergeSettings(DEFAULT_SETTINGS, { reciterId: 'unbekannt' }).reciterId).toBe('alafasy');
+  });
+
   it('sameSettings compares every field', () => {
     expect(sameSettings(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS })).toBe(true);
     expect(sameSettings(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, haptics: false })).toBe(false);
     expect(sameSettings(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, mistakeSound: 2 })).toBe(false);
+    expect(sameSettings(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, reciterId: 'husary' })).toBe(false);
   });
 
   it('does not mutate the input', () => {

@@ -1,9 +1,8 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { plural } from '@/state/format';
 import { useTheme } from '@/theme';
 import type { SurahInfo } from '@/types';
-import { Medallion, OrnamentRule } from './Medallion';
 
 interface SurahHeaderProps {
   info: SurahInfo;
@@ -12,73 +11,116 @@ interface SurahHeaderProps {
   basmala: string | null;
 }
 
-/** Kopf einer Sure wie auf der ersten Seite eines Mushaf: Medaillon, Name, Basmala. */
+/**
+ * Kopf einer Sure im Morgenlicht: arabischer Name in Kufi, Umschrift und
+ * Bedeutung, darunter beginnt das weiße Blatt mit der Basmala.
+ */
 export function SurahHeader({ info, learned, basmala }: SurahHeaderProps) {
   const t = useTheme();
+  // Kleine iPhones (SE, mini): Kopf etwas kompakter, damit mehr Verse ins Bild passen.
+  const compact = useWindowDimensions().height < 740;
   const complete = learned > 0 && learned >= info.verseCount;
   const meta = [
+    `Sure ${info.number}`,
     plural(info.verseCount, 'Vers', 'Verse'),
     info.revelation === 'meccan' ? 'mekkanisch' : 'medinensisch',
-    learned > 0 ? `${learned} gelernt` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  ].join(' · ');
 
   return (
-    <View style={[styles.wrap, { paddingHorizontal: t.space.lg, paddingTop: t.space.lg, paddingBottom: t.space.sm }]}>
+    <View>
       <View
+        style={[
+          styles.hero,
+          {
+            paddingHorizontal: t.space.lg,
+            paddingTop: t.space.xs,
+            paddingBottom: compact ? t.space.md : t.space.xl,
+            backgroundImage: `linear-gradient(180deg, ${t.colors.dawnEnd} 0%, ${t.colors.bg} 100%)`,
+          },
+        ]}
         accessible
         accessibilityRole="header"
-        accessibilityLabel={`Sure ${info.number}: ${info.nameTransliterated}, ${info.nameGerman}. ${meta}.`}
-        style={styles.center}>
-        <Medallion number={info.number} size={60} complete={complete} />
+        accessibilityLabel={`Sure ${info.number}: ${info.nameTransliterated}, ${info.nameGerman}. ${meta}.${learned > 0 ? ` ${learned} gelernt.` : ''}`}>
         <Text
-          style={[styles.arabic, { fontFamily: t.quran.fontFamily, color: t.colors.ink }]}
+          style={[
+            styles.arabic,
+            { fontFamily: t.fonts.arabic, color: t.colors.ink },
+            compact && { fontSize: 30, lineHeight: 52 },
+          ]}
           maxFontSizeMultiplier={1.3}>
           {info.nameArabic}
         </Text>
-        <Text style={[t.type.title3, styles.centerText, { color: t.colors.ink }]} maxFontSizeMultiplier={1.5}>
+        <Text style={[t.type.title2, styles.centerText, { color: t.colors.ink }]} maxFontSizeMultiplier={1.4}>
           {info.nameTransliterated} · {info.nameGerman}
         </Text>
-        <Text style={[t.type.subhead, styles.centerText, { color: t.colors.inkMuted, marginTop: 2 }]} maxFontSizeMultiplier={1.5}>
+        <Text style={[t.type.subhead, styles.centerText, { color: t.colors.inkMuted, marginTop: 4 }]} maxFontSizeMultiplier={1.5}>
           {meta}
         </Text>
+        {learned > 0 ? (
+          <View
+            style={[
+              styles.badge,
+              { backgroundColor: complete ? t.colors.accent : t.colors.accentSoft, marginTop: t.space.sm },
+            ]}>
+            <Text
+              style={[t.type.caption, { color: complete ? t.colors.onAccent : t.colors.accent }]}
+              maxFontSizeMultiplier={1.4}>
+              {complete ? 'Ganz auswendig gelernt' : `${learned} von ${info.verseCount} gelernt`}
+            </Text>
+          </View>
+        ) : null}
       </View>
-      <View style={{ marginTop: t.space.md, marginBottom: basmala ? t.space.xs : t.space.md }}>
-        <OrnamentRule width={170} />
+
+      {/* Oberkante des Blatts */}
+      <View
+        style={[
+          styles.sheetTop,
+          {
+            backgroundColor: t.colors.surface,
+            borderTopLeftRadius: t.radius.xl + 4,
+            borderTopRightRadius: t.radius.xl + 4,
+            boxShadow: t.elevation.dock,
+            paddingTop: basmala ? t.space.md : t.space.sm,
+          },
+        ]}>
+        {basmala ? (
+          <Text
+            style={{
+              fontFamily: t.quran.fontFamily,
+              fontSize: t.quran.fontSize,
+              lineHeight: t.quran.lineHeight,
+              color: t.colors.ink,
+              textAlign: 'center',
+              writingDirection: 'rtl',
+              paddingHorizontal: t.space.lg,
+            }}
+            maxFontSizeMultiplier={1.4}>
+            {basmala}
+          </Text>
+        ) : null}
       </View>
-      {basmala ? (
-        <Text
-          style={{
-            fontFamily: t.quran.fontFamily,
-            fontSize: t.quran.fontSize,
-            lineHeight: t.quran.lineHeight,
-            color: t.colors.ink,
-            textAlign: 'center',
-            writingDirection: 'rtl',
-          }}
-          maxFontSizeMultiplier={1.4}>
-          {basmala}
-        </Text>
-      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    alignItems: 'stretch',
-  },
-  center: {
+  hero: {
     alignItems: 'center',
   },
   centerText: {
     textAlign: 'center',
   },
   arabic: {
-    fontSize: 38,
-    lineHeight: 70,
+    fontSize: 36,
+    lineHeight: 64,
     writingDirection: 'rtl',
-    marginTop: 4,
+  },
+  badge: {
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  sheetTop: {
+    minHeight: 12,
   },
 });

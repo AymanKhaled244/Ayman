@@ -1,4 +1,4 @@
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { Platform, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { useTheme } from '@/theme';
 
@@ -35,13 +35,18 @@ export function SettingSwitch({ label, detail, value, onChange }: SettingSwitchP
       <Switch
         value={value}
         onValueChange={onChange}
-        trackColor={{ true: t.colors.accent, false: t.colors.sunken }}
+        trackColor={{ true: t.colors.accent, false: t.colors.hairline }}
+        thumbColor="#FFFFFF"
+        {...webThumb}
         ios_backgroundColor={t.colors.sunken}
         importantForAccessibility="no-hide-descendants"
       />
     </View>
   );
 }
+
+// react-native-web färbt den eingeschalteten Knopf sonst türkis.
+const webThumb = (Platform.OS === 'web' ? { activeThumbColor: '#FFFFFF' } : {}) as object;
 
 const styles = StyleSheet.create({
   row: {

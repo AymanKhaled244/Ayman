@@ -11,14 +11,14 @@ interface SectionProps {
   footer?: string;
 }
 
-/** Abschnitt im Stil gruppierter iOS-Listen: Überschrift, Karte, optional Fußnote. */
+/** Abschnitt: Überschrift in Figtree Bold, weiche Karte, optional Fußnote. */
 export function Section({ title, children, footer }: SectionProps) {
   const t = useTheme();
   return (
-    <View style={{ gap: t.space.xs }}>
+    <View style={{ gap: t.space.xs + 2 }}>
       <Text
         accessibilityRole="header"
-        style={[t.type.subhead, { color: t.colors.inkMuted, fontWeight: '600', marginLeft: t.space.xxs }]}
+        style={[t.type.headline, { color: t.colors.ink, fontFamily: t.fonts.bold, marginLeft: t.space.xxs }]}
         maxFontSizeMultiplier={1.5}>
         {title}
       </Text>
