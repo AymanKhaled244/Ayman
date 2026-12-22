@@ -26,10 +26,22 @@ node tools/model/error-test/spelling-check.cjs <…>/logic.cjs $D/simple.txt
 „Nachher“ = Regel in `src/recitation/differentWord.ts`. Drei der vier übersehenen Clips stammen von
 67:30 (Husary): Dort ist die Zeitmarke ungenau, das Original-Wort ist im Clip noch zu hören.
 
-**Großes Modell (Turbo), Stichprobe von 56 Clips** (mit neuer Regel): ausgelassen 11 / 12, ganz anders 3 / 3,
-ähnlich 26 / 29, falsches Rot in 0 / 12 richtigen Clips. Turbo bemerkt absichtliche Fehler also **nicht besser**
-als das kleine Modell und hat mindestens einmal den richtigen Vers „gehört“, obwohl ein falsches Wort gesprochen
-wurde (36:51, رَبِّهِۦ statt رَبِّهِمْ; Small hat es bemerkt). Für den Vergleich fehlt noch der volle Lauf.
+## Großes Modell (Turbo), voller Lauf mit allen 155 Clips (22.12.2026, mit neuer Regel)
+
+| Fehlerart | Small | Turbo |
+|---|---|---|
+| Wort ausgelassen | 41 / 42 | 38 / 42 |
+| ganz anderes Wort | 41 / 42 | 41 / 42 |
+| ähnliches Wort | 27 / 29 | 26 / 29 |
+| **zusammen** | **109 / 113** | **105 / 113** |
+| richtige Clips mit falschem Rot | 0 / 42 | 0 / 42 |
+
+Ohne die drei fehlerhaft geschnittenen Clips von 67:30 (Husary): Small 109 / 110, Turbo 105 / 110.
+Die fünf echten Aussetzer von Turbo: dreimal ein ausgelassenes Wort (67:26, 36:6, 36:56), zweimal ein ähnliches
+(36:48 وَعَدَ statt ٱلْوَعْدُ, 36:51 رَبِّهِۦ statt رَبِّهِمْ). Der Abstand von vier Clips ist klein und kann Zufall sein; sicher ist nur:
+Turbo bemerkt Fehler hier **nicht besser**. Dafür macht Turbo bei richtigen Wörtern seltener Fehlalarm (nächste Zeile).
+
+Weitere Prüfungen:
 
 - Modelltest-Clips (1488 Wörter): fälschlich rot unverändert 3 (Turbo) bzw. 8 (Small).
 - Ganzer Koran in Standard-Schreibweise (77 433 Wörter): fälschlich rot von 44 auf 1 (يَبْنَؤُمَّ, 20:94).

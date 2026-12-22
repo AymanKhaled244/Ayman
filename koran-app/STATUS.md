@@ -21,6 +21,7 @@
   - Risiko: Schnittstelle für Mitlese-Zeiten ist „veraltet“ – fällt sie weg, laufen Audio + Wort antippen weiter, nur das Aufleuchten nicht
 - ✅ Sprachmodell nicht im iCloud-Backup (Apple-Regel 2.23)
 - ✅ Fehler-Test: 109 von 113 absichtlichen Fehlern erkannt (kleines Modell), 0 Fehlalarme in 42 richtigen Aufnahmen – Details `tools/model/error-test/README.md`
+- ✅ Gleicher Test mit dem großen Modell: 105 von 113 erkannt, 0 Fehlalarme – beim Fehler-Finden nicht besser als das kleine
 - ✅ 44 Koran-Stellen, die trotz richtiger Rezitation rot geworden wären (Mushaf-Schreibweise), auf 1 verringert
 - ✅ Gratis-Testseite für die Spracherkennung online: huggingface.co/spaces/KoranApp/koran-test (in echtem Safari noch ungetestet)
 - ✅ 403 automatische Tests grün
