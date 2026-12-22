@@ -15,6 +15,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 
 import * as esbuild from 'esbuild';
 
@@ -102,8 +103,25 @@ fs.cpSync(path.join(here, 'public'), dist, { recursive: true });
 // whisper.cpp-WebAssembly + Worker-Logik in EINER Datei (die pthread-Worker laden die
 // Datei, in der sie gestartet wurden – siehe Kopf von public/worker.js).
 fs.rmSync(path.join(dist, 'worker.js'));
+fs.rmSync(path.join(dist, 'model-blob.js'));
+fs.rmSync(path.join(dist, 'letter-worker.js'));
 fs.mkdirSync(path.join(dist, 'whisper'));
-const workerJs = fs.readFileSync(path.join(here, 'public', 'worker.js'), 'utf8');
+const blobJs = fs.readFileSync(path.join(here, 'public', 'model-blob.js'), 'utf8').replace('export async', 'async');
+const workerJs = `${blobJs}\n${fs.readFileSync(path.join(here, 'public', 'worker.js'), 'utf8')}`;
+// Worker fürs Buchstaben-Modell: ONNX Runtime (nur WebAssembly) + Merkmale aus dem App-Code.
+const letterWorker = await esbuild.build({
+  entryPoints: [path.join(here, 'public', 'letter-worker.js')],
+  write: false,
+  bundle: true,
+  platform: 'browser',
+  format: 'esm',
+  target: ['safari16.4', 'chrome100'],
+  plugins: [aliasPlugin],
+  charset: 'utf8',
+  minify: true,
+  logLevel: 'warning',
+});
+const ortWasm = gzipSync(fs.readFileSync(path.join(here, 'node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm')), { level: 9 });
 for (const v of ['mt', 'st']) {
   const name = `koran-whisper-${v}`;
   fs.copyFileSync(path.join(wasmOut, `${name}.wasm`), path.join(dist, 'whisper', `${name}.wasm`));
@@ -133,6 +151,8 @@ swap(
   [
     `<script type="text/plain" id="worker-st">${inlineJs(read('whisper/koran-whisper-st.js'))}</script>`,
     `<script type="text/plain" id="wasm-st">${wasmSt}</script>`,
+    `<script type="text/plain" id="worker-letter">${inlineJs(letterWorker.outputFiles[0].text)}</script>`,
+    `<script type="text/plain" id="wasm-ort-gz">${ortWasm.toString('base64')}</script>`,
     `<script>${inlineJs(read('logic.js'))}</script>`,
     `<script>${inlineJs(read('app.js'))}</script>`,
     '</body>',

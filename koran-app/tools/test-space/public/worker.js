@@ -1,10 +1,10 @@
 /* Web Worker: whisper.cpp (WebAssembly) mit einem Koran-Modell der App.
  * build.mjs hängt diese Datei an whisper/koran-whisper-{mt,st}.js an (Emscripten-Ausgabe):
  * so laden auch die pthread-Worker dieselbe Datei – dort (Name "em-pthread") läuft nur Emscripten.
+ * modelBlob() kommt aus model-blob.js (build.mjs setzt es davor).
  * Lädt das Modell einmal von Hugging Face, legt es im Cache-Speicher des Browsers ab
  * und erkennt danach Stücke (16 kHz mono float). Die Aufnahme verlässt das Gerät nicht. */
 if (self.name !== 'em-pthread') {
-const CACHE_NAME = 'koran-models-v1';
 const READ_CHUNK = 4 * 1024 * 1024;
 
 let mod = null; // Emscripten-Modul
@@ -25,63 +25,6 @@ async function loadRuntime(wasmUrl) {
   });
 }
 
-/** Modell als Blob – aus dem Cache oder frisch geladen (mit Fortschritt). */
-async function modelBlob(model) {
-  let cache = null;
-  try {
-    cache = await caches.open(CACHE_NAME);
-  } catch {
-    cache = null;
-  }
-  if (cache) {
-    const hit = await cache.match(model.url);
-    if (hit) {
-      const blob = await hit.blob();
-      if (blob.size === model.size) return { blob, cached: true };
-      await cache.delete(model.url);
-    }
-  }
-  const progress = (loaded) => post({ type: 'progress', phase: 'download', loaded, total: model.size });
-  const download = async () => {
-    const res = await fetch(model.url, { mode: 'cors' });
-    if (!res.ok || !res.body) throw new Error(`Download fehlgeschlagen (${res.status})`);
-    let loaded = 0;
-    let lastPost = 0;
-    return res.body.pipeThrough(
-      new TransformStream({
-        transform(chunk, ctl) {
-          loaded += chunk.byteLength;
-          const now = Date.now();
-          if (now - lastPost > 250) {
-            lastPost = now;
-            progress(loaded);
-          }
-          ctl.enqueue(chunk);
-        },
-      }),
-    );
-  };
-  if (cache) {
-    try {
-      await cache.put(
-        model.url,
-        new Response(await download(), { headers: { 'Content-Type': 'application/octet-stream' } }),
-      );
-      const hit = await cache.match(model.url);
-      if (hit) {
-        const blob = await hit.blob();
-        if (blob.size === model.size) return { blob, cached: false };
-        await cache.delete(model.url);
-      }
-    } catch {
-      /* z. B. Speicher voll → ohne Cache weiter */
-    }
-  }
-  const blob = await new Response(await download()).blob();
-  if (blob.size !== model.size) throw new Error('Das Modell wurde nicht vollständig geladen. Bitte nochmal versuchen.');
-  return { blob, cached: false };
-}
-
 async function load(msg) {
   const t0 = Date.now();
   if (!mod) {
@@ -92,7 +35,7 @@ async function load(msg) {
     post({ type: 'ready', model: msg.model.id, seconds: 0, cached: true, info: mod.UTF8ToString(mod._kw_system_info()) });
     return;
   }
-  const { blob, cached } = await modelBlob(msg.model);
+  const { blob, cached } = await modelBlob(msg.model, post);
   post({ type: 'progress', phase: 'init' });
   // Lader in binding.cpp liest stückweise aus dem Blob (kein zweites 574-MB-Abbild im Speicher).
   const reader = new FileReaderSync();

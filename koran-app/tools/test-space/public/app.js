@@ -13,7 +13,7 @@ const state = {
   surahs: [],
   surah: 1,
   verse: 1,
-  model: 'turbo',
+  model: 'neu',
   verses: [], // Wörter je Vers (Index 0 = Vers 1)
   shownUntil: 0,
   marks: null, // Map verse → statuses[]
@@ -65,7 +65,18 @@ const MODEL_BASE =
   new URLSearchParams(location.search).get('modellquelle') === 'lokal'
     ? new URL('models/', location.href).href
     : 'https://huggingface.co/KoranApp/koran-app-models/resolve/main/';
+const LOCAL_MODELS = MODEL_BASE.startsWith(location.origin);
 const MODELS = {
+  // Buchstaben-Modell: prüft den erwarteten Text direkt am Ton (src/recitation/acoustic). Feste Version.
+  neu: {
+    id: 'neu',
+    label: 'Neu',
+    letters: true,
+    url: LOCAL_MODELS
+      ? MODEL_BASE + 'model_int8.onnx'
+      : 'https://huggingface.co/mrmuminov/quran-fastconformer-ctc-ar/resolve/8610befc93003013c54570f3c0b5319111dc0d35/onnx/model_int8.onnx',
+    size: 173847393,
+  },
   turbo: { id: 'turbo', label: 'Genau (Turbo)', url: MODEL_BASE + 'quran-turbo-q5_0-v1.bin', size: 574041195 },
   small: { id: 'small', label: 'Schnell (Small)', url: MODEL_BASE + 'quran-small-q8_0-v1.bin', size: 264464624 },
 };
@@ -108,7 +119,15 @@ let embedded = null;
  * nachgeladene Datei eines privaten Space endet dort mit 401.
  * Mehr-Thread-Variante (direkte Adresse): eigene Datei, ?__sign=… wird weitergereicht.
  */
-function createWorker() {
+async function createLetterWorker() {
+  const gz = Uint8Array.from(atob($('#wasm-ort-gz').textContent.trim()), (c) => c.charCodeAt(0));
+  const wasmBinary = await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const js = URL.createObjectURL(new Blob([$('#worker-letter').textContent], { type: 'text/javascript' }));
+  return { worker: new Worker(js, { type: 'module' }), wasmBinary };
+}
+
+async function createWorker(model) {
+  if (model.letters) return createLetterWorker();
   if (MULTI_THREAD) {
     const sign = new URLSearchParams(location.search).get('__sign');
     const query = sign ? `?__sign=${encodeURIComponent(sign)}` : '';
@@ -124,18 +143,31 @@ function createWorker() {
   return { worker: new Worker(embedded.js), wasmUrl: embedded.wasm };
 }
 
-function loadModel(id) {
+async function loadModel(id) {
   const model = MODELS[id];
   if (engine.model === id && (engine.status === 'ready' || engine.status === 'loading')) return;
   // Modellwechsel: neuer Worker → frischer Speicher (WASM-Speicher schrumpft nie).
   if (engine.worker) engine.worker.terminate();
+  engine.worker = null;
   for (const p of engine.pending.values()) p.reject(new Error('Modell gewechselt'));
   engine.pending.clear();
   engine.model = id;
   engine.status = 'loading';
   engine.error = null;
   engine.progress = null;
-  const { worker, wasmUrl } = createWorker();
+  let created;
+  try {
+    created = await createWorker(model);
+  } catch (e) {
+    if (engine.model !== id) return;
+    engine.status = 'error';
+    engine.error = `Der Rechen-Teil der Seite startet nicht (${e instanceof Error ? e.message : e}). Bitte iOS aktualisieren (mindestens 16.4).`;
+    renderModelStatus();
+    return;
+  }
+  const { worker, wasmUrl, wasmBinary } = created;
+  // Währenddessen wurde ein anderes Modell gewählt oder dasselbe nochmal gestartet.
+  if (engine.model !== id || engine.worker) return worker.terminate();
   engine.worker = worker;
   worker.onmessage = (ev) => {
     if (engine.worker !== worker) return;
@@ -169,7 +201,7 @@ function loadModel(id) {
     engine.error = e.message || 'Der Rechen-Teil der Seite ist abgestürzt (zu wenig Speicher?).';
     renderModelStatus();
   };
-  worker.postMessage({ type: 'load', model, threads: THREADS, multiThread: MULTI_THREAD, wasmUrl });
+  worker.postMessage({ type: 'load', model, threads: THREADS, multiThread: MULTI_THREAD, wasmUrl, wasmBinary }, wasmBinary ? [wasmBinary] : []);
   renderModelStatus();
   if (state.phase === 'idle') renderIdle();
 }
@@ -186,6 +218,15 @@ function whisperChunk(pcm) {
   });
 }
 
+/** Buchstaben-Wahrscheinlichkeiten eines Stücks (Int16, 16 kHz). */
+function letterChunk(pcm) {
+  return new Promise((resolve, reject) => {
+    const id = engine.nextId++;
+    engine.pending.set(id, { resolve, reject });
+    engine.worker.postMessage({ type: 'letters', id, pcm }, [pcm.buffer]);
+  });
+}
+
 async function renderModelStatus() {
   const box = $('#model-status');
   const btn = $('#model-load');
@@ -196,7 +237,7 @@ async function renderModelStatus() {
   btn.hidden = true;
   const isThis = engine.model === state.model;
   if (isThis && engine.status === 'ready') {
-    box.append(el('span', { class: 'dot' }), `Bereit · ${model.label}, ${mb(model.size)}${MULTI_THREAD ? ` · ${THREADS} Threads` : ' · 1 Thread'}`);
+    box.append(el('span', { class: 'dot' }), `Bereit · ${model.label}, ${mb(model.size)}${MULTI_THREAD && !model.letters ? ` · ${THREADS} Threads` : ' · 1 Thread'}`);
   } else if (isThis && engine.status === 'loading') {
     const p = engine.progress;
     box.append(el('span', { class: 'dot wait' }));
@@ -386,7 +427,16 @@ function renderResult(job) {
 
   dock.className = 'dock result';
   dock.textContent = '';
-  dock.append(el('div', null, el('h2', { class: 'r-title', text: title }), el('p', { class: 'r-note', text: note })));
+  // Lücken mitten im Rezitierten: nicht sicher gehört, deshalb weder grün noch rot.
+  const all = job.result.words.map((w) => w.status);
+  const heardUntil = all.findLastIndex((s) => s !== 'pending');
+  const unheard = all.slice(0, heardUntil).filter((s) => s === 'pending').length;
+  dock.append(
+    el('div', null,
+      el('h2', { class: 'r-title', text: unheard && summary.correct === summary.recited ? `${summary.correct} Wörter richtig` : title }),
+      el('p', { class: 'r-note', text: note }),
+      unheard ? el('p', { class: 'r-note', text: `${unheard} ${unheard === 1 ? 'Wort habe' : 'Wörter habe'} ich nicht sicher gehört. ${unheard === 1 ? 'Es bleibt' : 'Sie bleiben'} unmarkiert.` }) : null),
+  );
 
   const statuses = job.result.words.map((w) => w.status).filter((s) => s !== 'pending');
   if (statuses.length > 0 && summary.correct > 0) {
@@ -592,6 +642,7 @@ function stopRecording() {
 // ---------------------------------------------------------------------------
 
 function busyNote() {
+  if (MODELS[state.model].letters) return 'Das dauert meist nur ein paar Sekunden, bei langen Aufnahmen etwas länger.';
   const slow = state.model === 'turbo';
   if (!MULTI_THREAD) return slow ? 'Das genaue Modell braucht hier (1 Rechenkern) leider 1–3 Minuten.' : 'Das dauert hier ca. 10–40 s.';
   return slow ? 'Das genaue Modell braucht im Browser ca. 20–60 s.' : 'Das dauert ca. 5–20 s.';
@@ -621,6 +672,19 @@ async function decodeTo16k(blob) {
     out[i] = v < 0 ? Math.round(v * 32768) : Math.round(v * 32767);
   }
   return out;
+}
+
+/** Was das Buchstaben-Modell frei mitgeschrieben hätte – nur Anzeige unter „Technische Details“. */
+function greedyText(logProbs, frames) {
+  let out = '';
+  let previous = -1;
+  for (let t = 0; t < frames; t++) {
+    let best = 0;
+    for (let v = 1; v < L.CTC_VOCAB_SIZE; v++) if (logProbs[t * L.CTC_VOCAB_SIZE + v] > logProbs[t * L.CTC_VOCAB_SIZE + best]) best = v;
+    if (best !== previous && best !== L.CTC_BLANK) out += L.CTC_CHARS[best];
+    previous = best;
+  }
+  return out.trim();
 }
 
 function maxFrameRms(samples) {
@@ -676,11 +740,19 @@ async function recognize(blob, mime, durationMs) {
         const s = Math.round((performance.now() - tRec) / 1000);
         progress(chunks.length > 1 ? `Teil ${current} von ${chunks.length} · ${s} s` : `${s} s`);
       }, 250);
+      const letterParts = [];
       let whisperSeconds = 0;
       for (let i = 0; i < chunks.length; i++) {
         current = i + 1;
         const [start, end] = chunks[i];
         if (end - start < L.msToSamples(L.MIN_AUDIO_MS)) continue;
+        if (MODELS[job.model].letters) {
+          const r = await letterChunk(samples.slice(start, end));
+          whisperSeconds += r.seconds;
+          rawParts.push(greedyText(r.logProbs, r.frames));
+          letterParts.push(L.foldPosteriors(r.logProbs, r.frames));
+          continue;
+        }
         const pcm = new Float32Array(end - start);
         for (let k = 0; k < pcm.length; k++) pcm[k] = samples[start + k] / 32768;
         const r = await whisperChunk(pcm);
@@ -698,7 +770,19 @@ async function recognize(blob, mime, durationMs) {
       job.debug.rawTranscript = rawParts.join(' | ');
 
       const text = L.cleanTranscript(texts.join(' ')).trim();
-      if (!text) nothing('nur Stille/Halluzination erkannt');
+      if (letterParts.length) {
+        const audio = L.concatFrames(letterParts);
+        const toVerse = L.pickVerseWindowByLetters(state.verses, job.verse, audio.onsets.reduce((a, b) => a + b, 0));
+        const evaluation = L.alignAcoustic(L.getRefWords(job.surah, job.verse, toVerse), audio);
+        if (evaluation.correctCount === 0) nothing('Aufnahme passt zu keinem Wort ab diesem Vers');
+        else {
+          job.startVerse = job.verse;
+          job.toVerse = toVerse;
+          job.result = evaluation;
+          job.summary = L.summarizeResult(evaluation);
+          job.nextVerse = L.nextStartVerse(evaluation, state.verses.length);
+        }
+      } else if (!text) nothing('nur Stille/Halluzination erkannt');
       else {
         const heard = text.split(/\s+/).length;
         const counts = state.verses.map((w) => w.length);
@@ -783,8 +867,7 @@ function init() {
   const v = Number(params.get('vers'));
   if (v >= 1) state.verse = v;
   const m = params.get('modell');
-  if (m === 'small' || m === 'turbo') state.model = m;
-  else if (!MULTI_THREAD) state.model = 'small'; // ein Rechenkern: das große Modell dauert Minuten
+  if (Object.hasOwn(MODELS, m ?? '')) state.model = m;
   setupControls();
   for (const o of document.querySelectorAll('.seg')) o.setAttribute('aria-checked', String(o.dataset.model === state.model));
   loadSurah(state.surah);

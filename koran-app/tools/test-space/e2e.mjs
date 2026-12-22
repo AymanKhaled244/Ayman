@@ -4,7 +4,7 @@
  * eine WAV-Datei wird als Mikrofon eingespielt, die Seite nimmt auf, erkennt im Browser
  * (WebAssembly) und wertet aus. Ausgabe: Ergebnis als JSON, optional ein Bildschirmfoto.
  *
- *   node e2e.mjs <url> <wav> <sure> <vers> [turbo|small] [screenshot.png]
+ *   node e2e.mjs <url> <wav> <sure> <vers> [neu|turbo|small] [screenshot.png]
  *   z. B. node serve.mjs 7862 <modell-ordner> &
  *         node e2e.mjs "http://127.0.0.1:7862/?modellquelle=lokal" clip.wav 1 2 small
  *
@@ -24,9 +24,9 @@ try {
   playwright = require('/opt/node-tools/node_modules/playwright');
 }
 
-const [urlArg, wav, surah, verse, model = 'turbo', shot] = process.argv.slice(2);
+const [urlArg, wav, surah, verse, model = 'neu', shot] = process.argv.slice(2);
 if (!urlArg || !wav || !surah || !verse) {
-  console.error('Aufruf: node e2e.mjs <url> <wav> <sure> <vers> [turbo|small] [screenshot.png]');
+  console.error('Aufruf: node e2e.mjs <url> <wav> <sure> <vers> [neu|turbo|small] [screenshot.png]');
   process.exit(1);
 }
 const seconds = Number(

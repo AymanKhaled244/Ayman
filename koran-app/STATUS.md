@@ -24,7 +24,8 @@
 - ✅ Gleicher Test mit dem großen Modell: 105 von 113 erkannt, 0 Fehlalarme – beim Fehler-Finden nicht besser als das kleine
 - ✅ 44 Koran-Stellen, die trotz richtiger Rezitation rot geworden wären (Mushaf-Schreibweise), auf 1 verringert
 - ✅ Gratis-Testseite für die Spracherkennung online: huggingface.co/spaces/KoranApp/koran-test (in echtem Safari noch ungetestet)
-- ✅ 403 automatische Tests grün
+- ✅ Neue Erkennung gegen falsche Fehler: bei Laien-Stimmen 1 % statt 12 % der richtigen Wörter rot; auf der Testseite als „Neu“, in der App noch nicht – Details `tools/model/acoustic-test/README.md`
+- ✅ 425 automatische Tests grün
 - 📄 Für einen neuen Chat: `HANDOVER.md`
 
 ## Entscheidungen von Ayman
@@ -38,7 +39,7 @@
 1. ~~Design~~ ✅ B  2. ~~Fehler-Ton~~ ✅ 1
 3. ~~Hugging-Face-Konto~~ ✅ (KoranApp)
 4. ~~Expo-Konto~~ ✅
-5. **Als Nächstes:** Spracherkennung auf der Gratis-Testseite mit eigener Stimme testen: huggingface.co/spaces/KoranApp/koran-test, Modell „Schnell“
+5. **Als Nächstes:** Spracherkennung auf der Gratis-Testseite mit eigener Stimme testen: huggingface.co/spaces/KoranApp/koran-test, Modell „Neu“ (dieselben 2 Seiten wie beim ersten Test)
 6. **Erst wenn das überzeugt:** Apple-Developer-Konto (99 €/Jahr)
 
 ## Test-Ideen für Ayman (sobald die App auf dem iPhone ist)
@@ -69,7 +70,7 @@
 **Notieren:** Was war falsch markiert, obwohl richtig? (Wichtigster Fehler!) Screenshot + Sure/Vers aufschreiben.
 
 ## Nächste Schritte (Claude)
-- Testseite fertig prüfen, Aymans Testergebnisse auswerten
+- Aymans Test mit „Neu“ auswerten; überzeugt es, in die App einbauen
 - Danach: App aufs iPhone (TestFlight)
 
 ## Später nicht vergessen

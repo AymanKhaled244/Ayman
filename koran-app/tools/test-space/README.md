@@ -5,7 +5,9 @@ ausprobieren: Sure und Vers wählen, Sprachmodell einmal laden, „Aufnahme star
 „Stopp“. Danach sind die Wörter wie in der App im Modus „Üben“ markiert: grün = richtig,
 rot = falsch („Gehört: … statt …“), bernsteinfarben = ausgelassen.
 
-Die Seite benutzt **dieselbe Technik wie die App**:
+Voreingestellt ist **„Neu“** (174 MB): Buchstaben-Modell plus Abgleich direkt am Ton (`src/recitation/acoustic`,
+Zahlen in `../model/acoustic-test/README.md`). In der App ist das noch nicht eingebaut. „Genau“ und „Schnell“
+sind die bisherige Erkennung und benutzen **dieselbe Technik wie die App**:
 
 | | App | Testseite |
 |---|---|---|
@@ -28,7 +30,7 @@ die Seite wandelt die Aufnahme vor der Erkennung in 16 kHz mono um, genau das Fo
 
 1. In Safari bei huggingface.co angemeldet sein (Konto „KoranApp“).
 2. https://huggingface.co/spaces/KoranApp/koran-test öffnen.
-3. „Genau“ oder „Schnell“ wählen und **„Laden“** tippen (einmalig, am besten im WLAN).
+3. „Neu“ ausgewählt lassen und **„Laden“** tippen (einmalig, am besten im WLAN).
 4. Sure und Vers wählen, roten bzw. grünen Knopf tippen, Mikrofon erlauben, rezitieren, „Stopp“.
 
 Der Space ist **privat** (nur mit deinem Konto sichtbar). Deshalb läuft die Seite eingebettet in
@@ -62,11 +64,11 @@ Koran-Text oder am Stückeln genügt dieser eine Befehl.
 |---|---|
 | `logic.ts` | Einstieg fürs Bündel: exportiert nur App-Code (`@/quran`, `@/recitation`, `@/speech/pcm`, …) |
 | `build.mjs` | bündelt `logic.ts` mit esbuild (`@/` → `src/`, native Module als leere Platzhalter), kopiert Seite + WASM nach `dist/`; erzeugt zusätzlich `dist/app/logic.cjs` für Node-Werkzeuge (z. B. `tools/model/error-test`) |
-| `public/` | Seite (`index.html`, `app.js`, `style.css`) und `worker.js` (wird an die Emscripten-Datei angehängt) |
+| `public/` | Seite (`index.html`, `app.js`, `style.css`) `worker.js` (whisper, wird an die Emscripten-Datei angehängt), `letter-worker.js` (Buchstaben-Modell mit ONNX Runtime) und `model-blob.js` (Download und Zwischenspeicher für beide) |
 | `wasm/binding.cpp`, `wasm/build-wasm.sh` | whisper.cpp → WebAssembly (mit/ohne Threads); Ergebnis liegt fertig in `wasm/out/` |
 | `space-card.md` | wird zur `README.md` des Spaces (inkl. COOP/COEP-Kopfzeilen für Threads) |
 | `deploy.py` | Hochladen (privat, `space_sdk="static"`) |
-| `serve.mjs`, `e2e.mjs` | Test am Rechner: `node serve.mjs 7862 <ordner-mit-modellen>` und `node e2e.mjs "http://127.0.0.1:7862/?modellquelle=lokal" clip.wav 1 2 small [bild.png]` (Chromium mit eingespielter WAV als Mikrofon) |
+| `serve.mjs`, `e2e.mjs` | Test am Rechner: `node serve.mjs 7862 <ordner-mit-modellen>` und `node e2e.mjs "http://127.0.0.1:7862/?modellquelle=lokal" clip.wav 1 2 neu [bild.png]` (Chromium mit eingespielter WAV als Mikrofon; für „Neu“ `model_int8.onnx` in den Modell-Ordner legen) |
 
 WebAssembly neu bauen (nur bei neuer whisper.cpp-Version oder Änderung an `binding.cpp`):
 Emscripten installieren (`emsdk install latest && emsdk activate latest`, `source emsdk_env.sh`),
