@@ -83,12 +83,12 @@ In der Ausgabe steht `https://c-….on.expo.app`. Ayman bekommt denselben Link m
 
 **Beobachtet:** Ist der Rechner überlastet, geht Ton verloren (1,2 s von 122 s), und ein richtiges Wort wird „ausgelassen“. Auf langsamen Handys prüfen.
 
-**Android-App:** Bau der APK und Modul `quran-ear` in Arbeit, danach unabhängige Kontrolle.
+**Android-App:** APK aus 94876d2 gebaut (`docs/android-bauen.md`), Ayman hat sie im Chat bekommen. Im Emulator ohne Absturz: Modell laden, Aufnahme, Ergebnis, Moduswechsel. Nie auf einem echten Handy. Signiert mit dem **öffentlichen** Debug-Schlüssel der Expo-Vorlage: nur für wenige Bekannte, vor breiter Verteilung eigener Schlüssel (dann Neuinstallation, Lernstand weg). Der Rechenaufwand steigt mit den Fehlern: 13 s Rezitation mit zwei Fehlern brauchten 7 Modellaufrufe. Kurze Wörter, die nur teilweise verschluckt sind, können als richtig durchgehen.
 <!-- STAND-ENDE -->
 
 ## 6. Nächste Schritte
 
-1. APK bauen, prüfen, Ayman einen Installationslink und eine Anleitung geben.
+1. Ayman testet die APK auf einem geliehenen Android-Handy (Modell, Sekunden bis zum Ergebnis, Screenshots).
 2. Ayman testet auf der Testseite am iPhone eine andere Sure mit fünf aufgeschriebenen Fehlern (Screenshot, Liste, Sekunden).
 3. Im Januar etwa 10 Tester, darunter Frauen und jemand, der den Koran gut kann und mithört. Vorgegebene Verse, abgesprochene Fehler.
 4. Apple-Konto (99 €) erst, wenn höchstens 1 % der richtigen Wörter rot werden, mindestens 85 % der Fehler erkannt werden und 5 von 10 Testern nach einer Woche wiederkommen (Vorschlag, Ayman hat noch nicht zugestimmt).

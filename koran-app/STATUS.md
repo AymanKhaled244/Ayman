@@ -17,7 +17,8 @@
 - ✅ Sprachmodell nicht im iCloud-Backup (Apple-Regel 2.23)
 - ✅ Neue Erkennung in App und Testseite: bei Laien-Stimmen 1 % statt 12 % der richtigen Wörter zu Unrecht rot, 104 von 113 absichtlichen Fehlern erkannt – Details `tools/model/acoustic-test/README.md`
 - ✅ Testseite öffentlich, ohne Anmeldung: https://koranapp-koran-test.static.hf.space (iPhone noch ungetestet)
-- 🔧 Android-App (APK, kostenlos ohne Store): wird gebaut, danach unabhängige Kontrolle
+- ✅ Android-App (APK, 99 MB, kostenlos ohne Store) gebaut und im simulierten Handy ohne Absturz getestet; **auf einem echten Handy noch nie gelaufen**. Anleitung: `docs/android-bauen.md`
+- 🔧 Unabhängige Kontrolle der Erkennung: Abschlussprüfung läuft
 - ✅ Kleine Fehler im Wort: falsche Konsonanten, Vorsilben und Endungen werden rot, falsche Kurzvokale „Vokal prüfen“; الٓمٓ usw. nie mehr falsch; ausgelassener Vers als eine Zeile
 - ✅ Fehler behoben: In 2719 von 6236 Versen saßen Markierung und Wort-Ton auf dem falschen Wort; ein Test prüft jetzt alle Verse
 - ✅ 360 automatische Tests grün, darunter beide Luqman-Aufnahmen (ohne Ton)
@@ -35,7 +36,7 @@
 3. ~~Hugging-Face-Konto~~ ✅ (KoranApp)
 4. ~~Expo-Konto~~ ✅
 5. **Als Nächstes:** Testseite am iPhone in Safari öffnen, eine andere Sure als Luqman mit fünf aufgeschriebenen Fehlern rezitieren; Screenshot, Liste und Sekunden nach „Stopp“ schicken
-6. Android-Handy zum Ausleihen finden (ca. 1 GB frei) und sagen, welches Modell
+6. Android-Handy ausleihen (ca. 1 GB frei), `koran-app.apk` aus dem Chat installieren, Al-Fatiha rezitieren, Sekunden bis zum Ergebnis stoppen, Modell nennen
 7. **Erst wenn das überzeugt:** Apple-Developer-Konto (99 €/Jahr)
 
 ## Test-Ideen für Ayman (sobald die App auf dem Handy ist)
@@ -66,7 +67,8 @@
 **Notieren:** Was war falsch markiert, obwohl richtig? (Wichtigster Fehler!) Screenshot + Sure/Vers aufschreiben.
 
 ## Nächste Schritte (Claude)
-- APK fertigstellen, Kontroll-Team, Funde beheben
+- Funde der Abschlussprüfung beheben, falls schwer
+- Aymans Test auf einem echten Android-Handy auswerten
 - Aymans Test mit einer anderen Sure auswerten
 - Danach: Web-Version der App mit Erkennung (vorgeschlagen), Impressum und Datenschutzerklärung vorbereiten
 
