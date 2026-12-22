@@ -5,8 +5,8 @@
     hf auth login                   # einmalig, Token mit Schreibrecht (oder HF_TOKEN setzen)
     python3 deploy.py               # oder: npm run deploy (baut vorher)
 
-Der Space wird beim ersten Mal privat angelegt (Docker, kostenlose CPU).
-Danach baut Hugging Face das Docker-Image neu (ca. 10–20 Minuten).
+Der Space wird beim ersten Mal privat angelegt (statische Seite, kostenlos).
+Die Seite ist nach ca. 1 Minute aktualisiert.
 """
 import os
 import sys
@@ -24,12 +24,13 @@ def main() -> int:
         print("dist/ fehlt – zuerst `npm run build` ausführen.", file=sys.stderr)
         return 1
     api = HfApi(token=os.environ.get("HF_TOKEN") or None)
-    api.create_repo(SPACE, repo_type="space", space_sdk="docker", private=True, exist_ok=True)
+    api.create_repo(SPACE, repo_type="space", space_sdk="static", private=True, exist_ok=True)
     commit = api.upload_folder(
         repo_id=SPACE,
         repo_type="space",
         folder_path=str(DIST),
         commit_message="Testseite aktualisieren",
+        ignore_patterns=["app/*"],  # Node-Bündel nur für lokale Werkzeuge
         delete_patterns=["*"],  # alte Dateien entfernen, die es in dist/ nicht mehr gibt
     )
     print("Hochgeladen:", commit.commit_url)
@@ -43,7 +44,7 @@ def main() -> int:
             if stage in ("RUNNING", "BUILD_ERROR", "RUNTIME_ERROR", "CONFIG_ERROR"):
                 return 0 if stage == "RUNNING" else 2
             time.sleep(15)
-    print("Fertig. Seite: https://" + SPACE.lower().replace("/", "-").replace("_", "-") + ".hf.space")
+    print("Fertig. Seite: https://" + SPACE.lower().replace("/", "-").replace("_", "-") + ".static.hf.space")
     return 0
 
 

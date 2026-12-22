@@ -5,8 +5,9 @@
  *   cd koran-app/tools/test-space && npm install && npm run build
  *
  * - bündelt logic.ts (Abgleich, Koran-Text, Stückeln, Filter – alles aus src/) mit esbuild
- *   nach dist/app/logic.cjs; Pfad-Alias "@/…" → src/…
- * - kopiert Server, Seite, Dockerfile, Space-Beschreibung und Tanzil-Lizenz dazu
+ *   nach dist/logic.js (window.KoranLogic); Pfad-Alias "@/…" → src/…
+ * - kopiert Seite (public/), whisper.cpp-WebAssembly (wasm/out/), Space-Beschreibung und
+ *   Tanzil-Lizenz dazu. Ergebnis ist eine rein statische Seite.
  *
  * Danach: `npm run deploy` (lädt dist/ in den Space hoch, siehe README.md).
  */
@@ -49,9 +50,40 @@ const stubPlugin = {
   },
 };
 
-fs.rmSync(dist, { recursive: true, force: true });
-fs.mkdirSync(path.join(dist, 'app'), { recursive: true });
+let commit = 'unbekannt';
+try {
+  commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: appRoot, encoding: 'utf8' }).trim();
+  const dirty = execFileSync('git', ['status', '--porcelain', '--', 'src'], { cwd: appRoot, encoding: 'utf8' }).trim();
+  if (dirty) commit += '+lokal';
+} catch {
+  /* kein git – egal */
+}
+const wasmOut = path.join(here, 'wasm', 'out');
+const whisperVersion = fs.readFileSync(path.join(wasmOut, 'VERSION.txt'), 'utf8').trim().replace(/^whisper\.cpp\s*/, '');
+const buildInfo = { appCommit: commit, builtAt: new Date().toISOString(), whisper: whisperVersion };
 
+fs.rmSync(dist, { recursive: true, force: true });
+fs.mkdirSync(dist, { recursive: true });
+
+// App-Logik für den Browser: window.KoranLogic
+await esbuild.build({
+  entryPoints: [path.join(here, 'logic.ts')],
+  outfile: path.join(dist, 'logic.js'),
+  bundle: true,
+  platform: 'browser',
+  format: 'iife',
+  globalName: 'KoranLogic',
+  target: ['safari15', 'chrome100'],
+  define: { __DEV__: 'false', 'process.env.NODE_ENV': '"production"' },
+  plugins: [aliasPlugin, stubPlugin],
+  legalComments: 'inline',
+  charset: 'utf8',
+  minify: true,
+  footer: { js: `window.KORAN_BUILD=${JSON.stringify(buildInfo)};` },
+  logLevel: 'warning',
+});
+
+// Dasselbe für Node (Werkzeuge wie tools/model/error-test/eval.cjs) – wird nicht hochgeladen.
 await esbuild.build({
   entryPoints: [path.join(here, 'logic.ts')],
   outfile: path.join(dist, 'app', 'logic.cjs'),
@@ -66,38 +98,28 @@ await esbuild.build({
   logLevel: 'warning',
 });
 
-function copy(from, to) {
-  const target = path.join(dist, to);
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.cpSync(path.join(here, from), target, { recursive: true });
+fs.cpSync(path.join(here, 'public'), dist, { recursive: true });
+// whisper.cpp-WebAssembly + Worker-Logik in EINER Datei (die pthread-Worker laden die
+// Datei, in der sie gestartet wurden – siehe Kopf von public/worker.js).
+fs.rmSync(path.join(dist, 'worker.js'));
+fs.mkdirSync(path.join(dist, 'whisper'));
+const workerJs = fs.readFileSync(path.join(here, 'public', 'worker.js'), 'utf8');
+for (const v of ['mt', 'st']) {
+  const name = `koran-whisper-${v}`;
+  fs.copyFileSync(path.join(wasmOut, `${name}.wasm`), path.join(dist, 'whisper', `${name}.wasm`));
+  const emJs = fs.readFileSync(path.join(wasmOut, `${name}.js`), 'utf8');
+  fs.writeFileSync(path.join(dist, 'whisper', `${name}.js`), `${emJs}\n;\n${workerJs}`);
 }
-
-copy('Dockerfile', 'Dockerfile');
-copy('space-card.md', 'README.md');
-copy('server', 'server');
-copy('public', 'public');
+fs.copyFileSync(path.join(here, 'space-card.md'), path.join(dist, 'README.md'));
 fs.copyFileSync(path.join(srcDir, 'quran/data/TANZIL-LICENSE.txt'), path.join(dist, 'TANZIL-LICENSE.txt'));
 
-let commit = 'unbekannt';
-try {
-  commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: appRoot, encoding: 'utf8' }).trim();
-  const dirty = execFileSync('git', ['status', '--porcelain', '--', 'src'], { cwd: appRoot, encoding: 'utf8' }).trim();
-  if (dirty) commit += '+lokal';
-} catch {
-  /* kein git – egal */
-}
-fs.writeFileSync(
-  path.join(dist, 'app', 'build-info.json'),
-  JSON.stringify({ appCommit: commit, builtAt: new Date().toISOString() }, null, 2) + '\n',
-);
-
 // Kurzer Selbsttest: Bündel lädt und der Abgleich läuft.
-const { createRequire } = await import('node:module');
-const L = createRequire(import.meta.url)(path.join(dist, 'app', 'logic.cjs'));
+const code = fs.readFileSync(path.join(dist, 'logic.js'), 'utf8');
+const L = new Function('window', `${code};return KoranLogic;`)({});
 const ref = L.getRefWords(1, 1, 1);
 const r = L.evaluateRecitation(ref, 'بسم الله الرحمن الرحيم');
 if (r.correctCount !== ref.length || L.TOO_QUIET_RMS <= 0 || L.planChunks(new Int16Array(16000)).length !== 1) {
   throw new Error('Selbsttest des Bündels fehlgeschlagen');
 }
-const kb = Math.round(fs.statSync(path.join(dist, 'app', 'logic.cjs')).size / 1024);
-console.log(`dist/ fertig (App-Stand ${commit}, logic.cjs ${kb} KB, Selbsttest ok)`);
+const kb = Math.round(code.length / 1024);
+console.log(`dist/ fertig (App-Stand ${commit}, whisper.cpp ${whisperVersion}, logic.js ${kb} KB, Selbsttest ok)`);

@@ -50,7 +50,7 @@ Eine App zum Koran-Lernen: Man rezitiert, die App hört zu und zeigt Wort für W
 | Wort-Audio, 7 Rezitatoren, Mitlesen | fertig, im Browser mit echtem Ton getestet |
 | Sprachmodelle | online: huggingface.co/KoranApp/koran-app-models |
 | Testversion in Expo Go (ohne Spracherkennung) | lief bei Ayman auf dem iPhone |
-| Gratis-Testseite für die Spracherkennung | siehe Abschnitt 5 |
+| Gratis-Testseite für die Spracherkennung | online, siehe Abschnitt 5 |
 
 ## 4. Technik in Kürze
 
@@ -78,9 +78,10 @@ In der Ausgabe steht `https://c-….on.expo.app`. Ayman bekommt denselben Link m
 ## 5. Woran gerade gearbeitet wird
 
 <!-- STAND-ANFANG -->
-**Gratis-Testseite für die Spracherkennung** (`tools/test-space/`, privater Hugging-Face-Space `KoranApp/koran-test`): Ayman nimmt in Safari auf, der Server nutzt dieselben Modelle und dieselbe Auswertung wie die App. Sie ist hochgeladen und wird gerade geprüft. Nach Änderungen an der Auswertung neu bauen und hochladen (README dort).
+**Gratis-Testseite für die Spracherkennung** (`tools/test-space/README.md`): online unter https://huggingface.co/spaces/KoranApp/koran-test, privat, Ayman muss in Safari bei Hugging Face angemeldet sein. Die Erkennung läuft als WebAssembly **im Browser des iPhones** (Server-Spaces kosten bei Hugging Face Geld), mit denselben Modellen und derselben Auswertung wie die App. Mit Chromium online durchgetestet, **in echtem Safari noch nie**. Unklar: Mikrofon im eingebetteten Fenster, Tempo, Speicher beim großen Modell. Langsam: kleines Modell hier 50–70 s pro Vers, großes mehrere Minuten; das sagt nichts über das Tempo der App.
+Offene Frage an Ayman: Seite auf „öffentlich“ stellen? Dann geht die direkte Adresse mit mehreren Rechenkernen und ohne Anmeldung. Nach Änderungen an `src/recitation`: `npm run deploy`.
 
-**Fehler-Test** (`tools/model/error-test/README.md`): 113 Clips mit absichtlichem Fehler. Kleines Modell: 109 erkannt, kein Fehlalarm in 42 richtigen Clips. Neue Regel in `src/recitation/differentWord.ts` erkennt ähnliche, aber falsche Wörter (vorher 16, jetzt 27 von 29). **Offen:** derselbe Lauf mit dem Turbo-Modell.
+**Fehler-Test** (`tools/model/error-test/README.md`): 113 Clips mit absichtlichem Fehler. Kleines Modell: 109 erkannt, kein Fehlalarm in 42 richtigen Clips. Neue Regel in `src/recitation/differentWord.ts` erkennt ähnliche, aber falsche Wörter (vorher 16, jetzt 27 von 29). Turbo-Stichprobe (52 Clips): 40 von 44 Fehlern erkannt, 0 Fehlalarme, also nicht besser als das kleine Modell. **Offen:** voller Turbo-Lauf und die Frage, ob das kleine, viel schnellere Modell für alle iPhones reicht.
 <!-- STAND-ENDE -->
 
 ## 6. Nächste Schritte

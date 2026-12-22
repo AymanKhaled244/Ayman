@@ -249,3 +249,13 @@ select:focus-visible, input:focus-visible, button:focus-visible { outline: 2px s
 
 .foot { font-size: 12px; line-height: 17px; color: var(--ink-faint); padding: 4px 6px; }
 .foot p { margin: 0 0 6px; }
+
+.model-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.small-btn {
+  flex: none; min-height: 40px; padding: 0 18px; border: 0; border-radius: 999px;
+  background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 15px;
+}
+.small-btn:disabled { opacity: 0.5; }
+.progress { height: 8px; border-radius: 4px; background: var(--sunken); overflow: hidden; }
+.progress span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 4px; transition: width 0.25s; }
+.rec:disabled { background: var(--hairline); color: var(--ink-faint); box-shadow: none; }

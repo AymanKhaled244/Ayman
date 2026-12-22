@@ -55,50 +55,165 @@ function sec(v) {
 }
 
 // ---------------------------------------------------------------------------
-// Daten laden
+// Daten (alles aus dem gebündelten App-Code, logic.js → window.KoranLogic)
 // ---------------------------------------------------------------------------
 
-async function getJson(url) {
-  const res = await fetch(url, { cache: 'no-store' });
-  if (!res.ok) throw new Error(`${res.status}`);
-  return res.json();
+const L = window.KoranLogic;
+
+/** Gleiche Modelldateien wie die App. `?modellquelle=lokal` nur für Tests am Rechner (serve.mjs). */
+const MODEL_BASE =
+  new URLSearchParams(location.search).get('modellquelle') === 'lokal'
+    ? new URL('models/', location.href).href
+    : 'https://huggingface.co/KoranApp/koran-app-models/resolve/main/';
+const MODELS = {
+  turbo: { id: 'turbo', label: 'Genau (Turbo)', url: MODEL_BASE + 'quran-turbo-q5_0-v1.bin', size: 574041195 },
+  small: { id: 'small', label: 'Schnell (Small)', url: MODEL_BASE + 'quran-small-q8_0-v1.bin', size: 264464624 },
+};
+
+/** Mehrere Threads gehen nur mit SharedArrayBuffer (Seite direkt geöffnet, COOP/COEP). */
+const MULTI_THREAD = self.crossOriginIsolated === true && typeof SharedArrayBuffer !== 'undefined';
+/** wie whisper.rn: 4 Kerne → 2 Threads, sonst höchstens 4 */
+const HC = navigator.hardwareConcurrency || 4;
+const THREADS = MULTI_THREAD ? (HC === 4 ? 2 : Math.max(1, Math.min(4, HC))) : 1;
+
+const engine = {
+  worker: null,
+  model: null, // geladenes Modell
+  status: 'none', // none | loading | ready | error
+  error: null,
+  pending: new Map(),
+  nextId: 1,
+  info: '',
+  loadSeconds: null,
+  cached: false,
+};
+
+function mb(bytes) {
+  return `${Math.round(bytes / 1e6)} MB`;
 }
 
-async function loadStatus() {
+async function isCached(model) {
   try {
-    state.status = await getJson('api/status');
+    const cache = await caches.open('koran-models-v1');
+    return !!(await cache.match(model.url));
   } catch {
-    state.status = null;
+    return false;
   }
+}
+
+function loadModel(id) {
+  const model = MODELS[id];
+  if (engine.model === id && (engine.status === 'ready' || engine.status === 'loading')) return;
+  // Modellwechsel: neuer Worker → frischer Speicher (WASM-Speicher schrumpft nie).
+  if (engine.worker) engine.worker.terminate();
+  for (const p of engine.pending.values()) p.reject(new Error('Modell gewechselt'));
+  engine.pending.clear();
+  engine.model = id;
+  engine.status = 'loading';
+  engine.error = null;
+  engine.progress = null;
+  // Privater Space: der Zugang hängt am ?__sign=… der Seite – an den Worker weitergeben,
+  // sonst bekommt er (im iframe ohne Cookie) keinen Zugriff auf seine Dateien.
+  const sign = new URLSearchParams(location.search).get('__sign');
+  const query = sign ? `?__sign=${encodeURIComponent(sign)}` : '';
+  const worker = new Worker(`whisper/koran-whisper-${MULTI_THREAD ? 'mt' : 'st'}.js${query}`);
+  engine.worker = worker;
+  worker.onmessage = (ev) => {
+    if (engine.worker !== worker) return;
+    const m = ev.data;
+    if (m.type === 'progress') {
+      engine.progress = m;
+      renderModelStatus();
+    } else if (m.type === 'ready') {
+      engine.status = 'ready';
+      engine.info = m.info;
+      engine.loadSeconds = m.seconds;
+      engine.cached = m.cached;
+      renderModelStatus();
+      if (state.phase === 'idle') renderIdle();
+    } else if (m.type === 'result' || (m.type === 'error' && m.id)) {
+      const p = engine.pending.get(m.id);
+      engine.pending.delete(m.id);
+      if (!p) return;
+      if (m.type === 'result') p.resolve(m);
+      else p.reject(new Error(m.message));
+    } else if (m.type === 'error') {
+      engine.status = 'error';
+      engine.error = m.message;
+      renderModelStatus();
+      if (state.phase === 'idle') renderIdle();
+    }
+  };
+  worker.onerror = (e) => {
+    if (engine.worker !== worker) return;
+    engine.status = 'error';
+    engine.error = e.message || 'Der Rechen-Teil der Seite ist abgestürzt (zu wenig Speicher?).';
+    renderModelStatus();
+  };
+  worker.postMessage({ type: 'load', model, threads: THREADS, multiThread: MULTI_THREAD });
   renderModelStatus();
-  const s = state.status;
-  if (s?.build) $('#build').textContent = `App-Stand ${s.build.appCommit} · gebaut ${s.build.builtAt.slice(0, 10)} · ${s.threads} Threads auf ${s.cpus} CPU-Kernen`;
-  const loading = !s || Object.values(s.models).some((m) => m.status === 'loading');
-  if (loading) setTimeout(loadStatus, 3000);
+  if (state.phase === 'idle') renderIdle();
 }
 
-function renderModelStatus() {
-  const box = $('#model-status');
-  const m = state.status?.models?.[state.model];
-  box.textContent = '';
-  if (!state.status) {
-    box.append(el('span', { class: 'dot wait' }), 'Server startet gerade … (nach längerer Pause bis zu 2 Minuten)');
-  } else if (m?.status === 'ready') {
-    box.append(
-      el('span', { class: 'dot' }),
-      state.model === 'turbo' ? 'Bereit · das genaue Modell der App (574 MB)' : 'Bereit · das kleine Modell der App (264 MB), ca. 3× schneller',
+function whisperChunk(pcm) {
+  return new Promise((resolve, reject) => {
+    const id = engine.nextId++;
+    engine.pending.set(id, { resolve, reject });
+    const o = L.TRANSCRIBE_OPTIONS;
+    engine.worker.postMessage(
+      { type: 'transcribe', id, pcm, language: o.language, temperature: o.temperature ?? 0, temperatureInc: o.temperatureInc ?? 0.2 },
+      [pcm.buffer],
     );
-  } else if (m?.status === 'loading') {
-    box.append(el('span', { class: 'dot wait' }), 'Modell wird geladen …');
+  });
+}
+
+async function renderModelStatus() {
+  const box = $('#model-status');
+  const btn = $('#model-load');
+  const bar = $('#model-progress');
+  const model = MODELS[state.model];
+  box.textContent = '';
+  bar.hidden = true;
+  btn.hidden = true;
+  const isThis = engine.model === state.model;
+  if (isThis && engine.status === 'ready') {
+    box.append(el('span', { class: 'dot' }), `Bereit · ${model.label}, ${mb(model.size)}${MULTI_THREAD ? ` · ${THREADS} Threads` : ' · 1 Thread'}`);
+  } else if (isThis && engine.status === 'loading') {
+    const p = engine.progress;
+    box.append(el('span', { class: 'dot wait' }));
+    if (p?.phase === 'download') {
+      const pct = Math.min(100, Math.round((p.loaded / p.total) * 100));
+      box.append(`Lade Modell … ${mb(p.loaded)} von ${mb(p.total)}`);
+      bar.hidden = false;
+      bar.firstElementChild.style.width = `${pct}%`;
+    } else if (p?.phase === 'init') {
+      box.append('Modell wird gestartet … (einige Sekunden)');
+    } else {
+      box.append('Modell wird vorbereitet …');
+    }
+  } else if (isThis && engine.status === 'error') {
+    box.append(el('span', { class: 'dot err' }), engine.error || 'Modell konnte nicht geladen werden.');
+    btn.hidden = false;
+    btn.textContent = 'Nochmal';
   } else {
-    box.append(el('span', { class: 'dot err' }), 'Modell nicht verfügbar');
+    const cached = await isCached(model);
+    if (state.model !== model.id || (engine.model === model.id && engine.status !== 'none')) return;
+    if (cached) {
+      loadModel(model.id);
+      return;
+    }
+    box.append(el('span', { class: 'dot wait' }), `Einmalig laden: ${mb(model.size)} (am besten im WLAN, danach gespeichert)`);
+    btn.hidden = false;
+    btn.textContent = 'Laden';
   }
 }
 
-async function loadSurah(n) {
-  const data = await getJson(`api/verses?surah=${n}`);
-  if (state.surah !== n) return;
-  state.verses = data.verses;
+function loadSurah(n) {
+  state.surah = n;
+  state.verses = [];
+  for (const w of L.getRefWords(n, 1, Infinity)) {
+    (state.verses[w.verse - 1] ??= [])[w.wordIndex] = w.display;
+  }
   state.marks = null;
   clampVerse();
   state.shownUntil = defaultShownUntil();
@@ -172,8 +287,13 @@ function useTemplate(id) {
 function renderIdle() {
   state.phase = 'idle';
   useTemplate('tpl-idle');
-  dock.querySelector('[data-hint]').textContent = `Tippe auf den Knopf und rezitiere ab Vers ${state.verse}.`;
-  dock.querySelector('[data-action="start"]').addEventListener('click', startRecording);
+  const ready = engine.model === state.model && engine.status === 'ready';
+  dock.querySelector('[data-hint]').textContent = ready
+    ? `Tippe auf den Knopf und rezitiere ab Vers ${state.verse}.`
+    : 'Lade oben zuerst das Sprachmodell.';
+  const btn = dock.querySelector('[data-action="start"]');
+  btn.disabled = !ready;
+  btn.addEventListener('click', startRecording);
   setControlsDisabled(false);
 }
 
@@ -318,9 +438,8 @@ function renderTech(job, extra) {
   const d = job.debug ?? {};
   add('Modell', job.modelLabel ?? '–');
   add('Erkennung', sec(t.recognitionSeconds));
-  add('Gesamt (Server)', sec(t.totalSeconds));
-  if (t.queueSeconds > 0.5) add('Wartezeit', sec(t.queueSeconds));
-  if (extra?.roundTrip) add('Gesamt (mit Hochladen)', sec(extra.roundTrip));
+  add('Gesamt', sec(t.totalSeconds));
+  add('Rechnen', `${MULTI_THREAD ? THREADS + ' Threads' : '1 Thread (Seite eingebettet oder ohne Isolation)'} · WebAssembly`);
   add('Aufnahme', `${sec(d.audioSeconds)} · ${extra?.mime || '?'} · ${Math.round((job.uploadBytes ?? 0) / 1024)} KB`);
   if (d.chunks) add('Stücke', `${d.chunks} (${(d.chunkSeconds ?? []).map((s) => String(s).replace('.', ',')).join(' + ')} s)`);
   add('Lautstärke', `max. RMS ${d.peakRms ?? '–'} (unter ${d.tooQuietRms ?? 300} = zu leise)`);
@@ -367,7 +486,7 @@ async function startRecording() {
       'warning',
       'Mikrofon ist nicht erlaubt',
       denied
-        ? 'Erlaube das Mikrofon für diese Seite (Safari: „aA“ in der Adressleiste → Website-Einstellungen → Mikrofon). Öffne die Seite am besten direkt unter koranapp-koran-test.hf.space.'
+        ? 'Erlaube das Mikrofon für diese Seite (Safari: „aA“ in der Adressleiste → Website-Einstellungen → Mikrofon) und tippe dann auf „Nochmal“.'
         : 'Es wurde kein Mikrofon gefunden.',
       e && e.name ? `(${e.name})` : null,
       true,
@@ -377,7 +496,7 @@ async function startRecording() {
   const mime = pickMime();
   let recorder;
   try {
-    recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    recorder = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 128000 } : { audioBitsPerSecond: 128000 });
   } catch {
     recorder = new MediaRecorder(stream);
   }
@@ -440,57 +559,155 @@ function stopRecording() {
     rec = null;
     const type = r.recorder.mimeType || r.mime || (r.chunks[0] && r.chunks[0].type) || 'application/octet-stream';
     const blob = new Blob(r.chunks, { type });
-    upload(blob, type, Date.now() - r.startedAt);
+    recognize(blob, type, Date.now() - r.startedAt);
   });
   useTemplate('tpl-busy');
-  dock.querySelector('[data-progress]').textContent = 'Aufnahme wird hochgeladen …';
+  dock.querySelector('[data-note]').textContent = busyNote();
+  dock.querySelector('[data-progress]').textContent = 'Aufnahme wird vorbereitet …';
 }
 
 // ---------------------------------------------------------------------------
-// Hochladen + Ergebnis abholen
+// Erkennung im Browser – gleicher Ablauf wie die App:
+//   transcribe()  in src/speech/whisper.ts
+//   evaluate()    in src/components/useRecitationSession.ts
 // ---------------------------------------------------------------------------
 
-async function upload(blob, mime, durationMs) {
+function busyNote() {
+  const slow = state.model === 'turbo';
+  if (!MULTI_THREAD) return slow ? 'Das genaue Modell braucht hier (1 Rechenkern) leider 1–3 Minuten.' : 'Das dauert hier ca. 10–40 s.';
+  return slow ? 'Das genaue Modell braucht im Browser ca. 20–60 s.' : 'Das dauert ca. 5–20 s.';
+}
+
+/** Aufnahme (mp4/webm) → Int16-Samples, 16 kHz mono – wie die App aufnimmt. */
+async function decodeTo16k(blob) {
+  // Dekodieren mit einem OfflineAudioContext: braucht keine laufende Audio-Ausgabe (iOS).
+  const data = await blob.arrayBuffer();
+  const decoder = new OfflineAudioContext(1, 1, 48000);
+  const decoded = await new Promise((resolve, reject) => {
+    const p = decoder.decodeAudioData(data, resolve, reject);
+    if (p && p.then) p.then(resolve, reject);
+  });
+  const rate = L.PCM_SAMPLE_RATE;
+  const length = Math.max(1, Math.ceil(decoded.duration * rate));
+  const off = new OfflineAudioContext(1, length, rate);
+  const src = off.createBufferSource();
+  src.buffer = decoded;
+  src.connect(off.destination);
+  src.start();
+  const rendered = await off.startRendering();
+  const f = rendered.getChannelData(0);
+  const out = new Int16Array(f.length);
+  for (let i = 0; i < f.length; i++) {
+    const v = Math.max(-1, Math.min(1, f[i]));
+    out[i] = v < 0 ? Math.round(v * 32768) : Math.round(v * 32767);
+  }
+  return out;
+}
+
+function maxFrameRms(samples) {
+  let max = 0;
+  for (let start = 0; start < samples.length; start += 320) {
+    const end = Math.min(samples.length, start + 320);
+    let sum = 0;
+    for (let i = start; i < end; i++) sum += samples[i] * samples[i];
+    max = Math.max(max, Math.sqrt(sum / Math.max(1, end - start)));
+  }
+  return Math.round(max);
+}
+
+async function recognize(blob, mime, durationMs) {
   state.phase = 'transcribing';
-  const t0 = Date.now();
-  const progress = () => dock.querySelector('[data-progress]');
+  const t0 = performance.now();
+  const progress = (txt) => {
+    const p = dock.querySelector('[data-progress]');
+    if (p) p.textContent = txt;
+  };
+  const job = {
+    model: state.model,
+    modelLabel: MODELS[state.model].label,
+    surah: state.surah,
+    verse: state.verse,
+    uploadBytes: blob.size,
+    timing: {},
+    debug: { tooQuietRms: L.TOO_QUIET_RMS, chunks: 0 },
+  };
   let tick = null;
   try {
-    const url = `api/recognize?model=${state.model}&surah=${state.surah}&verse=${state.verse}`;
-    const res = await fetch(url, { method: 'POST', body: blob, headers: { 'Content-Type': mime } });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `Fehler ${res.status}`);
-    let last = null;
-    tick = setInterval(() => {
-      const p = progress();
-      if (!p) return;
-      const s = Math.round((Date.now() - t0) / 1000);
-      let txt = `${s} s`;
-      if (last?.state === 'queued') txt = `Wartet auf freien Platz (Nr. ${last.position ?? '?'}) · ${s} s`;
-      else if (last?.phase === 'Modell wird geladen') txt = `Modell wird geladen … · ${s} s`;
-      else if (last?.progress && last.progress.of > 1) txt = `Teil ${last.progress.chunk} von ${last.progress.of} · ${s} s`;
-      p.textContent = txt;
-    }, 250);
-    for (;;) {
-      await new Promise((r) => setTimeout(r, POLL_MS));
-      const jr = await fetch(`api/job?id=${encodeURIComponent(data.id)}`, { cache: 'no-store' });
-      if (jr.status === 404) throw new Error('Der Auftrag ging verloren (Server neu gestartet?). Bitte nochmal.');
-      if (!jr.ok) continue;
-      last = await jr.json();
-      if (last.state === 'done' || last.state === 'error') break;
+    let samples = await decodeTo16k(blob);
+    blob = null; // Aufnahme nicht aufheben
+    job.timing.convertSeconds = (performance.now() - t0) / 1000;
+    job.debug.audioSeconds = L.samplesToMs(samples.length) / 1000;
+    job.debug.peakRms = maxFrameRms(samples);
+
+    const nothing = (reason) => {
+      job.nothingRecognized = true;
+      job.reason = reason;
+    };
+    if (samples.length < L.msToSamples(L.MIN_AUDIO_MS)) nothing('Aufnahme kürzer als 0,6 s');
+    else if (L.isAllSilence(samples, L.TOO_QUIET_RMS)) nothing('zu leise (unter der Schwelle der App)');
+    else {
+      const chunks = L.planChunks(samples);
+      job.debug.chunks = chunks.length;
+      job.debug.chunkSeconds = chunks.map(([a, b]) => Math.round(L.samplesToMs(b - a) / 100) / 10);
+      const texts = [];
+      const rawParts = [];
+      const tRec = performance.now();
+      let current = 1;
+      tick = setInterval(() => {
+        const s = Math.round((performance.now() - tRec) / 1000);
+        progress(chunks.length > 1 ? `Teil ${current} von ${chunks.length} · ${s} s` : `${s} s`);
+      }, 250);
+      let whisperSeconds = 0;
+      for (let i = 0; i < chunks.length; i++) {
+        current = i + 1;
+        const [start, end] = chunks[i];
+        if (end - start < L.msToSamples(L.MIN_AUDIO_MS)) continue;
+        const pcm = new Float32Array(end - start);
+        for (let k = 0; k < pcm.length; k++) pcm[k] = samples[start + k] / 32768;
+        const r = await whisperChunk(pcm);
+        whisperSeconds += r.seconds;
+        const joined = L.joinSegments({ result: '', segments: r.text.split('\n').map((text) => ({ text })) });
+        rawParts.push(joined);
+        const text = L.cleanChunkTranscript(joined);
+        if (text) texts.push(text);
+      }
+      clearInterval(tick);
+      tick = null;
+      samples = null;
+      job.timing.recognitionSeconds = (performance.now() - tRec) / 1000;
+      job.timing.whisperSeconds = whisperSeconds;
+      job.debug.rawTranscript = rawParts.join(' | ');
+
+      const text = L.cleanTranscript(texts.join(' ')).trim();
+      if (!text) nothing('nur Stille/Halluzination erkannt');
+      else {
+        const heard = text.split(/\s+/).length;
+        const counts = state.verses.map((w) => w.length);
+        const toVerse = L.pickVerseWindow(counts, job.verse, heard);
+        const evaluation = L.evaluateRecitation(L.getRefWords(job.surah, job.verse, toVerse), text);
+        job.debug.transcript = text;
+        if (evaluation.nothingRecognized || evaluation.recitedCount === 0) {
+          nothing('erkannter Text passt zu keinem Wort (Halluzination)');
+        } else {
+          job.startVerse = job.verse;
+          job.toVerse = toVerse;
+          job.result = evaluation;
+          job.summary = L.summarizeResult(evaluation);
+          job.nextVerse = L.nextStartVerse(evaluation, state.verses.length);
+        }
+      }
     }
-    clearInterval(tick);
-    const extra = { roundTrip: (Date.now() - t0) / 1000, mime, durationMs };
-    renderTech(last, extra);
-    if (last.state === 'error') {
-      gate('warning', 'Das hat nicht geklappt', last.message, null, true);
-    } else if (last.nothingRecognized) {
-      gate('ear', 'Ich habe nichts verstanden.', 'Sprich etwas lauter und näher am Handy.', `Nichts erkannt: ${last.reason}`);
+    job.timing.totalSeconds = (performance.now() - t0) / 1000;
+    window.__lastJob = job; // für automatische Tests
+    renderTech(job, { mime, durationMs });
+    if (job.nothingRecognized) {
+      gate('ear', 'Ich habe nichts verstanden.', 'Sprich etwas lauter und näher am Handy.', `Nichts erkannt: ${job.reason}`);
     } else {
-      renderResult(last);
+      renderResult(job);
     }
   } catch (e) {
     if (tick) clearInterval(tick);
+    window.__lastJob = { error: e instanceof Error ? e.message : String(e) };
     gate('warning', 'Das hat nicht geklappt', e instanceof Error && e.message ? e.message : 'Bitte versuch es nochmal.', null, true);
   }
 }
@@ -517,7 +734,8 @@ function setupControls() {
   select.addEventListener('change', () => {
     state.surah = Number(select.value);
     state.verse = 1;
-    loadSurah(state.surah).then(() => renderIdle());
+    loadSurah(state.surah);
+    renderIdle();
   });
   const input = $('#verse');
   input.addEventListener('change', () => setVerse(Number(input.value)));
@@ -532,29 +750,32 @@ function setupControls() {
       state.model = b.dataset.model;
       for (const o of document.querySelectorAll('.seg')) o.setAttribute('aria-checked', String(o === b));
       renderModelStatus();
+      if (state.phase === 'idle') renderIdle();
     });
   }
 }
 
-async function init() {
-  const direct = 'https://koranapp-koran-test.hf.space/';
-  $('#direct-link').href = direct;
-  if (window.self !== window.top) $('#frame-hint').hidden = false;
-  loadStatus();
-  try {
-    state.surahs = await getJson('api/surahs');
-  } catch {
-    gate('warning', 'Server nicht erreichbar', 'Der Gratis-Server startet vielleicht gerade. Lade die Seite in einer Minute neu.', null, true);
-    return;
-  }
+function init() {
+  if (window.self !== window.top && !MULTI_THREAD) $('#frame-hint').hidden = false;
+  state.surahs = L.getSurahs();
   const params = new URLSearchParams(location.search);
   const s = Number(params.get('sure'));
   if (s >= 1 && s <= 114) state.surah = s;
   const v = Number(params.get('vers'));
   if (v >= 1) state.verse = v;
+  const m = params.get('modell');
+  if (m === 'small' || m === 'turbo') state.model = m;
   setupControls();
-  await loadSurah(state.surah);
+  for (const o of document.querySelectorAll('.seg')) o.setAttribute('aria-checked', String(o.dataset.model === state.model));
+  loadSurah(state.surah);
   renderIdle();
+  renderModelStatus();
+  $('#model-load').addEventListener('click', () => {
+    engine.model = null;
+    loadModel(state.model);
+  });
+  const b = window.KORAN_BUILD;
+  if (b) $('#build').textContent = `App-Stand ${b.appCommit} · gebaut ${b.builtAt.slice(0, 10)} · whisper.cpp ${b.whisper} (WebAssembly, ${MULTI_THREAD ? THREADS + ' Threads' : '1 Thread'})`;
 }
 
 init();

@@ -10,9 +10,22 @@
 #include <emscripten.h>
 
 #include <string>
+#include <vector>
 
-EM_JS(int, kw_js_read, (void * dst, int size), { return Module.kwRead(dst, size); });
+// Daten aus JavaScript in den WASM-Speicher kopieren. Die Speicher-Ansicht wird vorher
+// erneuert, falls der Speicher inzwischen gewachsen ist (auch durch andere Threads).
+EM_JS(int, kw_js_read, (void * dst, int size), {
+    var chunk = Module.kwRead(size);
+    if (!chunk || !chunk.length) return 0;
+    if (HEAPU8.buffer !== wasmMemory.buffer) updateMemoryViews();
+    HEAPU8.set(chunk, dst);
+    return chunk.length;
+});
 EM_JS(int, kw_js_eof, (), { return Module.kwEof() ? 1 : 0; });
+EM_JS(void, kw_js_fill_pcm, (float * dst, int n), {
+    if (HEAPU8.buffer !== wasmMemory.buffer) updateMemoryViews();
+    HEAPF32.set(Module.kwPcm.subarray(0, n), dst >> 2);
+});
 
 static whisper_context * g_ctx = nullptr;
 static std::string g_out;
@@ -50,10 +63,13 @@ EMSCRIPTEN_KEEPALIVE void kw_free(void) {
     g_ctx = nullptr;
 }
 
-// Ein Stück (16 kHz mono float) erkennen → Segmenttexte, je Zeile ein Segment. nullptr = Fehler.
-EMSCRIPTEN_KEEPALIVE const char * kw_transcribe(const float * pcm, int n_samples, int n_threads,
+// Ein Stück (16 kHz mono float, vorher in Module.kwPcm abgelegt) erkennen → Segmenttexte,
+// je Zeile ein Segment. nullptr = Fehler.
+EMSCRIPTEN_KEEPALIVE const char * kw_transcribe(int n_samples, int n_threads,
                                                 const char * language, float temperature, float temperature_inc) {
-    if (!g_ctx) return nullptr;
+    if (!g_ctx || n_samples <= 0) return nullptr;
+    std::vector<float> pcm(static_cast<size_t>(n_samples));
+    kw_js_fill_pcm(pcm.data(), n_samples);
     whisper_full_params p = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
     p.print_realtime   = false;
     p.print_progress   = false;
@@ -69,7 +85,7 @@ EMSCRIPTEN_KEEPALIVE const char * kw_transcribe(const float * pcm, int n_samples
     p.token_timestamps = false;
     p.max_len          = 0;
     p.initial_prompt   = nullptr;
-    if (whisper_full(g_ctx, p, pcm, n_samples) != 0) return nullptr;
+    if (whisper_full(g_ctx, p, pcm.data(), n_samples) != 0) return nullptr;
     g_out.clear();
     const int n = whisper_full_n_segments(g_ctx);
     for (int i = 0; i < n; ++i) {

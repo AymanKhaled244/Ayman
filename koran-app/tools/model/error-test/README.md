@@ -26,6 +26,11 @@ node tools/model/error-test/spelling-check.cjs <…>/logic.cjs $D/simple.txt
 „Nachher“ = Regel in `src/recitation/differentWord.ts`. Drei der vier übersehenen Clips stammen von
 67:30 (Husary): Dort ist die Zeitmarke ungenau, das Original-Wort ist im Clip noch zu hören.
 
+**Großes Modell (Turbo), Stichprobe von 52 Clips** (mit neuer Regel): ausgelassen 11 / 12, ganz anders 3 / 3,
+ähnlich 26 / 29, falsches Rot in 0 / 8 richtigen Clips. Turbo bemerkt absichtliche Fehler also **nicht besser**
+als das kleine Modell und hat mindestens einmal den richtigen Vers „gehört“, obwohl ein falsches Wort gesprochen
+wurde (36:51, رَبِّهِۦ statt رَبِّهِمْ; Small hat es bemerkt). Für den Vergleich fehlt noch der volle Lauf.
+
 - Modelltest-Clips (1488 Wörter): fälschlich rot unverändert 3 (Turbo) bzw. 8 (Small).
 - Ganzer Koran in Standard-Schreibweise (77 433 Wörter): fälschlich rot von 44 auf 1 (يَبْنَؤُمَّ, 20:94).
 

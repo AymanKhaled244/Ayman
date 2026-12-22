@@ -5,7 +5,7 @@
   "scripts": {
     "build": "node build.mjs",
     "deploy": "node build.mjs && python3 deploy.py",
-    "serve": "node dist/server/server.mjs"
+    "serve": "node serve.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2"

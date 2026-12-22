@@ -22,7 +22,7 @@
 - ✅ Sprachmodell nicht im iCloud-Backup (Apple-Regel 2.23)
 - ✅ Fehler-Test: 109 von 113 absichtlichen Fehlern erkannt (kleines Modell), 0 Fehlalarme in 42 richtigen Aufnahmen – Details `tools/model/error-test/README.md`
 - ✅ 44 Koran-Stellen, die trotz richtiger Rezitation rot geworden wären (Mushaf-Schreibweise), auf 1 verringert
-- 🔄 Gratis-Testseite für die Spracherkennung (Safari) – wird geprüft
+- ✅ Gratis-Testseite für die Spracherkennung online: huggingface.co/spaces/KoranApp/koran-test (in echtem Safari noch ungetestet)
 - ✅ 403 automatische Tests grün
 - 📄 Für einen neuen Chat: `HANDOVER.md`
 
@@ -37,7 +37,7 @@
 1. ~~Design~~ ✅ B  2. ~~Fehler-Ton~~ ✅ 1
 3. ~~Hugging-Face-Konto~~ ✅ (KoranApp)
 4. ~~Expo-Konto~~ ✅
-5. **Als Nächstes:** Spracherkennung auf der Gratis-Testseite mit eigener Stimme testen (Link kommt)
+5. **Als Nächstes:** Spracherkennung auf der Gratis-Testseite mit eigener Stimme testen: huggingface.co/spaces/KoranApp/koran-test, Modell „Schnell“
 6. **Erst wenn das überzeugt:** Apple-Developer-Konto (99 €/Jahr)
 
 ## Test-Ideen für Ayman (sobald die App auf dem iPhone ist)

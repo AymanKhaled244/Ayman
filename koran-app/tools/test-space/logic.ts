@@ -1,5 +1,5 @@
 /**
- * Einstieg für das Bündel der Testseite (tools/test-space/build.mjs → dist/app/logic.cjs).
+ * Einstieg für das Bündel der Testseite (tools/test-space/build.mjs → dist/logic.js, window.KoranLogic).
  *
  * Hier wird NICHTS nachprogrammiert: alles kommt direkt aus dem App-Quelltext (src/),
  * damit die Testseite genau so erkennt und auswertet wie die App. Native Module
