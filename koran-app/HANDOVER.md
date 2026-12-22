@@ -84,6 +84,14 @@ In der Ausgabe steht `https://c-….on.expo.app`. Ayman bekommt denselben Link m
 **Beobachtet:** Ist der Rechner überlastet, geht Ton verloren (1,2 s von 122 s), und ein richtiges Wort wird „ausgelassen“. Auf langsamen Handys prüfen.
 
 **Android-App:** APK aus 94876d2 gebaut (`docs/android-bauen.md`), Ayman hat sie im Chat bekommen. Im Emulator ohne Absturz: Modell laden, Aufnahme, Ergebnis, Moduswechsel. Nie auf einem echten Handy. Signiert mit dem **öffentlichen** Debug-Schlüssel der Expo-Vorlage: nur für wenige Bekannte, vor breiter Verteilung eigener Schlüssel (dann Neuinstallation, Lernstand weg). Der Rechenaufwand steigt mit den Fehlern: 13 s Rezitation mit zwei Fehlern brauchten 7 Modellaufrufe. Kurze Wörter, die nur teilweise verschluckt sind, können als richtig durchgehen.
+**Offen aus der Abschlussprüfung** (an 94876d2, nichts davon schwer):
+- Sehr bekannte kurze Suren: Das Modell ergänzt aus dem Gedächtnis. 14 von 72 ersetzten Wörtern blieben grün, 12 davon in Sure 112 (künstlich geschnittener Profi-Ton).
+- Falsches allerletztes Wort: wird oft nur „offen“, in Aymans Fehler-Aufnahme direkt nach dem Wort geschnitten 0 von 4 rot.
+- `earlier` in `alignAcoustic.ts`: Wer einen Vers zu früh beginnt und das erste Wort auslässt oder falsch sagt, bekommt es etwas häufiger grün (künstlich 28 statt 22 von rund 880). Idee, nicht ausprobiert: nur gelten lassen, wenn im früheren Durchgang auch ein Nachbarwort richtig war.
+- `alignWithoutSwallowing`: ein Fall, in dem ein ausgelassenes Wort dadurch grün wird (6:0, wenn 6:0 und 6:1 fehlen).
+- Wiederholen einer Stelle: 3 von 24 zusammengeschnittenen Aufnahmen haben ein falsches rotes Wort, live kommen vereinzelt Fehl-Töne (6:4, 9:4 bis 9:7).
+- Ohne Test: `s.to > from` in `forgiveCuts()` und `MIN_GAP_LETTERS` in `recognize.ts`.
+- Testseite: Scheitert die Auswertung, ist die Aufnahme weg (die App behält sie).
 <!-- STAND-ENDE -->
 
 ## 6. Nächste Schritte

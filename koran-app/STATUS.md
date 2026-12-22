@@ -18,7 +18,7 @@
 - ✅ Neue Erkennung in App und Testseite: bei Laien-Stimmen 1 % statt 12 % der richtigen Wörter zu Unrecht rot, 104 von 113 absichtlichen Fehlern erkannt – Details `tools/model/acoustic-test/README.md`
 - ✅ Testseite öffentlich, ohne Anmeldung: https://koranapp-koran-test.static.hf.space (iPhone noch ungetestet)
 - ✅ Android-App (APK, 99 MB, kostenlos ohne Store) gebaut und im simulierten Handy ohne Absturz getestet; **auf einem echten Handy noch nie gelaufen**. Anleitung: `docs/android-bauen.md`
-- 🔧 Unabhängige Kontrolle der Erkennung: Abschlussprüfung läuft
+- ✅ Unabhängige Kontrolle der Erkennung abgeschlossen: kein schwerer Fehler offen, kleinere Punkte in `HANDOVER.md`
 - ✅ Kleine Fehler im Wort: falsche Konsonanten, Vorsilben und Endungen werden rot, falsche Kurzvokale „Vokal prüfen“; الٓمٓ usw. nie mehr falsch; ausgelassener Vers als eine Zeile
 - ✅ Fehler behoben: In 2719 von 6236 Versen saßen Markierung und Wort-Ton auf dem falschen Wort; ein Test prüft jetzt alle Verse
 - ✅ 360 automatische Tests grün, darunter beide Luqman-Aufnahmen (ohne Ton)
@@ -67,7 +67,7 @@
 **Notieren:** Was war falsch markiert, obwohl richtig? (Wichtigster Fehler!) Screenshot + Sure/Vers aufschreiben.
 
 ## Nächste Schritte (Claude)
-- Funde der Abschlussprüfung beheben, falls schwer
+- Kleinere Funde der Abschlussprüfung beheben (Liste in `HANDOVER.md`), zusammen mit dem, was Aymans Tests zeigen
 - Aymans Test auf einem echten Android-Handy auswerten
 - Aymans Test mit einer anderen Sure auswerten
 - Danach: Web-Version der App mit Erkennung (vorgeschlagen), Impressum und Datenschutzerklärung vorbereiten
