@@ -1,2 +1,0 @@
-/tmp/claude-0/s/855018549217/scratchpad/emsdk/upstream/emscripten/emar qc libparakeet.a CMakeFiles/parakeet.dir/parakeet.cpp.o
-/tmp/claude-0/s/855018549217/scratchpad/emsdk/upstream/emscripten/emranlib libparakeet.a

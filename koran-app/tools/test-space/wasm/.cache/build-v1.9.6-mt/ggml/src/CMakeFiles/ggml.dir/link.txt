@@ -1,2 +1,0 @@
-/tmp/claude-0/s/855018549217/scratchpad/emsdk/upstream/emscripten/emar qc libggml.a "CMakeFiles/ggml.dir/ggml-backend-dl.cpp.o" "CMakeFiles/ggml.dir/ggml-backend-reg.cpp.o"
-/tmp/claude-0/s/855018549217/scratchpad/emsdk/upstream/emscripten/emranlib libggml.a

@@ -48,3 +48,6 @@ tools/model/work/
 
 # Ausnahme: kurze, selbst erzeugte Ton-Vorschläge zum Anhören
 !docs/sound-options/*.wav
+
+# Testseite: Zwischenstände beim Bauen der Browser-Version
+tools/test-space/wasm/.cache/
