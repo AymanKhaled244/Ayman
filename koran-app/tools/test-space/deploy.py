@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lädt dist/ in den privaten Hugging Face Space hoch (vorher: npm run build).
+"""Lädt dist/ in den öffentlichen Hugging Face Space hoch (vorher: npm run build).
 
     pip install huggingface_hub     # einmalig
     hf auth login                   # einmalig, Token mit Schreibrecht (oder HF_TOKEN setzen)

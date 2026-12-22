@@ -17,15 +17,14 @@ er das Mikrofon und nimmt komprimiert auf (iPhone: AAC); die Seite wandelt die A
 
 ## Für Ayman: so öffnest du die Seite am iPhone
 
-1. In Safari bei huggingface.co angemeldet sein (Konto „KoranApp“).
-2. https://huggingface.co/spaces/KoranApp/koran-test öffnen.
-3. **„Laden“** tippen (einmalig, am besten im WLAN).
-4. Sure und Vers wählen, grünen Knopf tippen, Mikrofon erlauben, rezitieren, „Stopp“.
+1. In Safari https://koranapp-koran-test.static.hf.space öffnen (keine Anmeldung nötig).
+2. **„Laden“** tippen (einmalig, am besten im WLAN).
+3. Sure und Vers wählen, grünen Knopf tippen, Mikrofon erlauben, rezitieren, „Stopp“.
 
-Der Space ist **privat** (nur mit deinem Konto sichtbar). Deshalb läuft die Seite eingebettet in huggingface.co.
+Der Space ist seit 22.12.2026 **öffentlich**: Jeder mit dem Link kann die Seite benutzen.
 
 **Warum alles in `index.html` steckt:** Im eingebetteten Fenster lehnte Hugging Face am iPad (Safari) jede
-nachgeladene Datei des privaten Space mit 401 ab; die Seite erschien ohne Design und Programm (22.12.2026).
+nachgeladene Datei des damals privaten Space mit 401 ab; die Seite erschien ohne Design und Programm (22.12.2026).
 `build.mjs` bettet deshalb CSS, Programm, Worker und WebAssembly ein. Nichts davon wieder
 auslagern. Nachstellen: `IFRAME=1 node e2e.mjs …`.
 
@@ -52,7 +51,7 @@ Koran-Text oder am Stückeln genügt dieser eine Befehl.
 | `build.mjs` | bündelt `logic.ts` mit esbuild (`@/` → `src/`) und bettet alles in `dist/index.html` ein; erzeugt zusätzlich `dist/app/logic.cjs` für Node-Werkzeuge (`tools/model`) |
 | `public/` | Seite (`index.html`, `app.js`, `style.css`), `letter-worker.js` (Modell mit ONNX Runtime) und `model-blob.js` (Download und Zwischenspeicher) |
 | `space-card.md` | wird zur `README.md` des Spaces |
-| `deploy.py` | Hochladen (privat, `space_sdk="static"`) |
+| `deploy.py` | Hochladen (statischer Space; die Sichtbarkeit bleibt, wie sie ist) |
 | `serve.mjs`, `e2e.mjs` | Test am Rechner: `node serve.mjs 7862 <ordner-mit-modellen>` und `node e2e.mjs "http://127.0.0.1:7862/?modellquelle=lokal" clip.wav 1 2 [bild.png]` (Chromium mit eingespielter WAV als Mikrofon, am besten 48 kHz; `model_int8.onnx` in den Modell-Ordner legen) |
 
 Warum kein Server? Hugging Face verlangt für Docker-/Gradio-Spaces inzwischen ein PRO-Abo

@@ -6,27 +6,20 @@
 ## Wo wir stehen
 - ✅ Bauplan: `docs/superpowers/specs/2026-12-21-koran-app-design.md`
 - ✅ Koran-Text (Tanzil, 6236 Verse), deutsche Suren-Namen
-- ✅ Wort-für-Wort-Abgleich (98 % Treffer auf echten Rezitationen)
-- ✅ Spracherkennung auf dem Gerät (Aufnahme, Modell-Download, whisper.rn)
+- ✅ Spracherkennung auf dem Gerät (Aufnahme, Modell-Download, Buchstaben-Modell); auf einem echten Handy noch nie gelaufen
 - ✅ Oberfläche: Suren-Liste, Lesen, Üben, Auswendig, Einstellungen, Über die App
 - ✅ Live-Rückmeldung beim Rezitieren: rot + sanfter Ton + leichte Vibration, Klang bei fehlerfreiem Vers
-- ✅ Bestes Sprachmodell gefunden (7 Koran-Modelle + große Modelle getestet, Bericht: `tools/model/REPORT.md`):
-  - Neuere iPhones (6+ GB Speicher, ab iPhone 13 Pro/14): **Whisper Turbo Koran**, 574 MB, ca. 1 % Wortfehler im Test
-  - iPhone 11/12/13: **Whisper Small Koran**, 264 MB, ca. 2 % Wortfehler – App wählt automatisch
-  - Echte Fehlerrate bei normalen Nutzern wird höher sein (Testdaten waren teils Trainingsdaten)
-- ✅ Sprachmodelle online: huggingface.co/KoranApp/koran-app-models (Download + Prüfsumme getestet)
+- ✅ Ein Sprachmodell für alle Handys (174 MB) statt zwei Whisper-Modellen (264 und 574 MB); Whisper ist entfernt. Eigene Kopie: huggingface.co/KoranApp/koran-app-models
 - ✅ Design „Morgenlicht“ (hell + Nacht), eigenes App-Symbol + Startbildschirm
 - ✅ Audio: Wort antippen → Aussprache; 7 Scheichs (Alafasy, Husary, Husary Lehr-Stil, Minshawi, Abdul Basit ×2, Sudais); Mitlesen Wort für Wort mit Auto-Scrollen; Vers wiederholen, Tempo 0,75–1,25×
   - Quelle: Quran Foundation (quran.com), Werbung erlaubt, Nennung Pflicht (in „Über die App“). Details: `docs/audio-sources.md`
   - Risiko: Schnittstelle für Mitlese-Zeiten ist „veraltet“ – fällt sie weg, laufen Audio + Wort antippen weiter, nur das Aufleuchten nicht
 - ✅ Sprachmodell nicht im iCloud-Backup (Apple-Regel 2.23)
-- ✅ Fehler-Test: 109 von 113 absichtlichen Fehlern erkannt (kleines Modell), 0 Fehlalarme in 42 richtigen Aufnahmen – Details `tools/model/error-test/README.md`
-- ✅ Gleicher Test mit dem großen Modell: 105 von 113 erkannt, 0 Fehlalarme – beim Fehler-Finden nicht besser als das kleine
-- ✅ 44 Koran-Stellen, die trotz richtiger Rezitation rot geworden wären (Mushaf-Schreibweise), auf 1 verringert
-- ✅ Gratis-Testseite für die Spracherkennung online: huggingface.co/spaces/KoranApp/koran-test (in echtem Safari noch ungetestet)
-- ✅ Neue Erkennung gegen falsche Fehler: bei Laien-Stimmen 1 % statt 12 % der richtigen Wörter rot; auf der Testseite als „Neu“, in der App noch nicht – Details `tools/model/acoustic-test/README.md`
-- ✅ Kleine Fehler im Wort: falsche Konsonanten, Vorsilben und Endungen werden rot, falsche Kurzvokale „Vokal prüfen“; الٓمٓ usw. nie mehr falsch; ausgelassener Vers als eine Zeile (nur „Neu“ prüft Vokale)
-- ✅ 466 automatische Tests grün, darunter beide Luqman-Aufnahmen (ohne Ton)
+- ✅ Neue Erkennung in App und Testseite: bei Laien-Stimmen 1 % statt 12 % der richtigen Wörter zu Unrecht rot, 104 von 113 absichtlichen Fehlern erkannt – Details `tools/model/acoustic-test/README.md`
+- ✅ Testseite öffentlich, ohne Anmeldung: https://koranapp-koran-test.static.hf.space (iPhone noch ungetestet)
+- 🔧 Android-App (APK, kostenlos ohne Store): wird gebaut, danach unabhängige Kontrolle
+- ✅ Kleine Fehler im Wort: falsche Konsonanten, Vorsilben und Endungen werden rot, falsche Kurzvokale „Vokal prüfen“; الٓمٓ usw. nie mehr falsch; ausgelassener Vers als eine Zeile
+- ✅ 328 automatische Tests grün, darunter beide Luqman-Aufnahmen (ohne Ton)
 - 📄 Für einen neuen Chat: `HANDOVER.md`
 
 ## Entscheidungen von Ayman
@@ -40,10 +33,11 @@
 1. ~~Design~~ ✅ B  2. ~~Fehler-Ton~~ ✅ 1
 3. ~~Hugging-Face-Konto~~ ✅ (KoranApp)
 4. ~~Expo-Konto~~ ✅
-5. **Als Nächstes:** Spracherkennung auf der Gratis-Testseite mit eigener Stimme testen: huggingface.co/spaces/KoranApp/koran-test, Modell „Neu“ (dieselben 2 Seiten wie beim ersten Test)
-6. **Erst wenn das überzeugt:** Apple-Developer-Konto (99 €/Jahr)
+5. **Als Nächstes:** Testseite am iPhone in Safari öffnen, eine andere Sure als Luqman mit fünf aufgeschriebenen Fehlern rezitieren; Screenshot, Liste und Sekunden nach „Stopp“ schicken
+6. Android-Handy zum Ausleihen finden (ca. 1 GB frei) und sagen, welches Modell
+7. **Erst wenn das überzeugt:** Apple-Developer-Konto (99 €/Jahr)
 
-## Test-Ideen für Ayman (sobald die App auf dem iPhone ist)
+## Test-Ideen für Ayman (sobald die App auf dem Handy ist)
 **Grundtest (10 Min.)**
 - Al-Fatiha komplett richtig rezitieren → alles grün?
 - Absichtlich ein Wort falsch sagen (z. B. „ar-rahim“ statt „ar-rahman“) → rot + Ton?
@@ -56,7 +50,7 @@
 - Lange Verse (Al-Baqara 2:255 Ayat al-Kursi, 2:282)
 - Mehrere Verse am Stück (Al-Mulk 1–10)
 - Andere Stimmen: Kind, ältere Person, Frau – Erkennung genauso gut?
-- iPhone 11 vs. neueres iPhone: wie lange dauert die Auswertung?
+- Älteres gegen neueres Handy: wie lange dauert die Auswertung?
 
 **Hören & Mitlesen**
 - Al-Mulk mit Alafasy abspielen → leuchtet immer das richtige Wort?
@@ -71,13 +65,12 @@
 **Notieren:** Was war falsch markiert, obwohl richtig? (Wichtigster Fehler!) Screenshot + Sure/Vers aufschreiben.
 
 ## Nächste Schritte (Claude)
-- Aymans zweiten Test mit „Neu“ auswerten (Luqman 1–11 und eine andere Sure); überzeugt es, in die App einbauen
-- Später, eigene Funktion: Dehnung (Madd) prüfen
-- Danach: App aufs iPhone (TestFlight)
+- APK fertigstellen, Kontroll-Team, Funde beheben
+- Aymans Test mit einer anderen Sure auswerten
+- Danach: Web-Version der App mit Erkennung (vorgeschlagen), Impressum und Datenschutzerklärung vorbereiten
 
 ## Später nicht vergessen
 - Name + Logo (nicht „Tarteel“)
-- Android (Samsung) erst nach iPhone-Version
-- Auf echtem iPhone messen: Wie schnell ist das große Modell? Evtl. Grenze für „genau/schnell“ anpassen
-- Einstellung „Modell selbst wählen“ (genau/schnell)
-- Code-Aufräumen: `npm run lint` meldet 20 Stilfehler (React-Regeln zu `ref` im Render), App läuft trotzdem
+- Dehnung (Madd) prüfen, eigene Funktion
+- Auf echten Handys messen: Tempo, Akku, ob Ton verloren geht
+- iPhone-Version über TestFlight
