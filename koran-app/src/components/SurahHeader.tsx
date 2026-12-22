@@ -81,6 +81,8 @@ export function SurahHeader({ info, learned, basmala }: SurahHeaderProps) {
             borderTopRightRadius: t.radius.xl + 4,
             boxShadow: t.elevation.dock,
             paddingTop: basmala ? t.space.md : t.space.sm,
+            // Platz für die tiefen Bögen der Schrift, sonst deckt die erste Verszeile sie ab.
+            paddingBottom: basmala ? t.space.sm : 0,
           },
         ]}>
         {basmala ? (

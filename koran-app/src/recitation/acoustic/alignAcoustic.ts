@@ -10,6 +10,7 @@
  */
 import type { AlignmentResult, RefWord, WordStatus } from '@/types';
 
+import { breathe } from './pace';
 import { CLASS_COUNT, CLASS_OF_OUTPUT, CTC_VOCAB_SIZE, FREE_CLASS, wordClasses } from './vocab';
 
 export interface AcousticFrames {
@@ -40,7 +41,7 @@ export interface AcousticCosts {
 }
 
 /** So viele Wörter darf man zum Neuansetzen höchstens zurückgehen. */
-const MAX_REPEAT_WORDS = 20;
+export const MAX_REPEAT_WORDS = 20;
 
 /** An echten Laien-Aufnahmen gewählt, siehe tools/model/acoustic-test/README.md. */
 export const DEFAULT_ACOUSTIC_COSTS: AcousticCosts = {
@@ -151,128 +152,222 @@ interface Trace {
   spans: (FrameSpan | null)[];
 }
 
-function viterbi(
+/** Rechenstand des Abgleichs: `forward` rechnet Rahmen für Rahmen weiter, `readBack` liest den besten Weg ab. */
+interface Lattice {
+  audio: AcousticFrames;
+  costs: AcousticCosts;
+  letters: Uint8Array;
+  starts: readonly number[];
+  startAt: ReadonlySet<number>;
+  firstWord: number;
+  jump: { from: number; to: number } | null;
+  /** nächster zu rechnender Rahmen; fertig, sobald größer als `audio.frames` */
+  t: number;
+  width: number;
+  cur: Float64Array;
+  next: Float64Array;
+  back: Uint8Array;
+  edge: Uint16Array;
+  /** > 0: Wortgrenze wurde durch Zurückspringen um so viele Wörter erreicht */
+  rewind: Uint8Array;
+  /** Werte der Wortgrenzen */
+  B: Float64Array;
+  D: Float64Array;
+  run: Uint16Array;
+  reached: Float64Array;
+  queue: Uint16Array;
+}
+
+function createLattice(
   audio: AcousticFrames,
-  letters: number[],
-  starts: number[],
+  letters: readonly number[],
+  starts: readonly number[],
   startAt: ReadonlySet<number>,
   firstWord: number,
   jump: { from: number; to: number } | null,
   costs: AcousticCosts,
-  toEnd: boolean,
-): Trace {
+): Lattice {
+  const bounds = starts.length;
+  const width = 3 * bounds + 2 * letters.length;
+  const rows = audio.frames + 1;
+  return {
+    audio, costs, letters: Uint8Array.from(letters), starts, startAt, firstWord, jump, t: 0, width,
+    cur: new Float64Array(width).fill(IMPOSSIBLE),
+    next: new Float64Array(width),
+    back: new Uint8Array(rows * width),
+    edge: new Uint16Array(rows * bounds),
+    rewind: new Uint8Array(rows * bounds),
+    B: new Float64Array(bounds),
+    D: new Float64Array(bounds),
+    run: new Uint16Array(bounds),
+    reached: new Float64Array(bounds),
+    queue: new Uint16Array(bounds),
+  };
+}
+
+/** Rechnet bis vor Rahmen `until`. Die innerste Schleife der App: läuft auf dem Handy ohne JIT, deshalb ohne Hilfsfunktionen. */
+function forward(l: Lattice, until: number): void {
+  const { audio, costs, letters, starts, startAt, firstWord, jump, width, back, edge, rewind, B, D, run, reached, queue } = l;
+  const { scores, onsets } = audio;
   const T = audio.frames;
   const N = starts.length - 1;
-  const M = letters.length;
-  const width = 3 * (N + 1) + 2 * M;
   const oI = N + 1;
   const oG = 2 * (N + 1);
   const oL = 3 * (N + 1);
-  let cur = new Float64Array(width).fill(IMPOSSIBLE);
-  let next = new Float64Array(width);
-  const back = new Uint8Array((T + 1) * width);
-  const edge = new Uint16Array((T + 1) * (N + 1));
-  /** > 0: Wortgrenze wurde durch Zurückspringen um so viele Wörter erreicht */
-  const rewind = new Uint8Array((T + 1) * (N + 1));
-  const reached = new Float64Array(N + 1);
-  const B = new Float64Array(N + 1);
-  const D = new Float64Array(N + 1);
-  const run = new Uint16Array(N + 1);
+  let { cur, next, t } = l;
 
-  for (let t = 0; t <= T; t++) {
+  for (; t <= T && t < until; t++) {
+    const edges = t * (N + 1);
     for (let w = 0; w <= N; w++) {
       let best = IMPOSSIBLE;
       let src = NONE;
-      const take = (v: number, from: number): void => {
-        if (v > best) {
-          best = v;
-          src = from;
+      if (t === 0) {
+        if (startAt.has(w)) {
+          best = 0;
+          src = FROM_START;
         }
-      };
-      if (t === 0 && startAt.has(w)) take(0, FROM_START);
-      if (t > 0) {
-        take(cur[w], FROM_PAUSE);
-        take(cur[oI + w], FROM_INSERT);
+      } else {
+        if (cur[w] > best) {
+          best = cur[w];
+          src = FROM_PAUSE;
+        }
+        if (cur[oI + w] > best) {
+          best = cur[oI + w];
+          src = FROM_INSERT;
+        }
         if (w > 0) {
-          take(cur[oG + w - 1], FROM_SUBSTITUTE);
+          if (cur[oG + w - 1] > best) {
+            best = cur[oG + w - 1];
+            src = FROM_SUBSTITUTE;
+          }
           const last = starts[w] - 1;
           if (last >= starts[w - 1]) {
-            take(cur[oL + 2 * last], FROM_LETTER);
-            take(cur[oL + 2 * last + 1], FROM_AFTER);
+            const x = oL + 2 * last;
+            if (cur[x] > best) {
+              best = cur[x];
+              src = FROM_LETTER;
+            }
+            if (cur[x + 1] > best) {
+              best = cur[x + 1];
+              src = FROM_AFTER;
+            }
           }
         }
       }
       D[w] = IMPOSSIBLE;
       if (w > 0) {
-        if (starts[w] === starts[w - 1]) take(B[w - 1], FROM_EMPTY);
+        if (starts[w] === starts[w - 1] && B[w - 1] > best) {
+          best = B[w - 1];
+          src = FROM_EMPTY;
+        }
         const first = B[w - 1] - costs.omit;
         const more = D[w - 1] - costs.omitNext;
-        D[w] = Math.max(first, more);
+        D[w] = first > more ? first : more;
         run[w] = first >= more ? 1 : run[w - 1] + 1;
-        take(D[w], OMIT_BASE + run[w]);
-        if (jump && w === jump.to) take(B[jump.from], FROM_JUMP);
-      }
-      B[w] = best;
-      edge[t * (N + 1) + w] = src;
-    }
-    // Zurückspringen; Vorlage sind die Werte vor allen Sprüngen (kein Sprung nach einem Sprung).
-    reached.set(B);
-    for (let w = firstWord; w < N; w++) {
-      const limit = Math.min(N, w + MAX_REPEAT_WORDS);
-      for (let from = w + 1; from <= limit; from++) {
-        if (reached[from] - costs.repeat > B[w]) {
-          B[w] = reached[from] - costs.repeat;
-          rewind[t * (N + 1) + w] = from - w;
+        if (D[w] > best) {
+          best = D[w];
+          src = OMIT_BASE + run[w];
+        }
+        if (jump !== null && w === jump.to && B[jump.from] > best) {
+          best = B[jump.from];
+          src = FROM_JUMP;
         }
       }
+      B[w] = best;
+      edge[edges + w] = src;
     }
-    if (t === T) break;
+    // Zurückspringen; Vorlage sind die Werte vor allen Sprüngen (kein Sprung nach einem Sprung).
+    // `queue` hält die Kandidaten der nächsten MAX_REPEAT_WORDS Wörter, der beste steht vorn.
+    reached.set(B);
+    let head = 0;
+    let tail = 0;
+    for (let w = N - 1; w >= firstWord; w--) {
+      const value = reached[w + 1];
+      while (tail > head && reached[queue[tail - 1]] <= value) tail--;
+      queue[tail++] = w + 1;
+      if (queue[head] > w + MAX_REPEAT_WORDS) head++;
+      const jumped = reached[queue[head]] - costs.repeat;
+      if (jumped > B[w]) {
+        B[w] = jumped;
+        rewind[edges + w] = queue[head] - w;
+      }
+    }
+    if (t === T) continue;
 
     const row = (t + 1) * width;
     const q = t * CLASS_COUNT;
-    const free = audio.scores[q + FREE_CLASS];
-    const insertCost = audio.onsets[t] * costs.insertLetter;
-    const substituteCost = audio.onsets[t] * costs.substituteLetter;
-    const step = (x: number, stay: number, enter: number, add: number): void => {
-      const entering = enter > stay;
-      next[x] = (entering ? enter : stay) + add;
-      back[row + x] = entering ? ENTER : STAY;
-    };
+    const free = scores[q + FREE_CLASS];
+    const insertCost = onsets[t] * costs.insertLetter;
+    const substituteCost = onsets[t] * costs.substituteLetter;
+    let x = oL;
     for (let w = 0; w <= N; w++) {
-      step(w, cur[w], B[w], free);
-      step(oI + w, cur[oI + w], B[w] - costs.insert, -insertCost);
+      const b = B[w];
+      const pause = cur[w];
+      next[w] = (b > pause ? b : pause) + free;
+      back[row + w] = b > pause ? ENTER : STAY;
+      const insert = cur[oI + w];
+      const newInsert = b - costs.insert;
+      next[oI + w] = (newInsert > insert ? newInsert : insert) - insertCost;
+      back[row + oI + w] = newInsert > insert ? ENTER : STAY;
       if (w === N || starts[w + 1] === starts[w]) {
         next[oG + w] = IMPOSSIBLE;
         continue;
       }
-      step(oG + w, cur[oG + w], B[w] - costs.substitute, -substituteCost);
-      for (let i = starts[w]; i < starts[w + 1]; i++) {
-        const x = oL + 2 * i;
-        let best = cur[x];
+      const other = cur[oG + w];
+      const newOther = b - costs.substitute;
+      next[oG + w] = (newOther > other ? newOther : other) - substituteCost;
+      back[row + oG + w] = newOther > other ? ENTER : STAY;
+
+      const end = starts[w + 1];
+      let previous = -1; // Klasse des vorigen Buchstabens
+      let previousLetter = 0; // Werte des vorigen Buchstabens und seines Leerlaufs
+      let previousAfter = 0;
+      for (let i = starts[w]; i < end; i++, x += 2) {
+        const cls = letters[i];
+        const own = cur[x];
+        const after = cur[x + 1];
+        let best = own;
         let src = STAY;
-        if (i === starts[w]) {
-          if (B[w] > best) {
-            best = B[w];
+        if (previous < 0) {
+          if (b > best) {
+            best = b;
             src = ENTER;
           }
         } else {
-          if (cur[x - 1] > best) {
-            best = cur[x - 1];
+          if (previousAfter > best) {
+            best = previousAfter;
             src = PREV_AFTER;
           }
-          if (letters[i - 1] !== letters[i] && cur[x - 2] > best) {
-            best = cur[x - 2];
+          if (previous !== cls && previousLetter > best) {
+            best = previousLetter;
             src = PREV_LETTER;
           }
         }
-        next[x] = best + audio.scores[q + letters[i]];
+        next[x] = best + scores[q + cls];
         back[row + x] = src;
-        step(x + 1, cur[x + 1], cur[x], free); // ENTER heißt hier: vom Buchstaben selbst
+        next[x + 1] = (own > after ? own : after) + free;
+        back[row + x + 1] = own > after ? ENTER : STAY; // ENTER heißt hier: vom Buchstaben selbst
+        previous = cls;
+        previousLetter = own;
+        previousAfter = after;
       }
     }
-    [cur, next] = [next, cur];
+    const swap = cur;
+    cur = next;
+    next = swap;
   }
+  l.cur = cur;
+  l.next = next;
+  l.t = t;
+}
 
+function readBack(l: Lattice, toEnd: boolean): Trace {
+  const { audio, starts, jump, width, back, edge, rewind, B } = l;
+  const T = audio.frames;
+  const N = starts.length - 1;
+  const oI = N + 1;
+  const oG = 2 * (N + 1);
+  const oL = 3 * (N + 1);
   // Freies Ende: die früheste Wortgrenze mit dem besten Wert.
   let w = toEnd ? N : 0;
   for (let k = 1; k <= N; k++) if (B[k] > B[w] + 1e-4) w = k;
@@ -339,14 +434,10 @@ const TO_STATUS: Record<S, WordStatus> = {
   [S.Unheard]: 'pending',
 };
 
-/** Vergleicht den Ton mit dem Soll-Text (Uthmani-Wörter, bleiben unverändert). */
-export function alignAcoustic(
-  reference: readonly RefWord[],
-  audio: AcousticFrames,
-  costs: AcousticCosts = DEFAULT_ACOUSTIC_COSTS,
-  /** Ausschnitt, der sicher bis zum letzten Soll-Wort reicht (zweiter Blick) */
-  toEnd = false,
-): AcousticResult {
+/** So viele Rahmen rechnet `alignAcousticPaced` am Stück, bevor es auf die Uhr schaut. */
+const FRAMES_PER_SLICE = 10;
+
+function prepare(reference: readonly RefWord[], audio: AcousticFrames, costs: AcousticCosts): { lattice: Lattice; intro: number } {
   // Vorspann, der nie als Fehler zählt: Isti'adha, Basmala (außer sie ist selbst der Soll-Text).
   const first = reference[0];
   const basmalaIsText = first !== undefined && first.surah === 1 && first.verse === 1;
@@ -358,32 +449,49 @@ export function alignAcoustic(
     starts.push(letters.length);
   }
   const k = intro.length;
-  if (reference.length === 0) return { words: [], extraWords: [], recitedCount: 0, correctCount: 0, spans: [] };
-  const trace = viterbi(
-    audio,
-    letters,
-    starts,
-    new Set([0, ISTIADHA.length, k]),
-    k,
-    basmalaIsText ? null : { from: ISTIADHA.length, to: k },
-    costs,
-    toEnd,
-  );
-  const status = trace.status.slice(k);
-  const spans = trace.spans.slice(k);
+  const startAt = new Set([0, ISTIADHA.length, k]);
+  const jump = basmalaIsText ? null : { from: ISTIADHA.length, to: k };
+  return { lattice: createLattice(audio, letters, starts, startAt, k, jump, costs), intro: k };
+}
+
+function finish(reference: readonly RefWord[], trace: Trace, intro: number): AcousticResult {
+  const status = trace.status.slice(intro);
   const words = reference.map((r, i) => ({ ...r, status: TO_STATUS[status[i]] }));
   return {
     words,
     extraWords: [],
     recitedCount: words.filter((x) => x.status !== 'pending').length,
     correctCount: words.filter((x) => x.status === 'correct').length,
-    spans,
+    spans: trace.spans.slice(intro),
   };
 }
 
+/** Vergleicht den Ton mit dem Soll-Text (Uthmani-Wörter, bleiben unverändert). */
+export function alignAcoustic(
+  reference: readonly RefWord[],
+  audio: AcousticFrames,
+  costs: AcousticCosts = DEFAULT_ACOUSTIC_COSTS,
+  /** Ausschnitt, der sicher bis zum letzten Soll-Wort reicht (zweiter Blick) */
+  toEnd = false,
+): AcousticResult {
+  const { lattice, intro } = prepare(reference, audio, costs);
+  forward(lattice, Infinity);
+  return finish(reference, readBack(lattice, toEnd), intro);
+}
+
+/** Wie `alignAcoustic`, gibt die Oberfläche zwischendurch aber immer wieder frei (lange Aufnahmen, Live). */
+export async function alignAcousticPaced(reference: readonly RefWord[], audio: AcousticFrames): Promise<AcousticResult> {
+  const { lattice, intro } = prepare(reference, audio, DEFAULT_ACOUSTIC_COSTS);
+  while (lattice.t <= audio.frames) {
+    forward(lattice, lattice.t + FRAMES_PER_SLICE);
+    await breathe();
+  }
+  return finish(reference, readBack(lattice, false), intro);
+}
+
 /**
- * Bis zu welchem Vers wird abgeglichen? Wie `pickVerseWindow`, aber nach gehörten Buchstaben
- * (`onsets`), weil es hier keine Wortzahl gibt. `verses[0]` = Wörter von Vers 1.
+ * Bis zu welchem Vers wird abgeglichen? Ganze Verse ab `startVerse`, bis 1,5 × so viele Buchstaben wie
+ * gehört (`onsets`, + 100 Puffer) abgedeckt sind. `verses[0]` = Wörter von Vers 1.
  */
 export function pickVerseWindowByLetters(
   verses: readonly (readonly string[])[],

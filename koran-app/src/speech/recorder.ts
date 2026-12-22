@@ -1,23 +1,19 @@
 /**
- * Aufnahme der Rezitation mit expo-audio.
+ * Aufnahme der Rezitation als WAV: 16 kHz, mono, 16 bit – genau das, was das Buchstaben-Modell braucht.
  *
- * iOS: AVAudioRecorder, WAV (LinearPCM), 16 kHz, mono, 16 bit, little-endian,
- * Ganzzahl – genau das Format, das whisper.cpp erwartet (keine Umrechnung nötig).
- *
- * Android: TODO – MediaRecorder kann kein WAV schreiben. Später entweder
- * `useAudioStream` + `startFileRecordingAsync({ format: 'wav' })` aus expo-audio
- * (liefert PCM-WAV; whisper.rn rechnet die Abtastrate selbst um) oder die eigene
- * Aufnahme von whisper.rn verwenden. Bis dahin wirft `start()` auf Android einen
- * deutschen Fehler.
+ * iOS: expo-audio (AVAudioRecorder). Android: eigenes Modul `quran-ear`, weil expo-audio dort
+ * kein WAV schreiben kann; die Mikrofon-Erlaubnis läuft auf beiden über expo-audio.
  *
  * expo-audio wird erst geladen, wenn die Spracherkennung unterstützt wird (in Jest
  * stürzt schon der Import ab; in Web/Expo Go ist Aufnehmen ohne Erkennung sinnlos).
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 
 import type { RecordingOptions } from 'expo-audio';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 
+import * as quranEar from '../../modules/quran-ear';
 import { setAllowHapticsDuringRecording } from '../../modules/recording-haptics';
 import { isSpeechSupported, unsupportedReason } from './support';
 
@@ -66,14 +62,12 @@ export interface RecitationRecorderOptions {
 export const MAX_RECORDING_MS = 5 * 60 * 1000;
 
 export const RECORDER_MESSAGES = {
-  androidNotYet:
-    'Die Aufnahme für die Prüfung ist auf Android noch nicht fertig. Lesen und Auswendiglernen ohne Prüfung gehen trotzdem.',
   startFailed:
     'Die Aufnahme konnte nicht gestartet werden. Bitte schließe andere Apps, die das Mikrofon nutzen, und versuche es erneut.',
   stopFailed: 'Die Aufnahme konnte nicht beendet werden. Bitte versuche es erneut.',
 } as const;
 
-/** iOS: WAV LinearPCM 16 kHz mono 16 bit little-endian, mit Pegelmessung. */
+/** Nur iOS: WAV LinearPCM 16 kHz mono 16 bit little-endian, mit Pegelmessung. */
 export const RECORDING_OPTIONS: RecordingOptions = {
   extension: '.wav',
   sampleRate: 16000,
@@ -89,7 +83,7 @@ export const RECORDING_OPTIONS: RecordingOptions = {
     linearPCMIsBigEndian: false,
     linearPCMIsFloat: false,
   },
-  // TODO(android): MediaRecorder liefert kein WAV – wird nicht benutzt, start() wirft vorher.
+  // Pflichtangaben für expo-audio; auf Android und im Web wird damit nie aufgenommen.
   android: {
     extension: '.m4a',
     outputFormat: 'mpeg4',
@@ -102,14 +96,14 @@ export const RECORDING_OPTIONS: RecordingOptions = {
   },
 };
 
-/** Pegel in dB (iOS: −160…0) → 0..1, linear zwischen −60 dB und 0 dB. */
+/** Pegel in dB (−160…0) → 0..1, linear zwischen −60 dB und 0 dB. */
 export function meteringToLevel(db: number | null | undefined): number {
   if (typeof db !== 'number' || !Number.isFinite(db)) return 0;
   const level = (db + 60) / 60;
   return Math.min(1, Math.max(0, level));
 }
 
-/** Öffnet die App-Einstellungen von iOS (dort kann das Mikrofon erlaubt werden). */
+/** Öffnet die Einstellungen der App (dort kann das Mikrofon erlaubt werden). */
 export function openAppSettings(): Promise<void> {
   return Linking.openSettings();
 }
@@ -155,27 +149,107 @@ async function resetAudioMode(): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// Echte Aufnahme (iOS-/Android-Build mit whisper.rn)
+// Aufnahmegerät je System
+// ---------------------------------------------------------------------------
+
+interface AudioSource {
+  /** Beginnt eine neue Datei. */
+  begin(): Promise<void>;
+  /** Beendet die Aufnahme; danach ist die Datei vollständig. */
+  end(): Promise<void>;
+  /** Datei der laufenden bzw. letzten Aufnahme. */
+  uri(): string | null;
+  /** Stand der laufenden Aufnahme, etwa alle 100 ms neu. */
+  state: { recording: boolean; durationMs: number; meteringDb?: number };
+}
+
+function useIosSource(active: boolean): AudioSource {
+  const audio = expoAudio();
+  const recorder = audio.useAudioRecorder(RECORDING_OPTIONS);
+  const recState = audio.useAudioRecorderState(recorder, active ? 100 : 1000);
+  const actions = useMemo(
+    () => ({
+      begin: async () => {
+        // iOS unterdrückt Haptik während einer Aufnahme, außer man erlaubt sie ausdrücklich.
+        setAllowHapticsDuringRecording(true);
+        await recorder.prepareToRecordAsync();
+        // forDuration als native Sicherung; der JS-Timer liefert die URI sauber aus.
+        recorder.record({ forDuration: MAX_RECORDING_MS / 1000 + 1 });
+      },
+      end: () => recorder.stop(),
+      uri: () => recorder.uri ?? null,
+    }),
+    [recorder],
+  );
+  return {
+    ...actions,
+    state: { recording: recState.isRecording, durationMs: recState.durationMillis ?? 0, meteringDb: recState.metering },
+  };
+}
+
+function useAndroidSource(active: boolean): AudioSource {
+  const [state, setState] = useState(quranEar.recordingState);
+  const uriRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!active) return undefined;
+    const timer = setInterval(() => setState(quranEar.recordingState()), 100);
+    return () => clearInterval(timer);
+  }, [active]);
+
+  const actions = useMemo(
+    () => ({
+      begin: async () => {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { File, Paths } = require('expo-file-system') as FileSystemModule;
+        const uri = new File(Paths.cache, `rezitation-${Date.now()}.wav`).uri;
+        await quranEar.startRecording(uri);
+        uriRef.current = uri;
+        setState(quranEar.recordingState());
+      },
+      end: () => quranEar.stopRecording(),
+      uri: () => uriRef.current,
+    }),
+    [],
+  );
+  return { ...actions, state };
+}
+
+/** Das System wechselt nicht zur Laufzeit → Hook-Reihenfolge bleibt stabil. */
+const useAudioSource = Platform.OS === 'android' ? useAndroidSource : useIosSource;
+
+/** Ohne das geht der Bildschirm nach kurzer Zeit aus; Android nimmt der App dann auch das Mikrofon weg. */
+const KEEP_AWAKE_TAG = 'rezitation';
+
+// ---------------------------------------------------------------------------
+// Echte Aufnahme (installierte App)
 // ---------------------------------------------------------------------------
 
 function useNativeRecitationRecorder(options?: RecitationRecorderOptions): RecitationRecorder {
   const audio = expoAudio();
-  const recorder = audio.useAudioRecorder(RECORDING_OPTIONS);
   const [status, setStatus] = useState<RecorderStatus>('idle');
   const [permission, setPermission] = useState<MicPermission>('unknown');
   const [lastUri, setLastUri] = useState<string | null>(null);
   const [autoStopped, setAutoStopped] = useState(false);
   const [recordingUri, setRecordingUri] = useState<string | null>(null);
-  const recState = audio.useAudioRecorderState(recorder, status === 'recording' ? 100 : 1000);
+  const recording = status === 'recording';
+  const { begin, end, uri: sourceUri, state: source } = useAudioSource(recording);
 
   const statusRef = useRef<RecorderStatus>('idle');
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seenRecordingRef = useRef(false);
   const pendingUriRef = useRef<string | null>(null);
   const lastUriRef = useRef<string | null>(null);
-  const onAutoStopRef = useRef(options?.onAutoStop);
-  onAutoStopRef.current = options?.onAutoStop;
   const mountedRef = useRef(true);
+  /** Von `start()` bis `stop()`/Verlassen des Bildschirms: Soll gerade aufgenommen werden? */
+  const wantedRef = useRef(false);
+  const startingRef = useRef<Promise<void> | null>(null);
+  const finishingRef = useRef<Promise<string | null> | null>(null);
+  const onAutoStop = options?.onAutoStop;
+  const onAutoStopRef = useRef(onAutoStop);
+  useLayoutEffect(() => {
+    onAutoStopRef.current = onAutoStop;
+  }, [onAutoStop]);
 
   const updateStatus = useCallback((next: RecorderStatus) => {
     statusRef.current = next;
@@ -188,6 +262,14 @@ function useNativeRecitationRecorder(options?: RecitationRecorderOptions): Recit
       timerRef.current = null;
     }
   }, []);
+
+  useEffect(() => {
+    if (!recording) return undefined;
+    activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => undefined);
+    return () => {
+      deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => undefined);
+    };
+  }, [recording]);
 
   // Erlaubnis beim Start einmal abfragen (ohne Dialog).
   useEffect(() => {
@@ -204,25 +286,23 @@ function useNativeRecitationRecorder(options?: RecitationRecorderOptions): Recit
     };
   }, [audio]);
 
-  /** Gemeinsamer Stopp-Pfad für Knopf, 5-Minuten-Grenze und Unterbrechung. */
-  const finish = useCallback(
+  const finishNow = useCallback(
     async (reason: 'manual' | 'auto'): Promise<string | null> => {
-      if (statusRef.current !== 'recording') return null;
       updateStatus('stopping');
       clearTimer();
       if (mountedRef.current) setRecordingUri(null);
       let uri: string | null = null;
       try {
-        await recorder.stop();
-        uri = recorder.uri ?? null;
+        await end();
+        uri = sourceUri();
       } catch (error) {
-        uri = recorder.uri ?? null;
+        uri = sourceUri();
         if (reason === 'manual' && !uri) {
           await resetAudioMode();
           updateStatus('idle');
           throw new Error(RECORDER_MESSAGES.stopFailed);
         }
-        if (__DEV__) console.warn('[speech] recorder.stop fehlgeschlagen', error);
+        if (__DEV__) console.warn('[speech] Aufnahme-Stopp fehlgeschlagen', error);
       }
       await resetAudioMode();
       seenRecordingRef.current = false;
@@ -232,26 +312,32 @@ function useNativeRecitationRecorder(options?: RecitationRecorderOptions): Recit
         setAutoStopped(reason === 'auto');
       }
       updateStatus('idle');
-      if (reason === 'auto') {
+      // Kam währenddessen `stop()`, liefert das die Datei aus.
+      if (reason === 'auto' && wantedRef.current) {
         pendingUriRef.current = uri;
         onAutoStopRef.current?.(uri);
       }
       return uri;
     },
-    [recorder, clearTimer, updateStatus],
+    [end, sourceUri, clearTimer, updateStatus],
   );
 
-  const start = useCallback(async (): Promise<void> => {
-    if (Platform.OS === 'android') {
-      // TODO(android): WAV-Aufnahme über useAudioStream oder whisper.rn einbauen.
-      throw new Error(RECORDER_MESSAGES.androidNotYet);
-    }
-    if (statusRef.current !== 'idle') return;
+  /** Gemeinsamer Stopp-Pfad für Knopf, 5-Minuten-Grenze und Unterbrechung. */
+  const finish = useCallback(
+    (reason: 'manual' | 'auto'): Promise<string | null> => {
+      finishingRef.current ??= finishNow(reason).finally(() => {
+        finishingRef.current = null;
+      });
+      return finishingRef.current;
+    },
+    [finishNow],
+  );
 
+  const startNow = useCallback(async (): Promise<void> => {
     const response = await audio.requestRecordingPermissionsAsync();
     const mapped = mapPermission(response);
     setPermission(mapped === 'unknown' ? 'denied' : mapped);
-    if (!response.granted) return;
+    if (!response.granted || !wantedRef.current) return;
 
     // Die vorige Aufnahme wird nicht mehr gebraucht → vom Gerät löschen.
     deleteRecording(lastUriRef.current);
@@ -262,66 +348,78 @@ function useNativeRecitationRecorder(options?: RecitationRecorderOptions): Recit
     try {
       // .playAndRecord: der sanfte Fehler-Ton darf während der Aufnahme mitspielen.
       await audio.setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-      // iOS unterdrückt Haptik während einer Aufnahme, außer man erlaubt sie ausdrücklich.
-      setAllowHapticsDuringRecording(true);
-      await recorder.prepareToRecordAsync();
-      // forDuration als native Sicherung; der JS-Timer liefert die URI sauber aus.
-      recorder.record({ forDuration: MAX_RECORDING_MS / 1000 + 1 });
+      await begin();
     } catch (error) {
       if (__DEV__) console.warn('[speech] Aufnahme-Start fehlgeschlagen', error);
       await resetAudioMode();
       updateStatus('idle');
       throw new Error(RECORDER_MESSAGES.startFailed);
     }
+    if (!wantedRef.current) {
+      await end().catch(() => undefined);
+      deleteRecording(sourceUri());
+      await resetAudioMode();
+      return;
+    }
     updateStatus('recording');
-    setRecordingUri(recorder.uri ?? null);
+    setRecordingUri(sourceUri());
     clearTimer();
     timerRef.current = setTimeout(() => {
       void finish('auto');
     }, MAX_RECORDING_MS);
-  }, [audio, recorder, finish, clearTimer, updateStatus]);
+  }, [audio, begin, end, sourceUri, finish, clearTimer, updateStatus]);
+
+  const start = useCallback((): Promise<void> => {
+    if (statusRef.current !== 'idle') return Promise.resolve();
+    wantedRef.current = true;
+    startingRef.current ??= startNow().finally(() => {
+      startingRef.current = null;
+    });
+    return startingRef.current;
+  }, [startNow]);
 
   const stop = useCallback(async (): Promise<string | null> => {
-    if (statusRef.current === 'recording') return finish('manual');
+    wantedRef.current = false;
+    if (statusRef.current !== 'idle') return finish('manual');
     // Nach automatischem Stopp: die fertige Aufnahme einmalig ausliefern.
     const pending = pendingUriRef.current;
     pendingUriRef.current = null;
     return pending;
   }, [finish]);
 
-  // Unterbrechung erkennen (Anruf, Siri, Medien-Reset): Recorder läuft nicht mehr,
+  // Unterbrechung erkennen (Anruf, Siri, App im Hintergrund): Das Gerät nimmt nicht mehr auf,
   // obwohl wir "recording" sind → wie automatischer Stopp behandeln.
   useEffect(() => {
     if (status !== 'recording') return;
-    if (recState.isRecording) {
+    if (source.recording) {
       seenRecordingRef.current = true;
     } else if (seenRecordingRef.current) {
       void finish('auto');
     }
-  }, [status, recState.isRecording, finish]);
+  }, [status, source.recording, finish]);
 
-  // Beim Verlassen des Bildschirms: Aufnahme beenden, Audio-Modus zurücksetzen.
+  // Beim Verlassen des Bildschirms: Aufnahme beenden und löschen, Audio-Modus zurücksetzen.
   useEffect(() => {
     return () => {
       mountedRef.current = false;
+      wantedRef.current = false;
       clearTimer();
       if (statusRef.current === 'recording') {
         statusRef.current = 'idle';
-        recorder
-          .stop()
+        end()
           .catch(() => undefined)
           .finally(() => {
+            deleteRecording(sourceUri());
             void resetAudioMode();
           });
       }
     };
-  }, [recorder, clearTimer]);
+  }, [end, sourceUri, clearTimer]);
 
-  const recording = status === 'recording';
   return {
     status,
-    durationMs: recording ? Math.max(0, recState.durationMillis ?? 0) : 0,
-    level: recording ? meteringToLevel(recState.metering) : 0,
+    durationMs: recording ? Math.max(0, source.durationMs) : 0,
+    level: recording ? meteringToLevel(source.meteringDb) : 0,
     permission,
     start,
     stop,

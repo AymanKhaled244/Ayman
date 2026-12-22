@@ -4,9 +4,9 @@
  * eine WAV-Datei wird als Mikrofon eingespielt, die Seite nimmt auf, erkennt im Browser
  * (WebAssembly) und wertet aus. Ausgabe: Ergebnis als JSON, optional ein Bildschirmfoto.
  *
- *   node e2e.mjs <url> <wav> <sure> <vers> [neu|turbo|small] [screenshot.png]
+ *   node e2e.mjs <url> <wav> <sure> <vers> [screenshot.png]
  *   z. B. node serve.mjs 7862 <modell-ordner> &
- *         node e2e.mjs "http://127.0.0.1:7862/?modellquelle=lokal" clip.wav 1 2 small
+ *         node e2e.mjs "http://127.0.0.1:7862/?modellquelle=lokal" clip.wav 1 2
  *
  * IFRAME=1: wie Safari auf huggingface.co – Seite steckt in einem fremden iframe und
  * JEDE nachgeladene Datei des Space wird blockiert (dort 401).
@@ -24,9 +24,9 @@ try {
   playwright = require('/opt/node-tools/node_modules/playwright');
 }
 
-const [urlArg, wav, surah, verse, model = 'neu', shot] = process.argv.slice(2);
+const [urlArg, wav, surah, verse, shot] = process.argv.slice(2);
 if (!urlArg || !wav || !surah || !verse) {
-  console.error('Aufruf: node e2e.mjs <url> <wav> <sure> <vers> [neu|turbo|small] [screenshot.png]');
+  console.error('Aufruf: node e2e.mjs <url> <wav> <sure> <vers> [screenshot.png]');
   process.exit(1);
 }
 const seconds = Number(
@@ -35,7 +35,6 @@ const seconds = Number(
 const url = new URL(urlArg);
 url.searchParams.set('sure', surah);
 url.searchParams.set('vers', verse);
-url.searchParams.set('modell', model);
 if (process.env.HF_SIGN) url.searchParams.set('__sign', process.env.HF_SIGN);
 
 const proxy = process.env.HTTPS_PROXY && !/^(127\.0\.0\.1|localhost)$/.test(url.hostname)
@@ -80,7 +79,6 @@ if (process.env.IFRAME === '1') {
   }
   view = page.frame('space');
 } else await page.goto(url.href, { waitUntil: 'load' });
-const isolated = await view.evaluate(() => self.crossOriginIsolated);
 const loadBtn = view.locator('#model-load');
 await view.waitForFunction(() => {
   const s = document.querySelector('#model-status')?.textContent ?? '';
@@ -99,7 +97,7 @@ const job = await view.evaluate(() => {
   return { ...j, result: j.result ? { correctCount: j.result.correctCount, recitedCount: j.result.recitedCount, statuses: j.result.words.map((w) => `${w.verse}:${w.wordIndex}=${w.status}${w.heard ? '(' + w.heard + ')' : ''}`).filter((s) => !s.includes('pending')) } : undefined };
 });
 const title = await view.locator('.r-title, .gate h2').first().textContent().catch(() => null);
-console.log(JSON.stringify({ isolated, modelStatus, modelReadySeconds: modelReady, title, job }, null, 2));
+console.log(JSON.stringify({ modelStatus, modelReadySeconds: modelReady, title, job }, null, 2));
 if (shot) {
   await view.locator('.r-title').first().evaluate((el) => el.closest('.dock').scrollIntoView({ block: 'end' })).catch(() => {});
   // Ergebnis-Karte und markierte Verse gemeinsam zeigen

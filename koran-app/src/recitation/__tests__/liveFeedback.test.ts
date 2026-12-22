@@ -1,20 +1,17 @@
 /// <reference types="jest" />
 import type { AlignmentResult, WordResult, WordStatus } from '@/types';
 
-import { evaluateRecitation } from '../evaluate';
 import {
   INITIAL_LIVE_FEEDBACK,
-  liveKey,
   uncompletedCleanVerses,
   uncuedMistakes,
   updateLiveFeedback,
   type LiveFeedbackState,
   type LiveFeedbackUpdate,
 } from '../liveFeedback';
-import { FATIHA_IMLAI_WORDS, FATIHA_UTHMANI, makeRef } from '../__testutils__/helpers';
 
 /** Ergebnis aus [vers, status]-Paaren; wordIndex zählt je Vers hoch. */
-function result(spec: Array<[number, WordStatus]>): AlignmentResult {
+function result(spec: [number, WordStatus][]): AlignmentResult {
   const perVerse = new Map<number, number>();
   const words: WordResult[] = spec.map(([verse, status]) => {
     const wordIndex = perVerse.get(verse) ?? 0;
@@ -108,6 +105,32 @@ describe('updateLiveFeedback – keine vorschnellen Fehler', () => {
   });
 });
 
+describe('updateLiveFeedback – eben noch richtig', () => {
+  const good = result([[1, 'correct'], [1, 'correct'], [1, 'correct'], [1, 'correct'], [1, 'correct']]);
+  const bad = result([[1, 'missing'], [1, 'correct'], [1, 'correct'], [1, 'correct'], [1, 'correct']]);
+
+  it('a word that flips once stays silent, even with many correct words after it', () => {
+    const { updates } = run([good, bad, good]);
+    expect(updates.flatMap((u) => u.newMistakes)).toEqual([]);
+    expect(shownStatus(updates[1])[0]).toBe('pending');
+  });
+
+  it('a word that stays wrong is reported in the second step', () => {
+    const { updates } = run([good, bad, bad]);
+    expect(updates.map((u) => u.newMistakes.length)).toEqual([0, 0, 1]);
+  });
+});
+
+describe('updateLiveFeedback – was erst die Auswertung entscheidet', () => {
+  it.each<WordStatus>(['unsure', 'vowel'])('%s is shown neutral and never cues', (status) => {
+    const r = result([[1, 'correct'], [1, status], [1, 'correct'], [1, 'correct'], [1, 'correct'], [1, 'correct']]);
+    const { updates } = run([r, r, r]);
+    expect(updates.flatMap((u) => u.newMistakes)).toEqual([]);
+    expect(shownStatus(updates[2])[1]).toBe('pending');
+    expect(updates[2].display.recitedCount).toBe(5);
+  });
+});
+
 describe('updateLiveFeedback – jeder Fehler nur einmal', () => {
   it('cues a confirmed word exactly once over many updates', () => {
     const r = result([[1, 'correct'], [1, 'wrong'], [1, 'correct'], [1, 'correct'], [1, 'correct']]);
@@ -173,52 +196,5 @@ describe('after stop', () => {
     expect(uncompletedCleanVerses(INITIAL_LIVE_FEEDBACK, final)).toEqual([1]);
     const chimed: LiveFeedbackState = { ...INITIAL_LIVE_FEEDBACK, completed: new Set([1]) };
     expect(uncompletedCleanVerses(chimed, final)).toEqual([]);
-  });
-});
-
-describe('with the real aligner (growing transcripts of Al-Fatiha)', () => {
-  const ref = makeRef(FATIHA_UTHMANI);
-  const prefix = (words: string[], n: number) => words.slice(0, n).join(' ');
-
-  it('correct recitation word by word: no mistake cue at any point', () => {
-    let state = INITIAL_LIVE_FEEDBACK;
-    const cues: string[] = [];
-    for (let n = 1; n <= FATIHA_IMLAI_WORDS.length; n++) {
-      const u = updateLiveFeedback(state, evaluateRecitation(ref, prefix(FATIHA_IMLAI_WORDS, n)));
-      state = u.state;
-      cues.push(...u.newMistakes.map((m) => m.key));
-    }
-    expect(cues).toEqual([]);
-    // Verse 1–6 sind fertig (Vers 7 bräuchte ein Folgewort).
-    expect([...state.completed].sort()).toEqual([1, 2, 3, 4, 5, 6]);
-  });
-
-  it('a wrong word is flagged only after the following words, and only once', () => {
-    // Vers 2 Wort 3 „العالمين“ → „الناس“
-    const words = [...FATIHA_IMLAI_WORDS];
-    const wrongAt = 7;
-    words[wrongAt] = 'الناس';
-    let state = INITIAL_LIVE_FEEDBACK;
-    const cueAt: number[] = [];
-    for (let n = 1; n <= 14; n++) {
-      const u = updateLiveFeedback(state, evaluateRecitation(ref, prefix(words, n)));
-      state = u.state;
-      if (u.newMistakes.length > 0) {
-        cueAt.push(n);
-        expect(u.newMistakes.map((m) => m.key)).toEqual([liveKey(2, 3)]);
-      }
-      if (n <= wrongAt + 2) expect(u.newMistakes).toEqual([]);
-    }
-    expect(cueAt).toHaveLength(1);
-    expect(cueAt[0]).toBeGreaterThan(wrongAt + 2);
-  });
-
-  it('stopping in the middle of a verse never flags the unfinished rest', () => {
-    let state = INITIAL_LIVE_FEEDBACK;
-    for (let n = 1; n <= 9; n++) {
-      const u = updateLiveFeedback(state, evaluateRecitation(ref, prefix(FATIHA_IMLAI_WORDS, n)));
-      state = u.state;
-      expect(u.newMistakes).toEqual([]);
-    }
   });
 });

@@ -11,8 +11,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&family=Noto+Kufi+Arabic:wght@600&display=swap">
   <link rel="stylesheet" href="style.css">
-  <script src="logic.js" defer></script>
-  <script src="app.js" defer></script>
 </head>
 <body>
   <div class="sky" aria-hidden="true"><div class="sun"></div></div>
@@ -21,7 +19,7 @@
     <header class="head">
       <span class="pill">Testseite</span>
       <h1>Koran-App testen</h1>
-      <p class="sub">Rezitiere einen Vers und schau, ob die Spracherkennung richtig zuhört – „Neu“ ist der neue Versuch, „Genau“ und „Schnell“ sind die bisherige Erkennung der App.</p>
+      <p class="sub">Rezitiere einen Vers und schau, ob die Spracherkennung richtig zuhört.</p>
     </header>
 
     <section class="notice" role="note">
@@ -29,9 +27,9 @@
       <p>Testseite: Die Erkennung läuft direkt hier im Browser auf deinem Gerät – die Aufnahme verlässt das Gerät nicht und wird nach der Auswertung verworfen. Genau so arbeitet auch die echte App.</p>
     </section>
 
-    <section class="notice warn" id="frame-hint" hidden>
+    <section class="notice warn">
       <svg class="notice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.3v.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
-      <p id="frame-text">Lass die Seite offen, bis das Ergebnis da ist. „Genau“ und „Schnell“ sind hier sehr langsam, weil nur ein Rechenkern arbeitet.</p>
+      <p>Lass die Seite offen, bis das Ergebnis da ist.</p>
     </section>
 
     <section class="card setup">
@@ -52,12 +50,7 @@
         </div>
       </div>
       <div class="field">
-        <span class="label" id="model-label">Sprachmodell</span>
-        <div class="segmented" role="radiogroup" aria-labelledby="model-label">
-          <button type="button" role="radio" class="seg" data-model="neu" aria-checked="true">Neu <small>173 MB</small></button>
-          <button type="button" role="radio" class="seg" data-model="turbo" aria-checked="false">Genau <small>Turbo</small></button>
-          <button type="button" role="radio" class="seg" data-model="small" aria-checked="false">Schnell <small>Small</small></button>
-        </div>
+        <span class="label">Sprachmodell</span>
         <div class="model-row">
           <p class="model-status" id="model-status" aria-live="polite">Prüfe Sprachmodell …</p>
           <button type="button" class="small-btn" id="model-load" hidden>Laden</button>
@@ -84,8 +77,8 @@
 
     <footer class="foot">
       <p>Koran-Text: <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil-Projekt</a> (Uthmani 1.1), Lizenz CC BY 3.0, unverändert angezeigt.</p>
-      <p>Erkennung „Neu“: <a href="https://huggingface.co/mrmuminov/quran-fastconformer-ctc-ar" target="_blank" rel="noopener" lang="en">quran-fastconformer-ctc-ar</a> von mrmuminov, aufbauend auf <span lang="en">stt_ar_fastconformer_hybrid_large_pcd_v1.0</span> von NVIDIA, beide CC BY 4.0, unverändert; gerechnet mit ONNX Runtime (MIT).</p>
-      <p>Erkennung „Genau“ und „Schnell“: whisper.cpp mit den Koran-Modellen der App (<span lang="en">baristiran/whisper-turbo-quran</span> und <span lang="en">deepdml/whisper-small-ar-quran-mix-norm</span>, Apache-2.0). Schriften: Amiri Quran, Figtree, Bricolage Grotesque, Noto Kufi Arabic (SIL OFL).</p>
+      <p>Erkennung: <a href="https://huggingface.co/mrmuminov/quran-fastconformer-ctc-ar" target="_blank" rel="noopener" lang="en">quran-fastconformer-ctc-ar</a> von mrmuminov, aufbauend auf <span lang="en">stt_ar_fastconformer_hybrid_large_pcd_v1.0</span> von NVIDIA, beide CC BY 4.0, unverändert; gerechnet mit ONNX Runtime (MIT).</p>
+      <p>Schriften: Amiri Quran, Figtree, Bricolage Grotesque, Noto Kufi Arabic (SIL OFL).</p>
       <p class="build" id="build"></p>
     </footer>
   </main>
@@ -116,7 +109,7 @@
       <span class="spinner" aria-hidden="true"></span>
       <div>
         <p class="busy-title">Wird ausgewertet …</p>
-        <p class="busy-note" data-note></p>
+        <p class="busy-note">Das dauert meist nur ein paar Sekunden, bei langen Aufnahmen etwas länger.</p>
         <p class="busy-progress" data-progress></p>
       </div>
     </div>

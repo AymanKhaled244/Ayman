@@ -51,7 +51,7 @@ export const MESSAGES = {
   hashMismatch:
     'Die heruntergeladene Datei ist beschädigt (Prüfsumme stimmt nicht). Sie wurde gelöscht – bitte versuche es erneut.',
   diskSpace: (neededMb: number) =>
-    `Nicht genug freier Speicher auf dem iPhone. Für das Sprachmodell werden etwa ${neededMb} MB benötigt. Bitte schaffe Platz und versuche es erneut.`,
+    `Nicht genug freier Speicher auf dem Handy. Für das Sprachmodell werden etwa ${neededMb} MB benötigt. Bitte schaffe Platz und versuche es erneut.`,
   storage:
     'Das Sprachmodell konnte nicht gespeichert werden. Bitte starte die App neu und versuche es erneut.',
 } as const;

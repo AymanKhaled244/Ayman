@@ -1,7 +1,7 @@
 {
   "name": "koran-test-space",
   "private": true,
-  "description": "Gratis-Testseite (Hugging Face Space) für die Koran-Erkennung – gleiche Modelle und gleicher Abgleich wie die App",
+  "description": "Gratis-Testseite (Hugging Face Space) für die Koran-Erkennung – gleiches Modell und gleicher Abgleich wie die App",
   "scripts": {
     "build": "node build.mjs",
     "deploy": "node build.mjs && python3 deploy.py",

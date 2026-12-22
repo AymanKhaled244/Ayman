@@ -1,5 +1,4 @@
-import type { ModelSpec } from '../modelConfig';
-import { MODEL, MODELS } from '../modelConfig';
+import { MODEL, type ModelSpec } from '../modelConfig';
 import {
   decideModelState,
   downloadProgress,
@@ -13,12 +12,12 @@ import {
 
 const SHA = 'a'.repeat(64);
 const PUBLISHED: ModelSpec = {
-  fileName: 'quran-whisper-v1.bin',
-  url: 'https://github.com/example/releases/download/v1/quran-whisper-v1.bin',
-  sizeBytes: 147_964_211,
+  fileName: 'quran-letters-v1.onnx',
+  url: 'https://github.com/example/releases/download/v1/quran-letters-v1.onnx',
+  sizeBytes: 173_847_393,
   sha256: SHA,
   displayName: 'Test',
-  license: 'Apache-2.0',
+  license: 'CC BY 4.0',
   sourceUrl: 'https://huggingface.co/x',
   credit: 'Test',
 };
@@ -45,12 +44,9 @@ describe('isModelPublished', () => {
     expect(isModelPublished(UNPUBLISHED)).toBe(false);
   });
 
-  it('die echten Modelle sind veröffentlicht (Hugging Face)', () => {
+  it('das echte Modell ist veröffentlicht, in einer festen Version (sonst passt die Prüfsumme eines Tages nicht mehr)', () => {
     expect(isModelPublished(MODEL)).toBe(true);
-    for (const m of Object.values(MODELS)) {
-      expect(isModelPublished(m)).toBe(true);
-      expect(m.url).toBe(`https://huggingface.co/KoranApp/koran-app-models/resolve/main/${m.fileName}`);
-    }
+    expect(MODEL.url).toMatch(/^https:\/\/huggingface\.co\/.+\/resolve\/[0-9a-f]{40}\/.+\.onnx$/);
   });
 
   it('vollständige Konfiguration gilt als veröffentlicht', () => {

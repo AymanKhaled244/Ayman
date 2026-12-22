@@ -361,7 +361,7 @@ const styles = StyleSheet.create({
   mistakeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 44,
+    minHeight: 48,
   },
   speaker: {
     width: 32,

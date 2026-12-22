@@ -9,11 +9,12 @@ type Scenario =
   | { kind: 'size'; size: number }
   | { kind: 'hash'; sha: string }
   | { kind: 'network'; partial?: number }
-  | { kind: 'paused' };
+  | { kind: 'paused' }
+  | { kind: 'hangs' };
 
 const SHA = 'c'.repeat(64);
 const SIZE = 1000;
-const NAME = 'quran-whisper-test.bin';
+const NAME = 'quran-letters-test.onnx';
 const DIR = 'file:///docs/models';
 const FINAL = `${DIR}/${NAME}`;
 const TEMP = `${FINAL}.download`;
@@ -75,6 +76,7 @@ class MockFile {
         downloadsStarted++;
         opts.onProgress?.({ bytesWritten: SIZE / 2, totalBytes: SIZE });
         await new Promise((r) => setTimeout(r, 5));
+        if (scenario.kind === 'hangs') return new Promise(() => undefined);
         if (cancelled) throw new Error('AbortError');
         switch (scenario.kind) {
           case 'network':
@@ -131,15 +133,15 @@ jest.mock('../support', () => ({
   isSpeechSupported: () => true,
   unsupportedReason: () => '',
 }));
-jest.mock('../whisper', () => ({ releaseWhisper: jest.fn(async () => undefined) }));
+jest.mock('../letterModel', () => ({ releaseModel: jest.fn(async () => undefined) }));
 jest.mock('../modelConfig', () => ({
   MODEL: {
-    fileName: 'quran-whisper-test.bin',
-    url: 'https://example.com/quran-whisper-test.bin',
+    fileName: 'quran-letters-test.onnx',
+    url: 'https://example.com/quran-letters-test.onnx',
     sizeBytes: 1000,
     sha256: 'c'.repeat(64),
     displayName: 'Test',
-    license: 'Apache-2.0',
+    license: 'CC BY 4.0',
     sourceUrl: 'https://example.com',
   },
 }));
@@ -228,6 +230,19 @@ describe('downloadModel', () => {
     model.cancelDownload();
     await expect(pending).resolves.toEqual({ kind: 'missing' });
     expect(files.size).toBe(0);
+  });
+});
+
+describe('Abbrechen auf Android', () => {
+  it('cancelDownload beendet auch einen Download, der sich nie mehr meldet; danach geht es neu', async () => {
+    scenario = { kind: 'hangs' };
+    const pending = model.downloadModel(() => undefined);
+    await new Promise((r) => setTimeout(r, 20));
+    model.cancelDownload();
+    await expect(pending).resolves.toEqual({ kind: 'missing' });
+
+    scenario = { kind: 'ok' };
+    await expect(model.downloadModel(() => undefined)).resolves.toEqual({ kind: 'ready', path: FINAL });
   });
 });
 

@@ -80,7 +80,7 @@ export default function SurahListScreen() {
             onBlur={() => setFocused(false)}
             selectionColor={t.colors.accent}
             cursorColor={t.colors.accent}
-            placeholder="Sure suchen – Name oder Nummer"
+            placeholder="Name oder Nummer suchen"
             placeholderTextColor={t.colors.inkMuted}
             style={[t.type.body, styles.searchInput, webNoOutline, { color: t.colors.ink }]}
             autoCorrect={false}
@@ -242,10 +242,15 @@ function FeatureCard({ surah, subtitle, progress, action, accessibilityLabel, on
       <View style={[styles.featureTop, { gap: t.space.sm + 2 }]} accessible accessibilityLabel={`${surah.nameTransliterated}. ${subtitle}`}>
         <NumberTile number={surah.number} size={52} />
         <View style={styles.flex}>
-          <Text style={[t.type.title3, { color: t.colors.ink }]} maxFontSizeMultiplier={1.5} numberOfLines={1}>
+          <Text
+            style={[t.type.title3, { color: t.colors.ink }]}
+            maxFontSizeMultiplier={1.2}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}>
             {surah.nameTransliterated}
           </Text>
-          <Text style={[t.type.subhead, { color: t.colors.inkMuted, marginTop: 2 }]} maxFontSizeMultiplier={1.5} numberOfLines={2}>
+          <Text style={[t.type.subhead, { color: t.colors.inkMuted, marginTop: 2 }]} maxFontSizeMultiplier={1.5} numberOfLines={3}>
             {subtitle}
           </Text>
         </View>

@@ -13,7 +13,7 @@ export type SessionState =
   | { phase: 'starting' }
   | { phase: 'recording'; live?: LiveView }
   | { phase: 'transcribing'; live?: LiveView }
-  | { phase: 'result'; result: AlignmentResult; transcript: string; startVerse: number }
+  | { phase: 'result'; result: AlignmentResult; startVerse: number }
   | { phase: 'empty' }
   | { phase: 'permission' }
   | { phase: 'error'; message: string };
@@ -34,7 +34,7 @@ export type SessionAction =
   | { type: 'PERMISSION_DENIED' }
   | { type: 'STOP' }
   | { type: 'LIVE'; live: LiveView }
-  | { type: 'RESULT'; result: AlignmentResult; transcript: string; startVerse: number }
+  | { type: 'RESULT'; result: AlignmentResult; startVerse: number }
   | { type: 'EMPTY' }
   | { type: 'FAIL'; message: string }
   | { type: 'RESET' };
@@ -59,12 +59,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
     case 'RESULT':
       if (state.phase !== 'transcribing') return state;
       if (action.result.recitedCount === 0) return { phase: 'empty' };
-      return {
-        phase: 'result',
-        result: action.result,
-        transcript: action.transcript,
-        startVerse: action.startVerse,
-      };
+      return { phase: 'result', result: action.result, startVerse: action.startVerse };
     case 'EMPTY':
       return state.phase === 'transcribing' ? { phase: 'empty' } : state;
     case 'FAIL':
@@ -169,29 +164,6 @@ export function nextStartVerse(result: AlignmentResult, lastVerseOfSurah: number
   if (firstPending !== null) return firstPending;
   if (maxVerse === 0) return null;
   return maxVerse < lastVerseOfSurah ? maxVerse + 1 : null;
-}
-
-/**
- * Bis zu welchem Vers wird abgeglichen? Ganze Verse ab `startVerse`, bis mindestens
- * 1,5 × so viele Soll-Wörter wie gehört (+30 Puffer) abgedeckt sind. Hält den Abgleich
- * bei langen Suren schnell, ohne den rezitierten Bereich abzuschneiden.
- * `verseWordCounts[0]` = Wortanzahl von Vers 1.
- */
-export function pickVerseWindow(
-  verseWordCounts: readonly number[],
-  startVerse: number,
-  hypothesisWordCount: number,
-): number {
-  const last = verseWordCounts.length;
-  if (last === 0) return startVerse;
-  const start = Math.min(Math.max(1, startVerse), last);
-  const needed = Math.ceil(Math.max(0, hypothesisWordCount) * 1.5) + 30;
-  let total = 0;
-  for (let v = start; v <= last; v++) {
-    total += verseWordCounts[v - 1] ?? 0;
-    if (total >= needed) return v;
-  }
-  return last;
 }
 
 // ---------------------------------------------------------------------------

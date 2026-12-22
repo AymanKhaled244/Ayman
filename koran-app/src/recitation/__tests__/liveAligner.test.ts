@@ -1,0 +1,133 @@
+/** Live-Rückmeldung mit den echten Test-Aufnahmen: Die Buchstaben-Wahrscheinlichkeiten kommen stückweise an. */
+import { getRefWords } from '@/quran';
+
+import { readFrames, RECORDINGS, type Recording } from '../acoustic/__testutils__/recordings';
+import { foldPosteriors, type AcousticFrames } from '../acoustic/alignAcoustic';
+import { CTC_BLANK, CTC_CHARS, CTC_VOCAB_SIZE } from '../acoustic/vocab';
+import { LiveAligner } from '../liveAligner';
+import { INITIAL_LIVE_FEEDBACK, updateLiveFeedback } from '../liveFeedback';
+
+/** 2,5 s neuer Ton je Schritt, nach spätestens 14 s wird festgeschrieben (wie LiveTranscriber). */
+const STEP = 62;
+const MAX_TAIL = 350;
+
+interface Run {
+  /** Wörter, für die ein Fehler-Ton kam */
+  cues: string[];
+  /** Schritt für Schritt: zuletzt richtig gehörtes Wort und alle roten Wörter */
+  steps: { lastCorrect: number; red: number[] }[];
+}
+
+async function live(recording: Recording): Promise<Run> {
+  const aligner = new LiveAligner(recording.surah, recording.from);
+  let state = INITIAL_LIVE_FEEDBACK;
+  const out: Run = { cues: [], steps: [] };
+  const step = async (tail: AcousticFrames | null): Promise<void> => {
+    const result = await aligner.align(tail);
+    if (result.correctCount === 0) return;
+    const update = updateLiveFeedback(state, result);
+    state = update.state;
+    out.cues.push(...update.newMistakes.map((m) => m.key));
+    const { words } = update.display;
+    out.steps.push({
+      lastCorrect: words.findLastIndex((w) => w.status === 'correct'),
+      red: words.flatMap((w, i) => (w.status === 'wrong' || w.status === 'missing' ? [i] : [])),
+    });
+  };
+  for (const part of recording.parts) {
+    const { frames, logProbs } = readFrames(part.heard);
+    const slice = (from: number, to: number) => foldPosteriors(logProbs.subarray(from * CTC_VOCAB_SIZE, to * CTC_VOCAB_SIZE), to - from);
+    let start = 0;
+    for (let end = STEP; ; end += STEP) {
+      const last = end >= frames;
+      await step(slice(start, Math.min(end, frames)));
+      if (last || end - start >= MAX_TAIL) {
+        aligner.commit(slice(start, Math.min(end, frames)), !last);
+        start = end;
+      }
+      if (last) break;
+    }
+  }
+  return out;
+}
+
+describe('LiveAligner mit echten Aufnahmen', () => {
+  it('richtige Aufnahme: kein Wort wird live falsch rot (7:13 ist ein echter Versprecher)', async () => {
+    const { cues, steps } = await live(RECORDINGS.correct);
+    expect(cues.filter((key) => key !== '7:13')).toEqual([]);
+    expect(steps.length).toBeGreaterThan(50);
+    // Am Ende ist trotz Festschreiben alles da: 115 Wörter bis Vers 11.
+    expect(steps[steps.length - 1].lastCorrect).toBe(getRefWords(31, 1, 11).length - 1);
+  });
+
+  it('Aufnahme mit Fehlern: yuminuna statt yuqimuna (4:1) und der ausgelassene Vers 6 fallen auf', async () => {
+    const { cues } = await live(RECORDINGS.mistakes);
+    expect(cues).toContain('4:1');
+    expect(cues).toContain('6:0');
+    expect(cues.every((key) => /^(2:0|4:1|4:2|4:8|6:\d+|7:13|10:9|10:11)$/.test(key))).toBe(true);
+  });
+
+  it.each(Object.keys(RECORDINGS) as (keyof typeof RECORDINGS)[])(
+    '%s: rot wird nur, was schon mindestens zwei richtige Wörter zurückliegt (danach bleibt es rot)',
+    async (name) => {
+      const { steps } = await live(RECORDINGS[name]);
+      const seen = new Set<number>();
+      for (const { lastCorrect, red } of steps) {
+        for (const i of red) if (!seen.has(i)) expect(i).toBeLessThan(lastCorrect - 1);
+        red.forEach((i) => seen.add(i));
+      }
+    },
+  );
+});
+
+describe('LiveAligner: Aufwand und Schnittstellen', () => {
+  /** Künstlicher Ton: jeder Buchstabe 2 Rahmen, danach 1 Rahmen Leerlauf. */
+  const speak = (words: readonly string[]): AcousticFrames => {
+    const outputs: number[] = [];
+    for (const word of words) {
+      for (const ch of word) {
+        const v = CTC_CHARS.indexOf(ch);
+        if (v > 0) outputs.push(v, v, CTC_BLANK);
+      }
+      outputs.push(0, CTC_BLANK);
+    }
+    const p = new Float32Array(outputs.length * CTC_VOCAB_SIZE).fill(Math.log(1e-5));
+    outputs.forEach((v, t) => (p[t * CTC_VOCAB_SIZE + v] = 0));
+    return foldPosteriors(p, outputs.length);
+  };
+  const reference = getRefWords(2, 1, 40);
+  const text = reference.map((w) => w.display);
+
+  it('ein langer Vortrag bleibt Wort für Wort richtig, obwohl immer nur das Ende neu gerechnet wird', async () => {
+    const aligner = new LiveAligner(2, 1);
+    let result = await aligner.align(null);
+    for (let i = 0; i < 400; i += 10) {
+      aligner.commit(speak(text.slice(i, i + 10)), false);
+      result = await aligner.align(null);
+    }
+    const wrong = result.words.slice(0, 400).filter((w) => w.status !== 'correct');
+    expect(wrong).toEqual([]);
+    expect(result.words.slice(400).every((w) => w.status === 'pending')).toBe(true);
+    expect(result.words.map((w) => w.display)).toEqual(text.slice(0, result.words.length));
+  });
+
+  it('ein Wort, das ein Schnitt zerteilt hat, gilt nicht als Fehler, an einer Pause schon', async () => {
+    const half = '\u0634\u064f\u0634'; // unverständlicher Rest
+    const run = async (cut: boolean) => {
+      const aligner = new LiveAligner(2, 2);
+      const words = getRefWords(2, 2, 4).map((w) => w.display);
+      aligner.commit(speak([...words.slice(0, 5), half + half]), cut);
+      return (await aligner.align(speak(words.slice(6)))).words[5].status;
+    };
+    expect(await run(true)).toBe('unsure');
+    expect(await run(false)).toBe('wrong');
+  });
+
+  it('gibt auf, wenn der Ton minutenlang zu keiner Stelle passt', async () => {
+    const aligner = new LiveAligner(2, 1);
+    const other = speak(getRefWords(55, 1, 78).map((w) => w.display));
+    aligner.commit(other, false);
+    aligner.commit(other, false);
+    await expect(aligner.align(null)).rejects.toThrow('passt zu keiner Stelle');
+  });
+});

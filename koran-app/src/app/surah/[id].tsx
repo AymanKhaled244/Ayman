@@ -588,7 +588,6 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
             surah={surah}
             startVerse={startVerse}
             modelPath={modelPath}
-            verseWordCounts={wordCounts}
             onResult={onPracticeResult}
             onLive={onPracticeLive}
             onBusyChange={setBusy}
@@ -658,7 +657,6 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
               surah={surah}
               startVerse={startVerse}
               modelPath={modelPath}
-              verseWordCounts={wordCounts}
               onResult={onMemorizeResult}
               onLive={onMemorizeLive}
               onBusyChange={setBusy}

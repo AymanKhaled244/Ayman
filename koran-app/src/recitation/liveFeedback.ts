@@ -9,8 +9,9 @@
  *    (und das davor) wird also nie vorschnell markiert – der Abgleich kann es noch
  *    anders zuordnen, sobald mehr Text da ist.
  *  - Zusätzlich muss der Fehler in `stableUpdates` (2) Zwischenständen hintereinander
- *    auftauchen – außer es folgen schon `confirmAfterFast` (4) richtige Wörter.
- *    Whisper ändert den offenen Teil zwischen zwei Schritten manchmal ab.
+ *    auftauchen – außer es folgen schon `confirmAfterFast` (4) richtige Wörter und
+ *    das Wort galt nicht gerade eben noch als richtig.
+ *    Das Modell ändert den offenen Teil zwischen zwei Schritten manchmal ab.
  *  - Unbestätigte Fehler werden neutral gezeigt (nicht rot).
  *  - Jedes Wort löst höchstens EINMAL einen Ton aus, auch wenn es später wieder
  *    verschwindet und erneut auftaucht.
@@ -39,7 +40,7 @@ export const DEFAULT_LIVE_FEEDBACK: Readonly<LiveFeedbackOptions> = Object.freez
 export interface LiveFeedbackState {
   /** Wörter (`vers:wort`), für die schon ein Ton kam. */
   readonly cued: ReadonlySet<string>;
-  /** Wie viele Zwischenstände hintereinander ein Wort falsch/fehlend war. */
+  /** Wie viele Zwischenstände hintereinander ein Wort falsch/fehlend war; 0 = zuletzt richtig. */
   readonly streak: ReadonlyMap<string, number>;
   /** Verse, für die schon der „fertig“-Klang kam. */
   readonly completed: ReadonlySet<number>;
@@ -65,7 +66,7 @@ export interface LiveFeedbackUpdate {
   state: LiveFeedbackState;
   /**
    * Was angezeigt wird: richtige Wörter grün, bestätigte Fehler rot/orange,
-   * alles andere neutral ('pending').
+   * alles andere neutral ('pending'), auch 'unsure' und 'vowel': das entscheidet erst die Auswertung.
    */
   display: AlignmentResult;
   /** Neu bestätigte Fehler in diesem Schritt (→ ein Ton für alle zusammen). */
@@ -82,6 +83,10 @@ export function liveKey(verse: number, wordIndex: number): string {
 
 function isError(w: WordResult): w is WordResult & { status: 'wrong' | 'missing' } {
   return w.status === 'wrong' || w.status === 'missing';
+}
+
+function neutral({ heard: _heard, ...word }: WordResult): WordResult {
+  return { ...word, status: 'pending' };
 }
 
 /** Verarbeitet einen neuen Zwischen-Abgleich (Gesamttext bis jetzt). */
@@ -115,14 +120,16 @@ export function updateLiveFeedback(
     let shown: WordResult;
     if (w.status === 'correct') {
       shown = w;
+      streak.set(key, 0);
       currentVerse = w.verse;
     } else if (isError(w)) {
-      const s = (prev.streak.get(key) ?? 0) + 1;
+      const before = prev.streak.get(key);
+      const s = (before ?? 0) + 1;
       streak.set(key, s);
       const after = correctAfterOf(i);
       const confirmed =
         cued.has(key) ||
-        (after >= opt.confirmAfter && (s >= opt.stableUpdates || after >= opt.confirmAfterFast));
+        (after >= opt.confirmAfter && (s >= opt.stableUpdates || (before !== 0 && after >= opt.confirmAfterFast)));
       if (confirmed) {
         shown = w;
         if (!cued.has(key)) {
@@ -131,15 +138,14 @@ export function updateLiveFeedback(
           newMistakes.push({ key, verse: w.verse, wordIndex: w.wordIndex, kind: w.status });
         }
       } else {
-        const { heard: _heard, ...rest } = w;
-        shown = { ...rest, status: 'pending' };
+        shown = neutral(w);
       }
     } else {
-      shown = w;
+      shown = neutral(w);
     }
     displayWords[i] = shown;
     if (shown.status === 'correct') correctCount++;
-    if (shown.status !== 'pending' && shown.status !== 'unsure') recitedCount++;
+    if (shown.status !== 'pending') recitedCount++;
   }
 
   // Fertige Verse: alle Wörter richtig, und danach wurde schon weiter rezitiert.

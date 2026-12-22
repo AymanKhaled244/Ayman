@@ -11,7 +11,7 @@
       "bundleIdentifier": "com.aymankhaled.koranapp",
       "deploymentTarget": "16.4",
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "Die App hört deiner Rezitation zu, um Fehler zu erkennen. Die Aufnahme bleibt auf deinem iPhone.",
+        "NSMicrophoneUsageDescription": "Die App hört deiner Rezitation zu, um Fehler zu erkennen. Die Aufnahme bleibt auf deinem Handy.",
         "ITSAppUsesNonExemptEncryption": false
       }
     },
@@ -23,7 +23,14 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.aymankhaled.koranapp"
+      "package": "com.aymankhaled.koranapp",
+      "allowBackup": false,
+      "softwareKeyboardLayoutMode": "resize",
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -34,7 +41,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Die App hört deiner Rezitation zu, um Fehler zu erkennen. Die Aufnahme bleibt auf deinem iPhone.",
+          "microphonePermission": "Die App hört deiner Rezitation zu, um Fehler zu erkennen. Die Aufnahme bleibt auf deinem Handy.",
           "recordAudioAndroid": true,
           "enableBackgroundPlayback": true,
           "enableBackgroundRecording": false

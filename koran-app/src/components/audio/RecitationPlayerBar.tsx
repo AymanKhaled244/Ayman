@@ -88,6 +88,7 @@ export function RecitationPlayerBar({ player, verseCount, startVerse, disabled, 
             <Pressable
               onPress={player.toggleRepeatVerse}
               disabled={disabled}
+              hitSlop={2}
               accessibilityRole="switch"
               accessibilityLabel="Vers wiederholen"
               accessibilityState={{ checked: repeating, disabled: !!disabled }}
@@ -104,6 +105,7 @@ export function RecitationPlayerBar({ player, verseCount, startVerse, disabled, 
             <Pressable
               onPress={player.cycleRate}
               disabled={disabled}
+              hitSlop={2}
               accessibilityRole="button"
               accessibilityLabel={`Geschwindigkeit ${formatRate(player.rate)}`}
               accessibilityHint="Wechselt zwischen langsamer, normaler und schnellerer Wiedergabe"

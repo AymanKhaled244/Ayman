@@ -1,0 +1,21 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.quranear'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.quranear"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+    consumerProguardFiles 'consumer-rules.pro'
+  }
+}
+
+dependencies {
+  // Bewusst 1.28.0: neuere Android-Pakete senden Nutzungsdaten an Microsoft. iOS nimmt dieselbe Version.
+  implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.28.0'
+}

@@ -2,6 +2,10 @@
 
 Stand: 21.12.2026 · Arbeitstitel „Koran-App“ (endgültiger Name kommt später, **nicht** „Tarteel“)
 
+> **Teilweise überholt (22.12.2026).** Wozu, Ziele und Anti-Ziele gelten weiter. Geändert: Die Erkennung nutzt nicht mehr
+> Whisper (siehe „Technik“), Android kommt zuerst, und Rezitatoren zum Anhören sind schon eingebaut.
+> Aktueller Stand: `STATUS.md`.
+
 ## Wozu (Intent)
 
 Eine App, mit der jeder Muslim, jung und alt, den Koran lernen und rezitieren kann. Die App hört beim Rezitieren zu und zeigt falsche oder fehlende Wörter. Kern-Versprechen: **gute Spracherkennung, komplett gratis, offline, privat.**
@@ -19,9 +23,9 @@ Geld ist zweitrangig. Erst Nutzer und Nutzen, Einnahmen (dezente Werbung) frühe
 
 ## Nicht-Ziele (Version 1)
 
-- Tajweed-Regeln bewerten (Madd, Ghunna …). Das Modell erkennt Wörter, nicht Aussprache-Feinheiten. → später.
+- Tajweed-Regeln bewerten (Madd, Ghunna …). Das Modell erkennt Buchstaben und Kurzvokale, nicht Dehnung und Klang. → später.
 - Konten, Login, Cloud-Sync.
-- Übersetzungen, Tafsir, Audio-Rezitatoren abspielen. → später möglich.
+- Übersetzungen, Tafsir. → später möglich.
 - Andere Lesarten als Hafs.
 
 ## Anti-Ziele (Fehlschlag, auch wenn es technisch läuft)
@@ -36,7 +40,7 @@ Geld ist zweitrangig. Erst Nutzer und Nutzen, Einnahmen (dezente Werbung) frühe
 
 | Ansatz | Vorteil | Nachteil |
 |---|---|---|
-| **A) Spracherkennung auf dem Handy** ✅ gewählt | Für immer gratis bei beliebig vielen Nutzern, offline, privat | Technisch schwerer, App-Download größer (~60–80 MB Modell) |
+| **A) Spracherkennung auf dem Handy** ✅ gewählt | Für immer gratis bei beliebig vielen Nutzern, offline, privat | Technisch schwerer, einmaliger Modell-Download (174 MB) |
 | B) Eigener Server | Am Anfang einfacher | Kosten pro Minute, widerspricht „gratis für alle“ |
 | C) Apple/Google-Spracherkennung | Am einfachsten | Versteht Koran-Arabisch schlecht |
 
@@ -45,9 +49,9 @@ Gewählt von Ayman: A, Geräte ab iPhone 11 bzw. Android-Äquivalent.
 ## Technik (Claudes Entscheidungen)
 
 - **App-Gerüst:** Expo (React Native) mit TypeScript. Ein Code für iOS und Android.
-- **Spracherkennung:** `whisper.rn` (whisper.cpp fürs Handy). Modell: Weil Geschwindigkeit nicht kritisch ist, wird zuerst ein **genaueres, größeres Modell (Whisper small, ca. 190 MB quantisiert)** auf dem iPhone 11 getestet, sofern eine Koran-Variante mit passender Lizenz (Apache-2.0/MIT, kein „nur Forschung“) existiert. Sicherer Plan B: `tarteel-ai/whisper-base-ar-quran` (Apache-2.0, Nennung in „Über die App“ nötig, ca. 60 MB). Das Modell ist eine austauschbare Einstellung, kein fester Bestandteil des Codes.
+- **Spracherkennung:** Buchstaben-Modell `quran-fastconformer-ctc-ar` (ONNX, CC BY 4.0, Nennung in „Über die App“), einmaliger Download, rechnet auf dem Gerät. Der ursprüngliche Plan mit Whisper wurde nach Messungen mit Laien-Stimmen verworfen (`tools/model/README.md`).
 - **Koran-Text:** Tanzil Uthmani (CC-BY 3.0, darf nicht verändert werden, Quelle + Link zu tanzil.net in der App). Wird als Datei mit der App ausgeliefert.
-- **Vergleich:** Erkannten Text und Soll-Text normalisieren (Harakat/Tashkeel entfernen, Alif-Formen vereinheitlichen), dann Wort für Wort abgleichen (Edit-Distanz). Ergebnis pro Wort: richtig / falsch / fehlt.
+- **Vergleich:** Der erwartete Vers wird direkt am Ton geprüft (`src/recitation/acoustic`). Ergebnis pro Wort: richtig / falsch / Vokal prüfen / ausgelassen / nicht sicher erkannt.
 - **Speicher:** Lernfortschritt lokal auf dem Gerät (AsyncStorage/SQLite).
 - **Testen auf Aymans iPhone:** Anfangs über die App „Expo Go“ (gratis). Sobald die Spracherkennung drin ist, braucht es einen eigenen App-Build. **Dafür ist der Apple Developer Account nötig (99 €/Jahr)**, über TestFlight.
 - **Werbung:** Erst nach dem Store-Start, nur Banner im Hauptmenü/Sure-Liste.
@@ -71,5 +75,5 @@ Gewählt von Ayman: A, Geräte ab iPhone 11 bzw. Android-Äquivalent.
 
 ## Quellen
 
-- Modell: https://huggingface.co/tarteel-ai/whisper-base-ar-quran
+- Modell: https://huggingface.co/mrmuminov/quran-fastconformer-ctc-ar
 - Text: https://tanzil.net/docs/tanzil_project

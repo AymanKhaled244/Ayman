@@ -10,7 +10,6 @@ import {
   isVerseRevealed,
   nextHiddenWord,
   nextStartVerse,
-  pickVerseWindow,
   revealVerse,
   sessionReducer,
   statusesByVerse,
@@ -21,7 +20,7 @@ import {
 } from '../recitationSession';
 
 /** Baut ein Ergebnis aus [vers, status, heard?]-Tupeln; wordIndex zählt je Vers hoch. */
-function makeResult(spec: Array<[number, WordStatus, string?]>): AlignmentResult {
+function makeResult(spec: [number, WordStatus, string?][]): AlignmentResult {
   const perVerse = new Map<number, number>();
   const words: WordResult[] = spec.map(([verse, status, heard]) => {
     const wordIndex = perVerse.get(verse) ?? 0;
@@ -50,8 +49,8 @@ describe('sessionReducer', () => {
     expect(s.phase).toBe('recording');
     s = run([{ type: 'STOP' }], s);
     expect(s.phase).toBe('transcribing');
-    s = run([{ type: 'RESULT', result: good, transcript: 'abc', startVerse: 1 }], s);
-    expect(s).toEqual({ phase: 'result', result: good, transcript: 'abc', startVerse: 1 });
+    s = run([{ type: 'RESULT', result: good, startVerse: 1 }], s);
+    expect(s).toEqual({ phase: 'result', result: good, startVerse: 1 });
     expect(isSessionBusy(s)).toBe(false);
   });
 
@@ -61,12 +60,12 @@ describe('sessionReducer', () => {
       { type: 'START' },
       { type: 'RECORDING' },
       { type: 'STOP' },
-      { type: 'RESULT', result: empty, transcript: 'x', startVerse: 1 },
+      { type: 'RESULT', result: empty, startVerse: 1 },
     ]);
     expect(s.phase).toBe('empty');
   });
 
-  it('handles empty transcripts, errors and permission denial', () => {
+  it('handles empty results, errors and permission denial', () => {
     expect(run([{ type: 'START' }, { type: 'RECORDING' }, { type: 'STOP' }, { type: 'EMPTY' }]).phase).toBe('empty');
     expect(run([{ type: 'START' }, { type: 'FAIL', message: 'kaputt' }])).toEqual({ phase: 'error', message: 'kaputt' });
     expect(run([{ type: 'START' }, { type: 'PERMISSION_DENIED' }]).phase).toBe('permission');
@@ -75,19 +74,19 @@ describe('sessionReducer', () => {
   it('ignores actions that do not fit the current phase', () => {
     expect(run([{ type: 'STOP' }])).toBe(INITIAL_SESSION);
     expect(run([{ type: 'RECORDING' }])).toBe(INITIAL_SESSION);
-    expect(run([{ type: 'RESULT', result: good, transcript: '', startVerse: 1 }])).toBe(INITIAL_SESSION);
+    expect(run([{ type: 'RESULT', result: good, startVerse: 1 }])).toBe(INITIAL_SESSION);
     const recording = run([{ type: 'START' }, { type: 'RECORDING' }]);
     expect(sessionReducer(recording, { type: 'START' })).toBe(recording);
     const transcribing = run([{ type: 'STOP' }], recording);
     expect(sessionReducer(transcribing, { type: 'EMPTY' }).phase).toBe('empty');
     // A late result after a reset must not resurrect the session.
     const reset = sessionReducer(transcribing, { type: 'RESET' });
-    expect(sessionReducer(reset, { type: 'RESULT', result: good, transcript: '', startVerse: 1 })).toBe(reset);
+    expect(sessionReducer(reset, { type: 'RESULT', result: good, startVerse: 1 })).toBe(reset);
   });
 
   it('allows starting again from result, empty, error and permission', () => {
     for (const from of [
-      { phase: 'result', result: good, transcript: '', startVerse: 1 } as SessionState,
+      { phase: 'result', result: good, startVerse: 1 } as SessionState,
       { phase: 'empty' } as SessionState,
       { phase: 'error', message: 'x' } as SessionState,
       { phase: 'permission' } as SessionState,
@@ -118,10 +117,10 @@ describe('sessionReducer – live view', () => {
   it('drops the live view on result, reset and errors', () => {
     const s = run([{ type: 'START' }, { type: 'RECORDING' }, { type: 'LIVE', live }, { type: 'STOP' }]);
     const result = makeResult([[1, 'correct']]);
-    expect(run([{ type: 'RESULT', result, transcript: 't', startVerse: 1 }], s)).toEqual({
+    expect(run([{ type: 'RESULT', result, startVerse: 1 }], s)).toEqual({
       phase: 'result',
       result,
-      transcript: 't',
+     
       startVerse: 1,
     });
     expect(run([{ type: 'RESET' }], s)).toEqual(INITIAL_SESSION);
@@ -190,27 +189,6 @@ describe('nextStartVerse', () => {
 
   it('returns null for an empty result', () => {
     expect(nextStartVerse(makeResult([]), 7)).toBeNull();
-  });
-});
-
-describe('pickVerseWindow', () => {
-  const counts = [10, 10, 10, 10, 10, 10, 10, 10, 10, 10];
-
-  it('covers at least 1.5× the heard words plus a buffer, in whole verses', () => {
-    // 20 heard → 60 needed → 6 verses from verse 1
-    expect(pickVerseWindow(counts, 1, 20)).toBe(6);
-    // 0 heard → 30 needed → 3 verses from verse 4
-    expect(pickVerseWindow(counts, 4, 0)).toBe(6);
-  });
-
-  it('stops at the end of the surah', () => {
-    expect(pickVerseWindow(counts, 8, 500)).toBe(10);
-    expect(pickVerseWindow(counts, 99, 5)).toBe(10);
-  });
-
-  it('always includes at least the start verse', () => {
-    expect(pickVerseWindow([200, 5], 1, 1)).toBe(1);
-    expect(pickVerseWindow([], 1, 1)).toBe(1);
   });
 });
 

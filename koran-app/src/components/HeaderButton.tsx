@@ -11,7 +11,7 @@ interface HeaderButtonProps {
   showLabel?: boolean;
 }
 
-/** Knopf für die Kopfzeile, mindestens 44 × 44 pt Tippfläche. */
+/** Knopf für die Kopfzeile, mindestens 48 × 48 dp Tippfläche. */
 export function HeaderButton({ label, onPress, icon, showLabel }: HeaderButtonProps) {
   const t = useTheme();
   return (
@@ -34,8 +34,8 @@ export function HeaderButton({ label, onPress, icon, showLabel }: HeaderButtonPr
 
 const styles = StyleSheet.create({
   button: {
-    minWidth: 44,
-    minHeight: 44,
+    minWidth: 48,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 6,

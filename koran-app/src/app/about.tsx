@@ -33,6 +33,14 @@ export default function AboutScreen() {
         </Text>
       </Section>
 
+      <Section title="Was die App prüft">
+        <Text style={body}>
+          Geprüft werden Wörter, Konsonanten, Endungen und Kurzvokale. Dehnung und Tadschwid prüft die App nicht. Die
+          Erkennung kann sich irren: Sie kann Fehler übersehen oder Richtiges als Fehler zeigen. Einen Lehrer ersetzt
+          sie nicht.
+        </Text>
+      </Section>
+
       <Section title="Kostenlos">
         <Text style={body}>
           Die App ist kostenlos und bleibt es. Alle Funktionen sind frei nutzbar. In dieser Version gibt es keine Werbung.
@@ -43,26 +51,32 @@ export default function AboutScreen() {
         <View style={{ gap: t.space.sm }}>
           <Point icon="privacy" text="Deine Stimme verlässt dein Handy nie. Deine Aufnahmen werden direkt auf dem Gerät ausgewertet und danach gelöscht." />
           <Point icon="book" text="Dein Lernfortschritt und deine Einstellungen bleiben auf diesem Gerät. Es gibt kein Konto, kein Tracking und keine Analyse." />
-          <Point icon="download" text="Die Spracherkennung wird einmalig aus dem Internet geladen. Dabei wird nichts von dir gesendet." />
+          <Point icon="download" text="Die Spracherkennung wird einmalig aus dem Internet geladen (Hugging Face). Der Server sieht dabei nur deine IP-Adresse, keine Aufnahmen." />
           <Point icon="ear" text="Wenn du zuhörst, kommen Rezitationen, Wort-Aussprache und Zeitmarken zum Mitlesen direkt von den Servern der Quran Foundation. Es wird nichts Persönliches gesendet – die Server sehen nur deine IP-Adresse und welche Sure du hörst. Zeitmarken bleiben höchstens 7 Tage auf dem Gerät." />
         </View>
       </Section>
 
       <Section title="Quellen und Lizenzen">
         <View style={{ gap: t.space.lg }}>
-          <Source title="Koran-Text" text={`${TANZIL_ATTRIBUTION}\nDer Text wird unverändert angezeigt.`} link="https://tanzil.net" linkLabel="tanzil.net öffnen" />
+          <Source title="Koran-Text" text={`${TANZIL_ATTRIBUTION}\nDer Text wird unverändert angezeigt.`} links={[['tanzil.net öffnen', 'https://tanzil.net']]} />
           <Source
             title="Rezitationen und Wort-Aussprache"
             text={`${AUDIO_ATTRIBUTION}\n${reciterCredits()}`}
-            link="https://quran.foundation"
-            linkLabel="quran.foundation öffnen"
+            links={[['quran.foundation öffnen', 'https://quran.foundation']]}
           />
-          <Source title="Schrift" text="Amiri Quran von Khaled Hosny, SIL Open Font License 1.1." />
+          <Source
+            title="Schriften"
+            text="Amiri Quran von Khaled Hosny, Noto Kufi Arabic, Bricolage Grotesque und Figtree, alle SIL Open Font License 1.1."
+          />
           <Source
             title="Spracherkennung"
-            text={`${MODEL.displayName}: ${MODEL.credit}.`}
-            link={MODEL.sourceUrl}
-            linkLabel="Quelle des Modells öffnen"
+            text={`${MODEL.displayName}: ${MODEL.credit}. Ins int8-Format quantisiert übernommen. Ausgeführt mit ONNX Runtime von Microsoft (MIT).`}
+            links={[
+              ['Modell öffnen', MODEL.sourceUrl],
+              ['NVIDIA-Grundmodell öffnen', 'https://huggingface.co/nvidia/stt_ar_fastconformer_hybrid_large_pcd_v1.0'],
+              ['Lizenz CC BY 4.0 öffnen', 'https://creativecommons.org/licenses/by/4.0/'],
+              ['ONNX Runtime öffnen', 'https://github.com/microsoft/onnxruntime'],
+            ]}
           />
         </View>
       </Section>
@@ -82,7 +96,7 @@ function Point({ icon, text }: { icon: 'privacy' | 'book' | 'download' | 'ear'; 
   );
 }
 
-function Source({ title, text, link, linkLabel }: { title: string; text: string; link?: string; linkLabel?: string }) {
+function Source({ title, text, links = [] }: { title: string; text: string; links?: [label: string, url: string][] }) {
   const t = useTheme();
   return (
     <View style={{ gap: 2 }}>
@@ -90,17 +104,18 @@ function Source({ title, text, link, linkLabel }: { title: string; text: string;
       <Text style={[t.type.subhead, { color: t.colors.inkMuted }]} selectable>
         {text}
       </Text>
-      {link && linkLabel ? (
+      {links.map(([label, url]) => (
         <Pressable
-          onPress={() => Linking.openURL(link).catch(() => {})}
+          key={url}
+          onPress={() => Linking.openURL(url).catch(() => {})}
           accessibilityRole="link"
-          accessibilityLabel={linkLabel}
+          accessibilityLabel={label}
           accessibilityHint="Öffnet den Browser"
           style={({ pressed }) => [styles.link, { opacity: pressed ? 0.6 : 1 }]}>
-          <Text style={[t.type.headline, { color: t.colors.accent }]}>{linkLabel}</Text>
+          <Text style={[t.type.headline, { color: t.colors.accent }]}>{label}</Text>
           <Icon name="chevronRight" size={16} color={t.colors.accent} />
         </Pressable>
-      ) : null}
+      ))}
     </View>
   );
 }
@@ -115,7 +130,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    minHeight: 44,
+    minHeight: 48,
     alignSelf: 'flex-start',
   },
 });

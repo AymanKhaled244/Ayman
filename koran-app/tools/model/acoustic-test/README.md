@@ -1,12 +1,11 @@
-# Test mit Laien-Stimmen und der neue Soll-Text-Abgleich
+# Test mit Laien-Stimmen: Abgleich mit dem Soll-Text direkt am Ton
 
 Anlass (22.12.2026): Ayman hat auf der Testseite richtig rezitiert, trotzdem wurden immer wieder Wörter rot.
 
 ## Ursache
 
-Die bisherige Erkennung schreibt frei mit (Whisper) und vergleicht danach die Texte. Jede unsaubere Mitschrift
-wird so zum „Fehler“. Beide Whisper-Modelle kennen nur Profi-Rezitatoren, und unsere Tests bisher auch.
-Bei Laien verhören sie sich viel öfter.
+Die frühere Erkennung schrieb frei mit (Whisper) und verglich danach die Texte. Jede unsaubere Mitschrift
+wurde so zum „Fehler“. Beide Whisper-Modelle kannten nur Profi-Rezitatoren, bei Laien verhörten sie sich viel öfter.
 
 ## Lösung (`src/recitation/acoustic`)
 
@@ -31,7 +30,7 @@ in langen Stücken manchmal zum bekannten Koran-Text.
 
 - Konsonant, Vorsilbe oder Endung anders → `wrong`; Kurzvokal im Wort anders → `vowel` („Vokal prüfen“).
 - Kein Fehler: Schreibvarianten, Pausenformen, Angleichung von Nun, Wiederholungen.
-- Muqatta'at (30 Stellen) werden nie `wrong`, höchstens `unsure` („nicht sicher erkannt“), auch bei Whisper.
+- Muqatta'at (30 Stellen) werden nie `wrong`, höchstens `unsure` („nicht sicher erkannt“).
 
 | Prüfung | vorher | nachher |
 |---|---|---|
@@ -61,23 +60,24 @@ Auch dieses Modell wurde nur mit Profis trainiert.
 
 „Rot“ = richtig gesagtes Wort als Fehler markiert. „Offen“ = nicht gehört, bleibt neutral.
 
-| Aufnahmen | bisher (Small) rot / offen | neu rot / offen |
+| Aufnahmen | Whisper Small rot / offen | heute rot / offen |
 |---|---|---|
 | Laien, zurückgehaltene Hälfte (254 Clips, 965 Wörter) | 12,0 % / 16,7 % | **1,0 % / 9,6 %** |
 | Laien, alle (312 Clips, 1174 Wörter) | 11,3 % / 17,0 % | **0,9 % / 8,8 %** |
 | Profis, 12 Passagen bis 4 Minuten (1695 Wörter) | 0,65 % / 0 % | **0,06 % / 0,7 %** |
 
-Turbo auf 14 Laien-Clips (51 Wörter, nur ein Hinweis): 24 % rot, neu auf denselben Clips 4 %.
+Whisper Turbo auf 14 Laien-Clips (51 Wörter, nur ein Hinweis): 24 % rot, heute auf denselben Clips 4 %.
 
-| Echte Fehler im Ton (`../error-test`, Profis) | Small | Turbo | neu |
+| Echte Fehler im Ton (`../error-test`, Profis) | Whisper Small | Whisper Turbo | heute |
 |---|---|---|---|
 | bemerkt (Wort selbst oder direkter Nachbar) | 109/113 | 105/113 | 104/113 |
 | davon ähnliche Wörter | 27/29 | 26/29 | **22/29** |
 | Fehlalarme in 42 richtigen Clips | 0 | 0 | 0 |
 
-Bei Laien mit künstlich geändertem Soll-Text findet der neue Abgleich andere und fehlende Wörter zu 94 %,
+Bei Laien mit künstlich geändertem Soll-Text findet der Abgleich andere und fehlende Wörter zu 94 %,
 **ähnlich klingende nur zu etwa 71 %** (Small 96 %, das dafür auch jedes achte richtige Wort rot macht).
 Das ist der Preis: weniger Fehlalarme, dafür rutschen mehr kleine Verwechslungen durch.
+Alle Zahlen in diesem Abschnitt messen den ersten Abgleich, ohne den zweiten Blick.
 
 ### Vorbehalte
 
@@ -87,7 +87,7 @@ Das ist der Preis: weniger Fehlalarme, dafür rutschen mehr kleine Verwechslunge
 - Laien-Clips sind kurz (im Mittel 4 Wörter) und kommen meist aus wenigen kurzen Suren.
 - Auf Aufnahmen von App-Nutzern (tlog, 276 Clips) bleiben 3,3 % rot und 11 % offen. Dort stimmen viele Etiketten nicht, und die Auswahl
   brauchbarer Clips lief über das neue Modell selbst. Deshalb kein fairer Vergleich und oben nicht aufgeführt.
-- Auf einem echten iPhone noch nicht gemessen.
+- Auf einem echten Handy noch nicht gemessen.
 
 ### Widerlegte Vermutungen (nicht nochmal versuchen)
 
@@ -107,7 +107,7 @@ python3 -I …/extract.py                                    # → wav/*.raw, ra
 for f in wav/*.raw; do ffmpeg -v error -i $f -ar 16000 -ac 1 -c:a pcm_s16le ${f%.raw}.wav; done
 node …/verses.cjs && node …/chunk.cjs && node …/refs.cjs .
 node …/infer.mjs . <model_int8.onnx> 0 4 & … 3 4           # 4 Prozesse, zusammen einige Minuten
-node …/eval.cjs . neu 1                                    # zurückgehaltene Hälfte
+node …/eval.cjs . 1                                        # zurückgehaltene Hälfte
 node …/error-eval.cjs <arbeitsordner des Fehler-Tests>     # nach infer.mjs auf diesen Ordner
 ```
 

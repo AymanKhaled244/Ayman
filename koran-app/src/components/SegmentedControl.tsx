@@ -65,7 +65,9 @@ export function SegmentedControl<T extends string>({
             ]}>
             <Text
               numberOfLines={1}
-              maxFontSizeMultiplier={1.4}
+              maxFontSizeMultiplier={1.2}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
               style={[
                 t.type.headline,
                 { color: selected ? t.colors.onAccent : t.colors.inkMuted },
@@ -88,9 +90,9 @@ const styles = StyleSheet.create({
   },
   segment: {
     flex: 1,
-    minHeight: 46,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: 4,
   },
 });

@@ -19,6 +19,7 @@ import type { DownloadTask, Directory as FSDirectory, File as FSFile } from 'exp
 import type { ModelState } from '@/types';
 
 import { MODEL } from './modelConfig';
+import { releaseModel } from './letterModel';
 import {
   decideModelState,
   downloadProgress,
@@ -32,7 +33,6 @@ import {
 } from './modelLogic';
 import { excludeFromBackup } from '../../modules/recording-haptics';
 import { isSpeechSupported, unsupportedReason } from './support';
-import { releaseWhisper } from './whisper';
 
 type FileSystemModule = typeof import('expo-file-system');
 
@@ -50,6 +50,7 @@ const listeners = new Set<Listener>();
 let inFlight: Promise<ModelState> | null = null;
 let refreshing: Promise<ModelState> | null = null;
 let activeTask: DownloadTask | null = null;
+let stopWaiting: (() => void) | null = null;
 let cancelRequested = false;
 let initialRefreshStarted = false;
 let fsModule: FileSystemModule | null = null;
@@ -268,9 +269,10 @@ async function runDownload(): Promise<ModelState> {
 
   let lastProgress = 0;
   let lastEmitAt = 0;
-  // sessionType 'background' (Standard auf iOS): der Download läuft weiter, wenn das
+  // sessionType 'background' wirkt nur auf iOS: der Download läuft weiter, wenn das
   // iPhone gesperrt wird. Wird die App beendet, kann iOS die Datei trotzdem fertig
   // laden – getModelState() prüft und übernimmt sie dann beim nächsten Start.
+  // Android lädt nur, solange die App läuft; ein halber Download beginnt dort von vorn.
   const task = File.createDownloadTask(MODEL.url, temp, {
     sessionType: 'background',
     onProgress: ({ bytesWritten, totalBytes }) => {
@@ -285,15 +287,21 @@ async function runDownload(): Promise<ModelState> {
     },
   });
   activeTask = task;
+  // Beim Abbrechen nicht auf downloadAsync() warten: Auf Android bleibt es dann manchmal für immer offen
+  // (FileSystemDownloadTask.kt kehrt bei `isCancelling` in der Leseschleife ohne Antwort zurück).
+  const stopped = new Promise<null>((resolve) => {
+    stopWaiting = () => resolve(null);
+  });
 
   let downloaded: FSFile | null;
   try {
-    downloaded = await task.downloadAsync();
+    downloaded = await Promise.race([task.downloadAsync(), stopped]);
   } catch {
     safeDeleteFile(temp);
     return emit(cancelRequested ? MISSING : { kind: 'error', message: MESSAGES.network });
   } finally {
     activeTask = null;
+    stopWaiting = null;
     try {
       task.release();
     } catch {
@@ -342,6 +350,7 @@ export function cancelDownload(): void {
     } catch {
       // ignorieren
     }
+    stopWaiting?.();
   }
 }
 
@@ -349,7 +358,7 @@ export function cancelDownload(): void {
 export async function deleteModel(): Promise<void> {
   cancelDownload();
   if (inFlight) await inFlight.catch(() => undefined);
-  await releaseWhisper().catch(() => undefined);
+  await releaseModel().catch(() => undefined);
   if (!isSpeechSupported()) {
     emit(UNSUPPORTED());
     return;
@@ -398,6 +407,7 @@ export function __resetModelStoreForTests(): void {
   inFlight = null;
   refreshing = null;
   activeTask = null;
+  stopWaiting = null;
   cancelRequested = false;
   initialRefreshStarted = false;
   listeners.clear();

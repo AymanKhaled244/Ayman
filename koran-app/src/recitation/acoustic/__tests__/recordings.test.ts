@@ -5,25 +5,13 @@
 import { getRefWords } from '@/quran';
 import { nextStartVerse, summarizeResult, type Mistake } from '@/state/recitationSession';
 
+import { readFrames, RECORDINGS, type Recording } from '../__testutils__/recordings';
 import { foldPosteriors, type AcousticFrames, type AcousticResult } from '../alignAcoustic';
-import { decodeFrames } from '../fixtureCodec';
 import { alignStrict } from '../recheck';
-import { CTC_VOCAB_SIZE } from '../vocab';
-import withMistakesInBrowser from './recordings/luqman-1-11-fehler-browser.json';
-import withMistakes from './recordings/luqman-1-11-fehler.json';
-import withoutMistakes from './recordings/luqman-1-11-richtig.json';
-
-interface Recording {
-  surah: number;
-  from: number;
-  to: number;
-  parts: { samples: number; heard: string }[];
-  looks: Record<string, string>;
-}
 
 function frames(base64: string): AcousticFrames {
-  const logProbs = decodeFrames(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)));
-  return foldPosteriors(logProbs, logProbs.length / CTC_VOCAB_SIZE);
+  const { frames: count, logProbs } = readFrames(base64);
+  return foldPosteriors(logProbs, count);
 }
 
 function evaluate(r: Recording): Promise<AcousticResult> {
@@ -44,7 +32,7 @@ const places = (mistakes: Mistake[]): string[] => mistakes.map((m) => `${m.verse
 describe('Aufnahme 1: Luqman 1–11 ohne Absicht falsch', () => {
   let result: AcousticResult;
   beforeAll(async () => {
-    result = await evaluate(withoutMistakes as Recording);
+    result = await evaluate(RECORDINGS.correct);
   });
 
   it('meldet nur den einen echten Versprecher und sonst keinen Fehlalarm', () => {
@@ -68,13 +56,13 @@ describe('Aufnahme 1: Luqman 1–11 ohne Absicht falsch', () => {
 });
 
 describe.each([
-  ['Datei', withMistakes],
+  ['Datei', RECORDINGS.mistakes],
   // Dieselbe Aufnahme über das Mikrofon der Testseite: der Rauschfilter des Browsers verändert den Ton.
-  ['Browser', withMistakesInBrowser],
+  ['Browser', RECORDINGS.mistakesInBrowser],
 ])('Aufnahme 2: Luqman 1–10 mit absichtlichen Fehlern (%s)', (_source, recording) => {
   let result: AcousticResult;
   beforeAll(async () => {
-    result = await evaluate(recording as Recording);
+    result = await evaluate(recording);
   });
 
   it.each([

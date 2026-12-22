@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { formatDuration } from '@/state/format';
@@ -28,8 +28,8 @@ export function RecordButton({ status, level, durationMs, onPress, disabled, siz
   const recording = status === 'recording';
   const busy = status === 'transcribing' || status === 'starting';
 
-  const levelAnim = useRef(new Animated.Value(0)).current;
-  const pulse = useRef(new Animated.Value(0)).current;
+  const [levelAnim] = useState(() => new Animated.Value(0));
+  const [pulse] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     Animated.timing(levelAnim, {

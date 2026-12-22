@@ -10,26 +10,27 @@ Diese App nutzt Inhalte und Werkzeuge anderer. Danke an alle, die sie frei zur V
 - Der Copyright-Hinweis von Tanzil liegt wörtlich in `src/quran/data/TANZIL-LICENSE.txt`.
 - Aktuelle Fassungen und Korrekturen: <https://tanzil.net/updates/>
 
-## Schrift
+## Schriften
 
-- **Amiri Quran** von Khaled Hosny – <https://github.com/aliftype/amiri>
-- **Lizenz:** SIL Open Font License 1.1 (OFL-1.1)
+- **Amiri Quran** (Koran-Text) von Khaled Hosny – <https://github.com/aliftype/amiri>
+- **Noto Kufi Arabic**, **Bricolage Grotesque**, **Figtree** (Oberfläche) – über Google Fonts, <https://fonts.google.com>
+- **Lizenz:** alle SIL Open Font License 1.1 (OFL-1.1)
 
-## Spracherkennungs-Modell
+## Spracherkennung
 
-Die App lädt beim ersten Start eines von zwei Modellen (je nach iPhone). Beide wurden
-ins ggml-Format für whisper.cpp umgewandelt und quantisiert (q5_0 bzw. q8_0), sonst
-unverändert. Auswahl und Messwerte: `tools/model/REPORT.md`.
+Die App lädt das Modell beim ersten Einrichten einmalig herunter. Es wird ins int8-Format
+quantisiert übernommen und nicht weiter verändert.
 
-- **whisper-turbo-quran** von Tarık İsmet Alkan – <https://huggingface.co/baristiran/whisper-turbo-quran>
-  - Lizenz: Apache-2.0 – Basis: OpenAI Whisper large-v3-turbo (MIT)
-  - Datei in der App: `quran-turbo-q5_0-v1.bin`, SHA-256 `fa0f8952dd2c9439ac2fad2edb4d9112cb15f200c6d2773944e24740275e56d1`
-- **whisper-small-ar-quran-mix-norm** von deepdml – <https://huggingface.co/deepdml/whisper-small-ar-quran-mix-norm>
-  - Lizenz: Apache-2.0 – Basis: OpenAI Whisper small (MIT)
-  - Datei in der App: `quran-small-q8_0-v1.bin`, SHA-256 `c78565da1a3c7747f80ecb744acde6a59c17ca63f47c066cdb434a1b18cdf89c`
-- **whisper.cpp / whisper.rn** – MIT
+- **quran-fastconformer-ctc-ar** von mrmuminov – <https://huggingface.co/mrmuminov/quran-fastconformer-ctc-ar>
+  - Lizenz: Creative Commons Namensnennung 4.0 (CC BY 4.0)
+  - Datei: `onnx/model_int8.onnx`, Fassung `8610befc93003013c54570f3c0b5319111dc0d35`
+- **stt_ar_fastconformer_hybrid_large_pcd_v1.0** von NVIDIA (Grundlage des Modells) –
+  <https://huggingface.co/nvidia/stt_ar_fastconformer_hybrid_large_pcd_v1.0>
+  - Lizenz: Creative Commons Namensnennung 4.0 (CC BY 4.0)
+- **ONNX Runtime** von Microsoft (führt das Modell auf dem Gerät aus) – <https://github.com/microsoft/onnxruntime>
+  - Lizenz: MIT
 
-Apache-2.0: <https://www.apache.org/licenses/LICENSE-2.0>
+CC BY 4.0: <https://creativecommons.org/licenses/by/4.0/>
 
 ## Rezitationen und Wort-Aussprache
 

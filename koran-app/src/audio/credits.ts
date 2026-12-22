@@ -19,4 +19,4 @@ export const AUDIO_PRIVACY_NOTE =
   'download.quranicaudio.com bzw. audio.qurancdn.com und die Zeitmarken für das Mitlesen von ' +
   'api.qurancdn.com (Quran Foundation). Diese Server sehen dabei nur deine IP-Adresse und welche ' +
   'Sure du hörst – keine Aufnahme deiner Stimme, kein Konto. Zeitmarken bleiben höchstens 7 Tage ' +
-  'auf deinem iPhone gespeichert.';
+  'auf deinem Handy gespeichert.';

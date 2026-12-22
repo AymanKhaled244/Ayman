@@ -1,4 +1,4 @@
-describe('Spracherkennung in Jest (kein natives whisper.rn)', () => {
+describe('Spracherkennung in Jest (ohne natives Modul)', () => {
   beforeEach(() => {
     jest.resetModules();
   });
@@ -22,9 +22,10 @@ describe('Spracherkennung in Jest (kein natives whisper.rn)', () => {
     await expect(speech.downloadModel(() => undefined)).resolves.toMatchObject({ kind: 'unsupported' });
   });
 
-  it('transcribe() wirft eine deutsche Meldung statt abzustürzen', async () => {
+  it('recognizeRecording() wirft eine deutsche Meldung statt abzustürzen', async () => {
     const speech = require('../index');
-    await expect(speech.transcribe('file:///x.wav', 'file:///m.bin')).rejects.toThrow(/Spracherkennung/);
+    const at = { surah: 1, startVerse: 1 };
+    await expect(speech.recognizeRecording('file:///x.wav', 'file:///m.onnx', at)).rejects.toThrow(/Spracherkennung/);
   });
 
   it('Expo Go → eigene Meldung', () => {
@@ -39,7 +40,7 @@ describe('Spracherkennung in Jest (kein natives whisper.rn)', () => {
     const { isSpeechSupported, unsupportedReason } = require('../support');
     expect(isSpeechSupported()).toBe(false);
     expect(unsupportedReason()).toBe(
-      'Die Spracherkennung funktioniert nur in der installierten App-Version (TestFlight), nicht in Expo Go. Lesen und Auswendiglernen ohne Prüfung gehen trotzdem.',
+      'Die Spracherkennung funktioniert nur in der installierten App, nicht in Expo Go. Lesen und Auswendiglernen ohne Prüfung gehen trotzdem.',
     );
     jest.dontMock('expo-constants');
   });
@@ -58,10 +59,7 @@ describe('Spracherkennung in Jest (kein natives whisper.rn)', () => {
   });
 
   it('mit vorhandenem nativen Modul (Dev-Build) → true', () => {
-    const RN = require('react-native');
-    const spy = jest.spyOn(RN.TurboModuleRegistry, 'get').mockImplementation((name: unknown) =>
-      name === 'RNWhisper' ? ({ install: jest.fn() } as never) : null,
-    );
+    jest.doMock('../../../modules/quran-ear', () => ({ isAvailable: () => true }));
     jest.doMock('expo-constants', () => {
       const actual = jest.requireActual('expo-constants');
       return {
@@ -75,7 +73,7 @@ describe('Spracherkennung in Jest (kein natives whisper.rn)', () => {
       expect(isSpeechSupported()).toBe(true);
       expect(unsupportedReason()).toBe('');
     } finally {
-      spy.mockRestore();
+      jest.dontMock('../../../modules/quran-ear');
       jest.dontMock('expo-constants');
     }
   });

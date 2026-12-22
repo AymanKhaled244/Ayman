@@ -1,11 +1,9 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 
 import { cueMistake, cueVerseDone, preloadCues, type CueSettings } from '@/feedback/cues';
-import { getRefWords } from '@/quran';
 import {
-  cleanTranscript,
-  evaluateRecitation,
   INITIAL_LIVE_FEEDBACK,
+  LiveAligner,
   uncompletedCleanVerses,
   uncuedMistakes,
   updateLiveFeedback,
@@ -13,23 +11,17 @@ import {
   type LiveFeedbackUpdate,
 } from '@/recitation';
 import {
-  abortLiveTranscription,
+  abortLive,
   createGrowingWavReader,
   deleteRecording,
+  hearLive,
   isSpeechSupported,
   LiveTranscriber,
-  prewarmWhisper,
-  transcribe,
-  transcribePcm,
+  prewarmModel,
+  recognizeRecording,
   useRecitationRecorder,
 } from '@/speech';
-import {
-  INITIAL_SESSION,
-  isSessionBusy,
-  pickVerseWindow,
-  sessionReducer,
-  type SessionState,
-} from '@/state/recitationSession';
+import { INITIAL_SESSION, isSessionBusy, sessionReducer, type SessionState } from '@/state/recitationSession';
 import type { AlignmentResult } from '@/types';
 
 /** Live-Rückmeldung: aus (Einstellung/Gerät), hört mit, oder pausiert (zu langsam/Fehler). */
@@ -42,7 +34,7 @@ const LIVE_NO_AUDIO_GIVE_UP_MS = 8000;
 
 /**
  * War die Live-Erkennung auf diesem Gerät schon einmal zu langsam, bleibt sie für
- * den Rest der App-Sitzung aus (spart Akku auf älteren iPhones; Auswertung nach
+ * den Rest der App-Sitzung aus (spart Akku auf langsamen Handys; Auswertung nach
  * dem Stopp funktioniert wie gewohnt).
  */
 let liveTooSlowThisSession = false;
@@ -53,8 +45,6 @@ interface Options {
   surah: number;
   startVerse: number;
   modelPath: string;
-  /** Wortanzahl je Vers (Index 0 = Vers 1), für das Abgleich-Fenster. */
-  verseWordCounts: readonly number[];
   /** Wird bei jedem neuen Ergebnis aufgerufen; `null`, sobald es verworfen wird. */
   onResult?: (result: AlignmentResult | null, startVerse: number) => void;
   /** Live-Rückmeldung während der Aufnahme (Einstellung „Live-Rückmeldung“). */
@@ -82,21 +72,21 @@ export interface RecitationSession {
 const START_TIMEOUT_MS = 4000;
 
 /**
- * Verbindet Aufnahme → Erkennung → Bereinigung → Abgleich. Die Logik der
+ * Verbindet Aufnahme → Erkennung → Ergebnis. Die Logik der
  * Zustandsübergänge steckt im reinen `sessionReducer`; hier passiert nur das Asynchrone.
  */
 export function useRecitationSession({
   surah,
   startVerse,
   modelPath,
-  verseWordCounts,
   onResult,
   live = false,
   cues = NO_CUES,
   onLive,
 }: Options): RecitationSession {
   const [state, dispatch] = useReducer(sessionReducer, INITIAL_SESSION);
-  const [liveStatus, setLiveStatus] = useState<LiveStatus>('off');
+  /** Aufnahme, in der die Live-Rückmeldung aufgegeben wurde. */
+  const [pausedUri, setPausedUri] = useState<string | null>(null);
   // Aufnahme endet von selbst (5-Minuten-Grenze, Anruf) → trotzdem auswerten.
   const onAutoStopRef = useRef<(uri: string | null) => void>(() => {});
   const recorder = useRecitationRecorder({ onAutoStop: (uri) => onAutoStopRef.current(uri) });
@@ -104,30 +94,34 @@ export function useRecitationSession({
   // Jede neue Runde / jedes Zurücksetzen erhöht das Token → späte Antworten verfallen.
   const token = useRef(0);
   const recorderRef = useRef(recorder);
-  recorderRef.current = recorder;
   const stateRef = useRef(state);
-  stateRef.current = state;
-  const params = useRef({ surah, startVerse, modelPath, verseWordCounts });
-  params.current = { surah, startVerse, modelPath, verseWordCounts };
+  const params = useRef({ surah, startVerse, modelPath });
   /** Startvers der laufenden Runde (beim Start festgehalten). */
   const runStart = useRef(startVerse);
   const onResultRef = useRef(onResult);
-  onResultRef.current = onResult;
   const onLiveRef = useRef(onLive);
-  onLiveRef.current = onLive;
   const cuesRef = useRef(cues);
-  cuesRef.current = cues;
   /** Welche Fehler/Verse in dieser Runde schon eine Rückmeldung bekamen. */
   const feedbackRef = useRef<LiveFeedbackState>(INITIAL_LIVE_FEEDBACK);
   /** Ergebnis, für das der Abschluss-Ton schon kam (nicht doppelt spielen). */
   const cuedResultRef = useRef<AlignmentResult | null>(null);
 
+  // Immer der Stand der letzten Anzeige, für alles Asynchrone. Steht vor allen anderen Effekten.
+  useLayoutEffect(() => {
+    recorderRef.current = recorder;
+    stateRef.current = state;
+    params.current = { surah, startVerse, modelPath };
+    onResultRef.current = onResult;
+    onLiveRef.current = onLive;
+    cuesRef.current = cues;
+  });
+
   const liveWanted = live && isSpeechSupported() && !liveTooSlowThisSession;
 
   // Modell und Töne vorladen, damit die erste Rückmeldung nicht wartet.
   useEffect(() => {
-    if (liveWanted) prewarmWhisper(modelPath);
-  }, [liveWanted, modelPath]);
+    prewarmModel(modelPath);
+  }, [modelPath]);
   useEffect(() => {
     preloadCues(cues);
   }, [cues]);
@@ -170,7 +164,8 @@ export function useRecitationSession({
     const transcriber = new LiveTranscriber(
       {
         readNew: () => reader.readNew(),
-        transcribe: (samples) => transcribePcm(samples, params.current.modelPath),
+        hear: (samples) => hearLive(samples, params.current.modelPath),
+        aligner: new LiveAligner(params.current.surah, from),
         now: () => Date.now(),
       },
       // Ein Schritt darf kaum länger rechnen als sein Takt, sonst kommt die Rückmeldung zu spät.
@@ -181,14 +176,12 @@ export function useRecitationSession({
     const pause = (reason: string, error?: unknown) => {
       if (!alive()) return;
       if (__DEV__) console.warn(`[recitation] Live-Rückmeldung pausiert (${reason})`, error ?? '');
-      setLiveStatus('paused');
+      setPausedUri(recordingUri);
     };
-    setLiveStatus('listening');
 
     (async () => {
       const startedAt = Date.now();
       let gotAudio = false;
-      let lastEvaluation: AlignmentResult | null = null;
       await sleep(LIVE_STEP_MS);
       while (alive()) {
         const stepStart = Date.now();
@@ -204,22 +197,10 @@ export function useRecitationSession({
           pause(`zu langsam: ${Math.round(step.processingMs)} ms Rechenzeit je Schritt`);
           return;
         }
-        if (step.changed) {
-          lastEvaluation = null;
-          if (step.transcript) {
-            const { surah: s, verseWordCounts: counts } = params.current;
-            const heard = step.transcript.split(/\s+/).length;
-            const to = pickVerseWindow(counts, from, heard);
-            const evaluation = evaluateRecitation(getRefWords(s, from, to), step.transcript, {
-              strictWords: false, // live werden Wörter oft angeschnitten
-            });
-            if (!evaluation.nothingRecognized) lastEvaluation = evaluation;
-          }
-        }
-        // Auch bei unverändertem Text (Pause) weiterzählen: ein Fehler muss in zwei
+        // Auch ohne neuen Ton (Pause) weiterzählen: ein Fehler muss in zwei
         // Zwischenständen hintereinander auftauchen, bevor er bestätigt wird.
-        if (lastEvaluation) {
-          const update = updateLiveFeedback(feedbackRef.current, lastEvaluation);
+        if (step.evaluation && step.evaluation.correctCount > 0) {
+          const update = updateLiveFeedback(feedbackRef.current, step.evaluation);
           feedbackRef.current = update.state;
           dispatch({ type: 'LIVE', live: { display: update.display, startVerse: from } });
           onLiveRef.current?.(update, from);
@@ -237,9 +218,8 @@ export function useRecitationSession({
     };
   }, [isRecording, liveWanted, recordingUri]);
 
-  useEffect(() => {
-    if (state.phase === 'idle' || state.phase === 'starting') setLiveStatus('off');
-  }, [state.phase]);
+  const liveStatus: LiveStatus =
+    !isRecording || !recordingUri ? 'off' : pausedUri === recordingUri ? 'paused' : liveWanted ? 'listening' : 'off';
 
   const start = useCallback(() => {
     if (isSessionBusy(stateRef.current)) return;
@@ -271,7 +251,7 @@ export function useRecitationSession({
       });
   }, []);
 
-  /** Aufnahme auswerten: Erkennung → Bereinigung → Abgleich. Löscht die WAV danach. */
+  /** Aufnahme auswerten. Löscht die WAV danach. */
   const evaluate = useCallback((uriPromise: Promise<string | null>, my: number) => {
     let recorded: string | null = null;
     (async () => {
@@ -281,26 +261,16 @@ export function useRecitationSession({
         dispatch({ type: 'EMPTY' });
         return;
       }
-      const { surah: s, modelPath: path, verseWordCounts: counts } = params.current;
+      const { surah: s, modelPath: path } = params.current;
       const from = runStart.current;
-      const raw = await transcribe(recorded, path);
+      const outcome = await recognizeRecording(recorded, path, {
+        surah: s,
+        startVerse: from,
+        cancelled: () => token.current !== my,
+      });
       if (token.current !== my) return;
-      const text = cleanTranscript(raw ?? '').trim();
-      if (!text) {
-        dispatch({ type: 'EMPTY' });
-        return;
-      }
-      const heard = text.split(/\s+/).length;
-      const to = pickVerseWindow(counts, from, heard);
-      // evaluateRecitation: entfernt eine vorangestellte Basmala und erkennt
-      // Halluzinationen bei Stille ("nichts erkannt").
-      const evaluation = evaluateRecitation(getRefWords(s, from, to), text);
-      if (evaluation.nothingRecognized) {
-        dispatch({ type: 'EMPTY' });
-        return;
-      }
-      const { cleanedTranscript: _t, nothingRecognized: _n, ...result } = evaluation;
-      dispatch({ type: 'RESULT', result, transcript: text, startVerse: from });
+      if (outcome.kind === 'result') dispatch({ type: 'RESULT', result: outcome.result, startVerse: from });
+      else dispatch({ type: 'EMPTY' });
     })()
       .catch((e: unknown) => {
         if (token.current !== my) return;
@@ -321,31 +291,31 @@ export function useRecitationSession({
     const my = token.current;
     dispatch({ type: 'STOP' });
     // Laufende Live-Erkennung abbrechen, damit die genaue Auswertung sofort startet.
-    abortLiveTranscription();
+    abortLive();
     evaluate(recorderRef.current.stop(), my);
   }, [evaluate]);
 
-  onAutoStopRef.current = (uri: string | null) => {
-    const phase = stateRef.current.phase;
-    if (phase !== 'recording' && phase !== 'starting') {
-      if (uri) deleteRecording(uri);
-      return;
-    }
-    const my = token.current;
-    dispatch({ type: 'STOP' });
-    abortLiveTranscription();
-    evaluate(Promise.resolve(uri), my);
-  };
+  useEffect(() => {
+    onAutoStopRef.current = (uri: string | null) => {
+      const phase = stateRef.current.phase;
+      if (phase !== 'recording' && phase !== 'starting') {
+        if (uri) deleteRecording(uri);
+        return;
+      }
+      const my = token.current;
+      dispatch({ type: 'STOP' });
+      abortLive();
+      evaluate(Promise.resolve(uri), my);
+    };
+  }, [evaluate]);
 
   const reset = useCallback(() => {
     token.current++;
-    abortLiveTranscription();
-    if (recorderRef.current.status === 'recording') {
-      recorderRef.current
-        .stop()
-        .then((uri) => deleteRecording(uri))
-        .catch(() => {});
-    }
+    abortLive();
+    recorderRef.current
+      .stop()
+      .then((uri) => deleteRecording(uri))
+      .catch(() => {});
     dispatch({ type: 'RESET' });
   }, []);
 
@@ -353,13 +323,11 @@ export function useRecitationSession({
   useEffect(
     () => () => {
       token.current++;
-      abortLiveTranscription();
-      if (recorderRef.current.status === 'recording') {
-        recorderRef.current
-          .stop()
-          .then((uri) => deleteRecording(uri))
-          .catch(() => {});
-      }
+      abortLive();
+      recorderRef.current
+        .stop()
+        .then((uri) => deleteRecording(uri))
+        .catch(() => {});
     },
     [],
   );

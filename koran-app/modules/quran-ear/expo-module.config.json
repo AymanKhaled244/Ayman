@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["QuranEarModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.quranear.QuranEarModule"]
+  }
+}

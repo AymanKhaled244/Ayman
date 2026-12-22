@@ -21,7 +21,7 @@ import type { MistakeSound, ThemePreference } from '@/types';
 const THEME_OPTIONS: readonly SegmentOption<ThemePreference>[] = [
   { value: 'light', label: 'Hell' },
   { value: 'dark', label: 'Dunkel' },
-  { value: 'system', label: 'Wie iPhone', accessibilityHint: 'Folgt der Einstellung deines Handys' },
+  { value: 'system', label: 'Wie Handy', accessibilityHint: 'Folgt der Einstellung deines Handys' },
 ];
 
 const SOUND_OPTIONS: readonly SegmentOption<`${MistakeSound}`>[] = [
@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
   },
   reset: {
     alignSelf: 'center',
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: 8,
   },
@@ -282,6 +282,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     minHeight: 72,
+    paddingVertical: 10,
     borderWidth: StyleSheet.hairlineWidth,
   },
 });

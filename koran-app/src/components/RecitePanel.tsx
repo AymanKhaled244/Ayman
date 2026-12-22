@@ -16,7 +16,6 @@ interface RecitePanelProps {
   surah: number;
   startVerse: number;
   modelPath: string;
-  verseWordCounts: readonly number[];
   onResult: (result: AlignmentResult | null, startVerse: number) => void;
   /** Live-Zwischenstände während der Aufnahme (nur mit „Live-Rückmeldung“). */
   onLive?: (update: LiveFeedbackUpdate | null, startVerse: number) => void;
@@ -37,7 +36,6 @@ export function RecitePanel({
   surah,
   startVerse,
   modelPath,
-  verseWordCounts,
   onResult,
   onLive,
   onBusyChange,
@@ -57,7 +55,6 @@ export function RecitePanel({
     surah,
     startVerse,
     modelPath,
-    verseWordCounts,
     onResult,
     onLive,
     live: settings.liveFeedback,

@@ -6,16 +6,16 @@ import {
   findWavDataOffset,
   FRAME_SAMPLES,
   frameRms,
-  isAllSilence,
+  isQuiet,
   msToSamples,
-  samplesToArrayBuffer,
+  planChunks,
   silenceThreshold,
   SILENCE_RMS_MIN,
   trailingSilenceMs,
 } from '../pcm';
 
 /** Synthetisches Signal: Abschnitte aus [ms, Amplitude] (Sinus 200 Hz bzw. Stille). */
-export function signal(parts: Array<[number, number]>): Int16Array {
+function signal(parts: [number, number][]): Int16Array {
   const total = parts.reduce((n, [ms]) => n + msToSamples(ms), 0);
   const out = new Int16Array(total);
   let at = 0;
@@ -27,7 +27,7 @@ export function signal(parts: Array<[number, number]>): Int16Array {
   return out;
 }
 
-function wavHeader(chunks: Array<[string, number]>): Uint8Array {
+function wavHeader(chunks: [string, number][]): Uint8Array {
   const parts: number[] = [];
   const pushStr = (s: string) => {
     for (const ch of s) parts.push(ch.charCodeAt(0));
@@ -74,13 +74,15 @@ describe('sample helpers', () => {
     ]);
   });
 
-  it('concatSamples and samplesToArrayBuffer keep the data', () => {
+  it('bytesToSamples reads a view into a larger buffer', () => {
+    const file = Uint8Array.from([9, 9, 9, 0x05, 0x00, 0xfb, 0xff]);
+    expect(Array.from(bytesToSamples(file.subarray(3)))).toEqual([5, -5]);
+  });
+
+  it('concatSamples keeps the data', () => {
     const a = Int16Array.from([1, 2]);
     const b = Int16Array.from([3]);
     expect(Array.from(concatSamples(a, b))).toEqual([1, 2, 3]);
-    const buf = samplesToArrayBuffer(Int16Array.from([5, -5]));
-    expect(buf.byteLength).toBe(4);
-    expect(Array.from(new Int16Array(buf))).toEqual([5, -5]);
   });
 });
 
@@ -97,17 +99,17 @@ describe('silence detection', () => {
     expect(thr).toBeLessThan(8000 / Math.SQRT2);
   });
 
-  it('trailing silence and all-silence', () => {
-    const s = signal([[1000, 6000], [600, 0]]);
+  it('trailing silence and quiet passages', () => {
+    const s = frameRms(signal([[1000, 6000], [600, 0]]));
     expect(trailingSilenceMs(s, 300)).toBeCloseTo(600, -2);
-    expect(trailingSilenceMs(signal([[500, 6000]]), 300)).toBe(0);
-    expect(isAllSilence(signal([[800, 50]]), 300)).toBe(true);
-    expect(isAllSilence(s, 300)).toBe(false);
+    expect(trailingSilenceMs(frameRms(signal([[500, 6000]])), 300)).toBe(0);
+    expect(isQuiet(frameRms(signal([[800, 50]])), 300)).toBe(true);
+    expect(isQuiet(s, 300)).toBe(false);
   });
 
   it('findSplitPoint cuts in the middle of the latest pause', () => {
     const s = signal([[2000, 6000], [400, 0], [3000, 6000], [400, 0], [3000, 6000]]);
-    const split = findSplitPoint(s, msToSamples(1000), s.length - msToSamples(1000), 300);
+    const split = findSplitPoint(frameRms(s), msToSamples(1000), s.length - msToSamples(1000), 300);
     // Zweite Pause: 5400–5800 ms → Mitte bei ~5600 ms
     expect(split / 16).toBeGreaterThan(5400);
     expect(split / 16).toBeLessThan(5800);
@@ -116,14 +118,13 @@ describe('silence detection', () => {
 
   it('findSplitPoint falls back to the quietest frame without a pause', () => {
     const s = signal([[3000, 6000], [100, 1500], [3000, 6000]]);
-    const split = findSplitPoint(s, msToSamples(1000), s.length - msToSamples(1000), 300);
+    const split = findSplitPoint(frameRms(s), msToSamples(1000), s.length - msToSamples(1000), 300);
     expect(split / 16).toBeGreaterThanOrEqual(2980);
     expect(split / 16).toBeLessThanOrEqual(3100);
   });
 });
 
 describe('planChunks', () => {
-  const { planChunks, msToSamples } = require('../pcm') as typeof import('../pcm');
   const tone = (ms: number, amp: number) => {
     const n = msToSamples(ms);
     const a = new Int16Array(n);

@@ -1,5 +1,6 @@
 /**
- * Liest eine WAV-Datei, während AVAudioRecorder (expo-audio) noch hineinschreibt.
+ * Liest eine WAV-Datei, während noch hineingeschrieben wird (iOS: AVAudioRecorder über
+ * expo-audio, Android: `quran-ear`).
  *
  * Warum so und nicht mit `useAudioStream` aus expo-audio? Der Stream setzt die
  * iOS-Audiositzung fest auf `.record` – dann kann während der Aufnahme kein Ton

@@ -200,7 +200,7 @@ useEffect(() => { pruneTimingCache(defaultTimingDeps()).catch(() => undefined); 
 - Stummschalter: Koran-Audio spielt auch bei Stummschalter (`playsInSilentMode: true`, wie schon
   bisher im Recorder).
 - Android: Sperrbildschirm-Steuerung bräuchte ggf. `requestNotificationPermissionsAsync()` –
-  nicht eingebaut (Aufnahme läuft auf Android ohnehin noch nicht).
+  nicht eingebaut.
 
 ## 7. Werbung
 

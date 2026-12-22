@@ -11,7 +11,8 @@ import type { RefWord, WordResult } from '@/types';
 import { countWords } from '../countWords';
 import { isMuqattaat, softenMuqattaat } from '../muqattaat';
 
-import { alignAcoustic, concatFrames, type AcousticFrames, type AcousticResult, type FrameSpan } from './alignAcoustic';
+import { alignAcoustic, alignAcousticPaced, concatFrames, type AcousticFrames, type AcousticResult, type FrameSpan } from './alignAcoustic';
+import { breathe } from './pace';
 import { checkWord, nearestSpace, ownVowel, withVowel, type WordCheck, type WordIssue } from './wordCheck';
 
 /** Ein Stück der Aufnahme: was das Modell gehört hat und wie lang der Ton NACH `cutSilence` war. */
@@ -180,7 +181,7 @@ export async function alignStrict(
   listen: Listen,
 ): Promise<AcousticResult> {
   const audio = concatFrames(parts.map((p) => p.audio));
-  const result = alignAcoustic(reference, audio);
+  const result = await alignAcousticPaced(reference, audio);
   const { logProbs } = audio;
   if (!logProbs) return result;
   const words: WordResult[] = [...result.words];
@@ -227,6 +228,7 @@ export async function alignStrict(
   // Grüne Wörter: Bleibt eine Abweichung bestehen, sind sie falsch.
   for (let i = 0; i < reference.length; i++) {
     if (isMuqattaat(reference[i].display)) continue;
+    await breathe();
     const check = checkAt(reference, result, audio, i);
     const suspects = check ? suspicious(i, check) : [];
     if (!check || suspects.length === 0) continue;
