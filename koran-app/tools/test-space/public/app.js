@@ -101,6 +101,29 @@ async function isCached(model) {
   }
 }
 
+let embedded = null;
+/**
+ * Ein-Thread-Variante (eingebettete Seite): Worker und WebAssembly stecken in index.html
+ * (build.mjs). Safari schickt im iframe auf huggingface.co keinen Zugangsnachweis mit, jede
+ * nachgeladene Datei eines privaten Space endet dort mit 401.
+ * Mehr-Thread-Variante (direkte Adresse): eigene Datei, ?__sign=… wird weitergereicht.
+ */
+function createWorker() {
+  if (MULTI_THREAD) {
+    const sign = new URLSearchParams(location.search).get('__sign');
+    const query = sign ? `?__sign=${encodeURIComponent(sign)}` : '';
+    return { worker: new Worker(`whisper/koran-whisper-mt.js${query}`) };
+  }
+  if (!embedded) {
+    const bytes = Uint8Array.from(atob($('#wasm-st').textContent.trim()), (c) => c.charCodeAt(0));
+    embedded = {
+      js: URL.createObjectURL(new Blob([$('#worker-st').textContent], { type: 'text/javascript' })),
+      wasm: URL.createObjectURL(new Blob([bytes], { type: 'application/wasm' })),
+    };
+  }
+  return { worker: new Worker(embedded.js), wasmUrl: embedded.wasm };
+}
+
 function loadModel(id) {
   const model = MODELS[id];
   if (engine.model === id && (engine.status === 'ready' || engine.status === 'loading')) return;
@@ -112,11 +135,7 @@ function loadModel(id) {
   engine.status = 'loading';
   engine.error = null;
   engine.progress = null;
-  // Privater Space: der Zugang hängt am ?__sign=… der Seite – an den Worker weitergeben,
-  // sonst bekommt er (im iframe ohne Cookie) keinen Zugriff auf seine Dateien.
-  const sign = new URLSearchParams(location.search).get('__sign');
-  const query = sign ? `?__sign=${encodeURIComponent(sign)}` : '';
-  const worker = new Worker(`whisper/koran-whisper-${MULTI_THREAD ? 'mt' : 'st'}.js${query}`);
+  const { worker, wasmUrl } = createWorker();
   engine.worker = worker;
   worker.onmessage = (ev) => {
     if (engine.worker !== worker) return;
@@ -150,7 +169,7 @@ function loadModel(id) {
     engine.error = e.message || 'Der Rechen-Teil der Seite ist abgestürzt (zu wenig Speicher?).';
     renderModelStatus();
   };
-  worker.postMessage({ type: 'load', model, threads: THREADS, multiThread: MULTI_THREAD });
+  worker.postMessage({ type: 'load', model, threads: THREADS, multiThread: MULTI_THREAD, wasmUrl });
   renderModelStatus();
   if (state.phase === 'idle') renderIdle();
 }
@@ -765,6 +784,7 @@ function init() {
   if (v >= 1) state.verse = v;
   const m = params.get('modell');
   if (m === 'small' || m === 'turbo') state.model = m;
+  else if (!MULTI_THREAD) state.model = 'small'; // ein Rechenkern: das große Modell dauert Minuten
   setupControls();
   for (const o of document.querySelectorAll('.seg')) o.setAttribute('aria-checked', String(o.dataset.model === state.model));
   loadSurah(state.surah);

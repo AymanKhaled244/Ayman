@@ -15,10 +15,11 @@ function post(msg, transfer) {
   self.postMessage(msg, transfer || []);
 }
 
-async function loadRuntime() {
+async function loadRuntime(wasmUrl) {
   // ?__sign=… (privater Space) auch an die .wasm-Datei hängen
   mod = await createKoranWhisper({
-    locateFile: (file, dir) => dir + file + self.location.search,
+    // Ein-Thread-Variante: .wasm steckt in der Seite und kommt als Blob-Adresse (wasmUrl).
+    locateFile: (file, dir) => wasmUrl || dir + file + self.location.search,
     print: () => {},
     printErr: () => {},
   });
@@ -85,7 +86,7 @@ async function load(msg) {
   const t0 = Date.now();
   if (!mod) {
     threads = msg.threads;
-    await loadRuntime();
+    await loadRuntime(msg.wasmUrl);
   }
   if (loadedModel === msg.model.id) {
     post({ type: 'ready', model: msg.model.id, seconds: 0, cached: true, info: mod.UTF8ToString(mod._kw_system_info()) });

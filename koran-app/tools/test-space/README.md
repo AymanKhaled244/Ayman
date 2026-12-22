@@ -35,6 +35,12 @@ Der Space ist **privat** (nur mit deinem Konto sichtbar). Deshalb läuft die Sei
 huggingface.co, und dort kann der Browser nur einen Rechenkern nutzen – das genaue Modell braucht dann
 pro Vers eher Minuten. Wird der Space auf „öffentlich“ gestellt (Space → Settings → „Make public“),
 geht auch die direkte Adresse https://koranapp-koran-test.static.hf.space mit mehreren Rechenkernen.
+
+**Warum alles in `index.html` steckt:** Im eingebetteten Fenster lehnte Hugging Face am iPad (Safari) jede
+nachgeladene Datei des privaten Space mit 401 ab; die Seite erschien ohne Design und Programm (22.12.2026).
+`build.mjs` bettet deshalb CSS, Programm, Worker und WebAssembly (Ein-Thread) ein. Nichts davon wieder
+auslagern. Nachstellen: `IFRAME=1 node e2e.mjs …`.
+
 Daten gibt die Seite in keinem Fall preis: Es gibt keinen Server, der etwas empfängt.
 
 ## Für Entwickler

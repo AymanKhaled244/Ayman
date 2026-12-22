@@ -110,6 +110,37 @@ for (const v of ['mt', 'st']) {
   const emJs = fs.readFileSync(path.join(wasmOut, `${name}.js`), 'utf8');
   fs.writeFileSync(path.join(dist, 'whisper', `${name}.js`), `${emJs}\n;\n${workerJs}`);
 }
+// Alles Nötige in index.html einbetten: Im privaten Space lehnt Hugging Face nachgeladene
+// Dateien in Safari mit 401 ab (eingebettete Seite, kein Cookie/Referer).
+const read = (f) => fs.readFileSync(path.join(dist, f), 'utf8');
+const inlineJs = (js) => {
+  const safe = js.replace(/<\/(script)/gi, '<\\/$1');
+  if (safe.includes('<!--')) throw new Error('"<!--" im eingebetteten Skript');
+  return safe;
+};
+let html = read('index.html');
+const swap = (from, to) => {
+  if (html.split(from).length !== 2) throw new Error(`index.html: "${from}" nicht genau einmal gefunden`);
+  html = html.replace(from, () => to);
+};
+swap('href="icon.svg"', `href="data:image/svg+xml;base64,${Buffer.from(read('icon.svg')).toString('base64')}"`);
+swap('<link rel="stylesheet" href="style.css">', `<style>\n${read('style.css')}\n</style>`);
+swap('<script src="logic.js" defer></script>', '');
+swap('<script src="app.js" defer></script>', '');
+const wasmSt = fs.readFileSync(path.join(dist, 'whisper', 'koran-whisper-st.wasm')).toString('base64');
+swap(
+  '</body>',
+  [
+    `<script type="text/plain" id="worker-st">${inlineJs(read('whisper/koran-whisper-st.js'))}</script>`,
+    `<script type="text/plain" id="wasm-st">${wasmSt}</script>`,
+    `<script>${inlineJs(read('logic.js'))}</script>`,
+    `<script>${inlineJs(read('app.js'))}</script>`,
+    '</body>',
+  ].join('\n'),
+);
+fs.writeFileSync(path.join(dist, 'index.html'), html);
+for (const f of ['icon.svg', 'style.css', 'app.js', 'whisper/koran-whisper-st.js', 'whisper/koran-whisper-st.wasm']) fs.rmSync(path.join(dist, f));
+
 fs.copyFileSync(path.join(here, 'space-card.md'), path.join(dist, 'README.md'));
 fs.copyFileSync(path.join(srcDir, 'quran/data/TANZIL-LICENSE.txt'), path.join(dist, 'TANZIL-LICENSE.txt'));
 

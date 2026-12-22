@@ -8,9 +8,12 @@
  *   z. B. node serve.mjs 7862 <modell-ordner> &
  *         node e2e.mjs "http://127.0.0.1:7862/?modellquelle=lokal" clip.wav 1 2 small
  *
+ * IFRAME=1: wie Safari auf huggingface.co – Seite steckt in einem fremden iframe und
+ * JEDE nachgeladene Datei des Space wird blockiert (dort 401).
  * Für den privaten Space: HF_SIGN=<jwt> hängt ?__sign=… an (Cookie für den Space).
  */
 import { execFileSync } from 'node:child_process';
+import http from 'node:http';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -60,31 +63,47 @@ const page = await context.newPage();
 page.on('pageerror', (e) => console.error('[seite]', e.message));
 page.on('console', (m) => m.type() === 'error' && console.error('[konsole]', m.text()));
 const t0 = Date.now();
-await page.goto(url.href, { waitUntil: 'load' });
-const isolated = await page.evaluate(() => self.crossOriginIsolated);
-const loadBtn = page.locator('#model-load');
-await page.waitForFunction(() => {
+let view = page;
+if (process.env.IFRAME === '1') {
+  await context.route((u) => u.host === url.host, (r) =>
+    r.request().resourceType() === 'document' || new URL(r.request().url()).pathname.startsWith('/models/') ? r.continue() : (console.error('[blockiert]', new URL(r.request().url()).pathname), r.fulfill({ status: 401 })));
+  const html = `<body style="margin:0"><iframe name="space" allow="microphone" style="border:0;width:100vw;height:100vh" src="${url.href.replace(/&/g, '&amp;')}"></iframe>`;
+  if (url.hostname === '127.0.0.1') {
+    // Lokal braucht die fremde Seite einen echten Server (Chromium schützt lokale Adressen).
+    const srv = http.createServer((_q, r) => r.writeHead(200, { 'Content-Type': 'text/html' }).end(html));
+    await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
+    srv.unref();
+    await page.goto(`http://localhost:${srv.address().port}/`, { waitUntil: 'load' });
+  } else {
+    await context.route('https://einbettung.test/', (r) => r.fulfill({ contentType: 'text/html', body: html }));
+    await page.goto('https://einbettung.test/', { waitUntil: 'load' });
+  }
+  view = page.frame('space');
+} else await page.goto(url.href, { waitUntil: 'load' });
+const isolated = await view.evaluate(() => self.crossOriginIsolated);
+const loadBtn = view.locator('#model-load');
+await view.waitForFunction(() => {
   const s = document.querySelector('#model-status')?.textContent ?? '';
   return s.startsWith('Bereit') || !document.querySelector('#model-load').hidden;
 }, null, { timeout: 120_000 });
 if (await loadBtn.isVisible()) await loadBtn.click();
-await page.waitForFunction(() => (document.querySelector('#model-status')?.textContent ?? '').startsWith('Bereit') || (document.querySelector('#model-status')?.textContent ?? '').includes('nicht'), null, { timeout: 15 * 60_000 });
-const modelStatus = await page.locator('#model-status').textContent();
+await view.waitForFunction(() => (document.querySelector('#model-status')?.textContent ?? '').startsWith('Bereit') || (document.querySelector('#model-status')?.textContent ?? '').includes('nicht'), null, { timeout: 15 * 60_000 });
+const modelStatus = await view.locator('#model-status').textContent();
 const modelReady = (Date.now() - t0) / 1000;
-await page.click('[data-action="start"]');
+await view.click('[data-action="start"]');
 await page.waitForTimeout(seconds * 1000 + 700);
-await page.click('[data-action="stop"]');
-await page.waitForFunction(() => window.__lastJob, null, { timeout: 15 * 60_000 });
-const job = await page.evaluate(() => {
+await view.click('[data-action="stop"]');
+await view.waitForFunction(() => window.__lastJob, null, { timeout: 15 * 60_000 });
+const job = await view.evaluate(() => {
   const j = window.__lastJob;
   return { ...j, result: j.result ? { correctCount: j.result.correctCount, recitedCount: j.result.recitedCount, statuses: j.result.words.map((w) => `${w.verse}:${w.wordIndex}=${w.status}${w.heard ? '(' + w.heard + ')' : ''}`).filter((s) => !s.includes('pending')) } : undefined };
 });
-const title = await page.locator('.r-title, .gate h2').first().textContent().catch(() => null);
+const title = await view.locator('.r-title, .gate h2').first().textContent().catch(() => null);
 console.log(JSON.stringify({ isolated, modelStatus, modelReadySeconds: modelReady, title, job }, null, 2));
 if (shot) {
-  await page.locator('.r-title').first().evaluate((el) => el.closest('.dock').scrollIntoView({ block: 'end' })).catch(() => {});
+  await view.locator('.r-title').first().evaluate((el) => el.closest('.dock').scrollIntoView({ block: 'end' })).catch(() => {});
   // Ergebnis-Karte und markierte Verse gemeinsam zeigen
-  await page.evaluate(() => {
+  await view.evaluate(() => {
     const v = document.querySelector('.verses-card');
     window.scrollTo(0, v.getBoundingClientRect().top + window.scrollY - 12);
   });
