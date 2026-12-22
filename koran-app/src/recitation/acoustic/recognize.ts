@@ -8,10 +8,11 @@
 import { getRefWords, getVerses } from '@/quran';
 import { FRAME_SAMPLES, frameRms, isQuiet, msToSamples, PCM_SAMPLE_RATE, planChunks } from '@/speech/pcm';
 
-import { foldPosteriors, pickVerseWindowByLetters, type AcousticFrames, type AcousticResult } from './alignAcoustic';
+import { DROPOUT_FRAMES, foldPosteriors, pickVerseWindowByLetters, type AcousticFrames, type AcousticResult } from './alignAcoustic';
 import { breathe } from './pace';
-import { alignStrict, type HeardPart } from './recheck';
+import { alignStrict, SAMPLES_PER_FRAME, type HeardPart } from './recheck';
 import { cutSilence } from './silence';
+import { CTC_VOCAB_SIZE } from './vocab';
 
 /** Lauter als das (Int16-RMS je 20 ms) wird es nie → „nichts verstanden“. Sprache liegt meist über 1000. */
 export const TOO_QUIET_RMS = 300;
@@ -28,10 +29,41 @@ export async function hear(letters: Letters, samples: Int16Array): Promise<Heard
   return { audio: foldPosteriors(logProbs, frames), samples: pcm.length, pcm };
 }
 
+/** So viel Ton vor einer Lücke hört das Modell mit. Ton danach lässt es wieder aussetzen (gemessen). */
+const GAP_LEAD_FRAMES = 100;
+/** Weniger neue Buchstaben sind nur ein Rest vom Rand, z. B. bei einer langen Dehnung. */
+const MIN_GAP_LETTERS = 4;
+
+/**
+ * In langen Stücken setzt das Modell manchmal sekundenlang aus, oft gleich bei der Basmala. Allein versteht
+ * es dieselbe Stelle. Deshalb wird jede Lücke nochmal angehört und eingesetzt.
+ */
+async function fillGaps(letters: Letters, part: HeardPart & { pcm: Int16Array }, check: () => void): Promise<void> {
+  const { frames, onsets, logProbs } = part.audio;
+  if (!logProbs) return;
+  let filled = false;
+  for (let from = 0, to = 0; from < frames; from = to + 1) {
+    to = from;
+    while (to < frames && !onsets[to]) to++;
+    if (to - from < DROPOUT_FRAMES) continue;
+    const start = Math.max(0, from - GAP_LEAD_FRAMES);
+    const again = await letters(part.pcm.subarray(start * SAMPLES_PER_FRAME, to * SAMPLES_PER_FRAME));
+    check();
+    const end = Math.min(to, start + again.frames);
+    if (end <= from) continue;
+    const inside = again.logProbs.subarray((from - start) * CTC_VOCAB_SIZE, (end - start) * CTC_VOCAB_SIZE);
+    const heard = foldPosteriors(inside, end - from).onsets.reduce((a, b) => a + b, 0);
+    if (heard < MIN_GAP_LETTERS) continue;
+    logProbs.set(inside, from * CTC_VOCAB_SIZE);
+    filled = true;
+  }
+  if (filled) part.audio = foldPosteriors(logProbs, frames);
+}
+
 export type RecognizeProgress =
   | { step: 'listen'; part: number; parts: number }
-  /** auffällige Wörter nochmal anhören, `look` zählt die Ausschnitte */
-  | { step: 'recheck'; look: number };
+  /** auffällige Wörter nochmal anhören: `look` zählt die Ausschnitte, `from`/`to` in Samples ohne Stille */
+  | { step: 'recheck'; look: number; from: number; to: number };
 
 export interface RecognizeInput {
   /** ganze Aufnahme, 16 kHz mono */
@@ -75,8 +107,10 @@ async function run({ samples, surah, startVerse, letters, cancelled, onProgress 
   for (const [i, [start, end]] of chunks.entries()) {
     if (end - start < msToSamples(MIN_AUDIO_MS)) continue;
     onProgress?.({ step: 'listen', part: i + 1, parts: chunks.length });
-    parts.push(await hear(letters, samples.subarray(start, end)));
+    const part = await hear(letters, samples.subarray(start, end));
     check();
+    await fillGaps(letters, part, check);
+    parts.push(part);
   }
 
   let heardLetters = 0;
@@ -92,7 +126,7 @@ async function run({ samples, surah, startVerse, letters, cancelled, onProgress 
   let look = 0;
   const listen = async (from: number, to: number): Promise<AcousticFrames> => {
     check();
-    onProgress?.({ step: 'recheck', look: ++look });
+    onProgress?.({ step: 'recheck', look: ++look, from, to });
     return (await hear(letters, whole.subarray(from, to))).audio;
   };
   const result = await alignStrict(getRefWords(surah, startVerse, toVerse), parts, listen);

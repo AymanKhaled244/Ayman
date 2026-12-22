@@ -424,6 +424,7 @@ function renderTech(job) {
   add('Aufnahme', `${sec(d.audioSeconds)} · ${job.mime} · ${Math.round(job.uploadBytes / 1024)} KB`);
   add('Verlorener Ton', sec(d.lostSeconds));
   add('Stücke', String(d.parts));
+  add('Lücken nachgehört', String(d.gaps));
   add('Zweiter Blick', `${d.looks} Ausschnitte`);
   add('Lautstärke', `max. RMS ${d.peakRms} (unter ${L.TOO_QUIET_RMS} = zu leise)`);
   if (job.reason) add('Nichts erkannt', job.reason);
@@ -605,7 +606,7 @@ async function recognize(blob, mime, wallSeconds) {
   state.phase = 'transcribing';
   const t0 = performance.now();
   const seconds = () => (performance.now() - t0) / 1000;
-  const job = { surah: state.surah, verse: state.verse, uploadBytes: blob.size, mime, debug: { parts: 0, looks: 0 } };
+  const job = { surah: state.surah, verse: state.verse, uploadBytes: blob.size, mime, debug: { parts: 0, gaps: 0, looks: 0 } };
   let step = '';
   const showStep = () => {
     dock.querySelector('[data-progress]').textContent = `${step}${Math.round(seconds())} s`;
@@ -618,19 +619,26 @@ async function recognize(blob, mime, wallSeconds) {
     job.debug.peakRms = Math.round(L.frameRms(samples).reduce((a, b) => Math.max(a, b), 0));
     const decoded = seconds();
     tick = setInterval(showStep, 250);
-    const raw = [];
+    const raw = []; // je Teil ein Text, nachgehörte Lücken in Klammern
+    let part = 0; // so viele Einträge muss `raw` nach dem aktuellen Teil mindestens haben
     const outcome = await L.recognizeRecitation({
       samples,
       surah: job.surah,
       startVerse: job.verse,
       letters: async (pcm) => {
         const heard = await letters(pcm);
-        if (job.debug.looks === 0) raw.push(greedyText(heard.logProbs, heard.frames));
+        const text = greedyText(heard.logProbs, heard.frames);
+        if (raw.length < part) raw.push(text);
+        else if (job.debug.looks === 0) {
+          job.debug.gaps++;
+          raw.push(`[${text}]`);
+        }
         return heard;
       },
       onProgress: (p) => {
         if (p.step === 'listen') {
           job.debug.parts = p.parts;
+          part = raw.length + 1;
           step = p.parts > 1 ? `Teil ${p.part} von ${p.parts} · ` : '';
         } else {
           job.debug.looks = p.look;

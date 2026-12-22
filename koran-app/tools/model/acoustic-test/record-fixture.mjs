@@ -12,33 +12,49 @@ const pcm = readWav(wavFile);
 const model = await loadLetters(modelFile);
 
 // Mit den gerundeten Werten weiterrechnen, damit der Test exakt dieselben Ausschnitte anfordert.
-let stored = '';
+// Reihenfolge der Anfragen: je Stück erst das ganze Stück, dann seine Lücken; am Ende die Ausschnitte.
+const parts = [];
+const gaps = {};
+const looks = {};
+let pieces = 0;
+let looking = false;
+let wanted = ''; // Bereich des Ausschnitts, bevor `cutSilence` am Rand etwas wegnimmt
+let before = 0; // Samples der Stücke vor dem aktuellen
+let part = null; // Ton des aktuellen Stücks
 const letters = async (samples) => {
   const { logProbs, frames } = await model(samples);
   const bytes = frames ? L.encodeFrames(logProbs) : new Uint8Array(0);
-  stored = Buffer.from(bytes).toString('base64');
+  const heard = Buffer.from(bytes).toString('base64');
+  if (looking) looks[wanted] = heard;
+  else if (parts.length < pieces) {
+    if (part) before += part.length;
+    part = samples;
+    parts.push({ samples: samples.length, heard });
+  } else {
+    const from = before + (samples.byteOffset - part.byteOffset) / 2;
+    gaps[`${from}-${from + samples.length}`] = heard;
+  }
   return { frames, logProbs: L.decodeFrames(bytes) };
 };
-
-const parts = [];
-for (const [start, end] of L.planChunks(pcm)) {
-  const part = await L.hear(letters, pcm.subarray(start, end));
-  parts.push({ ...part, heard: stored });
-}
-const whole = new Int16Array(parts.flatMap((p) => Array.from(p.pcm)));
-
-const onsets = parts.reduce((n, p) => n + p.audio.onsets.reduce((a, b) => a + b, 0), 0);
-const toVerse = L.pickVerseWindowByLetters(L.getVerses(Number(surah)).map((v) => [v]), Number(verse), onsets);
-const looks = {};
-const result = await L.alignStrict(L.getRefWords(Number(surah), Number(verse), toVerse), parts, async (from, to) => {
-  const { audio } = await L.hear(letters, whole.subarray(from, to));
-  looks[`${from}-${to}`] = stored;
-  return audio;
+const outcome = await L.recognizeRecitation({
+  samples: pcm,
+  surah: Number(surah),
+  startVerse: Number(verse),
+  letters,
+  onProgress: (p) => {
+    if (p.step === 'listen') pieces = parts.length + 1;
+    else {
+      looking = true;
+      wanted = `${p.from}-${p.to}`;
+    }
+  },
 });
+if (outcome.kind !== 'result') throw new Error(JSON.stringify(outcome));
+const { result, toVerse } = outcome;
 const summary = L.summarizeResult(result);
 console.log(`${summary.correct} von ${summary.recited} richtig, ${Object.keys(looks).length} Ausschnitte nochmal angehört`);
 for (const m of summary.mistakes) console.log(`Vers ${m.verse}`, m.kind, m.kind === 'verse' ? '' : m.expected, m.heard ? `gehört ${m.heard}` : '');
 for (const u of summary.unsure) console.log(`Vers ${u.verse} nicht sicher erkannt`, u.expected);
 if (target !== '-') {
-  fs.writeFileSync(target, JSON.stringify({ surah: Number(surah), from: Number(verse), to: toVerse, parts: parts.map((p) => ({ samples: p.samples, heard: p.heard })), looks }) + '\n');
+  fs.writeFileSync(target, JSON.stringify({ surah: Number(surah), from: Number(verse), to: toVerse, parts, gaps, looks }) + '\n');
 }

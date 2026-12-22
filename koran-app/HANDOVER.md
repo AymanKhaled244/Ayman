@@ -60,7 +60,7 @@ Eine App zum Koran-Lernen: Man rezitiert, die App hört zu und zeigt Wort für W
 - Whisper („Genau“/„Schnell“) ist seit 22.12.2026 entfernt; alter Stand: Commit `617c429`.
 - Audio-Quellen und Pflicht-Nennung: `docs/audio-sources.md`. Zeitdaten höchstens 7 Tage speichern und nie ins Repo legen.
 
-**Prüfen** (in `koran-app/`): `npm install`, `npx tsc --noEmit -p .`, `npx jest` (352 Tests; weniger als früher, weil die Whisper-Tests weg sind), `npx eslint src modules tools` (0 Fehler), `npx expo-doctor`.
+**Prüfen** (in `koran-app/`): `npm install`, `npx tsc --noEmit -p .`, `npx jest` (351 Tests; weniger als früher, weil die Whisper-Tests weg sind), `npx eslint src modules tools` (0 Fehler), `npx expo-doctor`.
 
 **Zugänge und Stolpersteine:**
 - Hugging Face und Expo sind über die Umgebung „Ayman“ angemeldet; der Schlüssel wird unterwegs eingesetzt. Programme brauchen nur einen Platzhalter, z. B. `EXPO_TOKEN=proxy-injected`. Echte Schlüssel nie in Chat oder Repo (**das Repo ist öffentlich**).

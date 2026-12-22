@@ -17,7 +17,10 @@ Ein Buchstaben-Modell liefert alle 40 ms, wie wahrscheinlich jeder Buchstabe ist
   Verse früher anfängt, bekommt das erste Wort nicht mehr rot (`findAtEnd`). Geprüft an neu zusammengeschnittenen Aufnahmen;
   die Tabellen unten ändern sich dadurch nicht.
 - `silence.ts` kürzt Stille vor der Erkennung. Je 1,5 s Stille um einen Vers ließen sonst 42 % statt 10 % der Wörter unerkannt.
-- Setzt das Modell 2 s oder länger aus, obwohl Ton da ist, bleiben die Wörter neutral statt „ausgelassen“.
+- Setzt das Modell 2 s oder länger aus, obwohl Ton da ist, wird die Lücke allein nochmal angehört (`fillGaps` in
+  `recognize.ts`). Ohne Ton danach, denn der ließ es wieder aussetzen. Hört es auch dann nichts, bleiben die Wörter neutral.
+  Anlass: Die Basmala der Fatiha fehlte bei 2 von 3 Profis. Je bis 3 Minuten aus 21 Profi-Aufnahmen (1532 Wörter):
+  rot 6 → 0, offen 12 → 2. Laien und Fehler-Test unverändert. Kostet dort etwa die Hälfte mehr Modell-Anfragen (164 → 242).
 - Buchstaben und Kurzvokale im Wort prüft der „zweite Blick“ (nächster Abschnitt). Dehnung (Madd) und Tadschwid werden **nicht** geprüft.
 
 ## Zweiter Blick: kleine Fehler im Wort (22.12.2026)

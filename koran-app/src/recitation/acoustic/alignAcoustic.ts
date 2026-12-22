@@ -116,7 +116,7 @@ const IMPOSSIBLE = -1e9;
  * Ab 2 s Ton ohne einen einzigen Buchstaben hat das Modell ausgesetzt. Gemessen: Fehlt ein Wort
  * wirklich, sind es höchstens 36 Rahmen, bei Aussetzern 134 und mehr (je 40 ms).
  */
-const DROPOUT_FRAMES = 50;
+export const DROPOUT_FRAMES = 50;
 
 /** Rahmen rund um `t`, in denen das Modell keinen neuen Buchstaben gehört hat. */
 function silentRun(onsets: Uint8Array, t: number): number {
@@ -401,8 +401,7 @@ function readBack(l: Lattice, end: 'free' | 'last' | 'forced'): Trace {
       mark(--w, S.Correct);
     } else if (src > OMIT_BASE) {
       const count = src - OMIT_BASE;
-      const value = silentRun(audio.onsets, t) >= DROPOUT_FRAMES ? S.Unheard : S.Missing;
-      for (let k = count; k > 0; k--) mark(--w, value);
+      for (let k = count; k > 0; k--) mark(--w, S.Missing);
     } else if (src === FROM_PAUSE || src === FROM_INSERT) {
       const x = src === FROM_PAUSE ? w : oI + w;
       while (back[t-- * width + x] !== ENTER);
@@ -481,7 +480,22 @@ function findAtEnd(word: string, audio: AcousticFrames, span: FrameSpan): FrameS
   return { from: span.from + found.from, to: span.from + found.to };
 }
 
+/** Fehlen Wörter genau dort, wo das Modell ausgesetzt hat, sind sie nicht ausgelassen, sondern nicht gehört. */
+function forgiveDropouts({ status, spans }: Trace, onsets: Uint8Array): void {
+  for (let i = 0; i < status.length; i++) {
+    if (status[i] !== S.Missing) continue;
+    const first = i;
+    while (status[i + 1] === S.Missing) i++;
+    const from = spans[first - 1]?.to ?? 0;
+    const to = spans[i + 1]?.from ?? onsets.length;
+    let longest = 0;
+    for (let t = Math.min(from, to); t <= Math.max(from, to); t++) longest = Math.max(longest, silentRun(onsets, t));
+    if (longest >= DROPOUT_FRAMES) status.fill(S.Unheard, first, i + 1);
+  }
+}
+
 function finish(reference: readonly RefWord[], audio: AcousticFrames, trace: Trace, intro: number): AcousticResult {
+  forgiveDropouts(trace, audio.onsets);
   const status = trace.status.slice(intro);
   const spans = trace.spans.slice(intro);
   reference.forEach((r, i) => {

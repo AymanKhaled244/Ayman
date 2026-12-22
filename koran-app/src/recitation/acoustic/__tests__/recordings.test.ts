@@ -2,28 +2,16 @@
  * Zwei echte Aufnahmen von Luqman (31) 1–11 als Test. Gespeichert ist nur, welche Buchstaben das Modell
  * gehört hat (tools/model/acoustic-test/record-fixture.mjs), kein Ton.
  */
-import { getRefWords } from '@/quran';
 import { nextStartVerse, summarizeResult, type Mistake } from '@/state/recitationSession';
 
-import { readFrames, RECORDINGS, type Recording } from '../__testutils__/recordings';
-import { foldPosteriors, type AcousticFrames, type AcousticResult } from '../alignAcoustic';
-import { alignStrict } from '../recheck';
+import { play, RECORDINGS, type Recording } from '../__testutils__/recordings';
+import type { AcousticResult } from '../alignAcoustic';
+import { recognizeRecitation } from '../recognize';
 
-function frames(base64: string): AcousticFrames {
-  const { frames: count, logProbs } = readFrames(base64);
-  return foldPosteriors(logProbs, count);
-}
-
-function evaluate(r: Recording): Promise<AcousticResult> {
-  return alignStrict(
-    getRefWords(r.surah, r.from, r.to),
-    r.parts.map((p) => ({ audio: frames(p.heard), samples: p.samples })),
-    async (from, to) => {
-      const heard = r.looks[`${from}-${to}`];
-      if (heard === undefined) throw new Error(`Ausschnitt ${from}-${to} fehlt: Test mit record-fixture.mjs neu aufnehmen`);
-      return frames(heard);
-    },
-  );
+async function evaluate(r: Recording): Promise<AcousticResult> {
+  const outcome = await recognizeRecitation({ ...play(r), surah: r.surah, startVerse: r.from });
+  if (outcome.kind !== 'result') throw new Error(outcome.kind);
+  return outcome.result;
 }
 
 const at = (r: AcousticResult, verse: number, wordIndex: number) => r.words.find((w) => w.verse === verse && w.wordIndex === wordIndex);
