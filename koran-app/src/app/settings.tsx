@@ -19,9 +19,9 @@ import { quranMetrics, useTheme } from '@/theme';
 import type { MistakeSound, ThemePreference } from '@/types';
 
 const THEME_OPTIONS: readonly SegmentOption<ThemePreference>[] = [
-  { value: 'system', label: 'System', accessibilityHint: 'Folgt der Einstellung deines Handys' },
   { value: 'light', label: 'Hell' },
   { value: 'dark', label: 'Dunkel' },
+  { value: 'system', label: 'Wie iPhone', accessibilityHint: 'Folgt der Einstellung deines Handys' },
 ];
 
 const SOUND_OPTIONS: readonly SegmentOption<`${MistakeSound}`>[] = [

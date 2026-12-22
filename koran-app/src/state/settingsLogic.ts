@@ -10,7 +10,7 @@ export const FONT_SCALE_STEP = 0.1;
 
 export const DEFAULT_SETTINGS: Settings = {
   fontScale: 1.0,
-  theme: 'system',
+  theme: 'light', // Ayman: Hell ist Standard, Dunkel/System wählbar
   liveFeedback: true,
   sounds: true,
   haptics: true,

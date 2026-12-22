@@ -45,7 +45,7 @@ describe('parseSettings', () => {
     expect(parseSettings('{"fontScale":9,"theme":"purple"}')).toEqual({
       ...DEFAULT_SETTINGS,
       fontScale: 2,
-      theme: 'system',
+      theme: 'light',
     });
   });
 
