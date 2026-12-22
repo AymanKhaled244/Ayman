@@ -210,12 +210,14 @@ export function checkWord(
   const inside = near.filter((t) => t.from >= span.from && t.from < span.to);
   const behind = near.filter((t) => t.from >= span.to);
   // Ohne erkanntes Leerzeichen ist unklar, wozu die Buchstaben gehören: dann nicht mitzählen.
+  // Anfang und Ende des Tons sind auch Wortgrenzen.
+  const atEnd = to * CTC_VOCAB_SIZE >= logProbs.length;
   const gapBefore = inFront.findLastIndex((t) => t.output === SPACE);
   const gapAfter = behind.findIndex((t) => t.output === SPACE);
   const tokens = [
     ...(gapBefore >= 0 || from === 0 ? inFront.slice(gapBefore + 1) : []),
     ...inside,
-    ...(gapAfter >= 0 ? behind.slice(0, gapAfter) : []),
+    ...(gapAfter >= 0 ? behind.slice(0, gapAfter) : atEnd ? behind : []),
   ];
   const text = tokens.map((t) => CTC_CHARS[t.output]).join('').trim();
   const heard = tokens.filter((t) => t.cls !== FREE_CLASS);

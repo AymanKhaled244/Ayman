@@ -37,6 +37,12 @@ in langen Stücken manchmal zum bekannten Koran-Text.
 - Konsonant, Vorsilbe oder Endung anders → `wrong`; Kurzvokal im Wort anders → `vowel` („Vokal prüfen“).
 - Kein Fehler: Schreibvarianten, Pausenformen, Angleichung von Nun, Wiederholungen.
 - Muqatta'at (30 Stellen) werden nie `wrong`, höchstens `unsure` („nicht sicher erkannt“).
+- Auch ausgelassene Wörter werden nochmal angehört (bis 6 am Stück).
+- Fatiha ohne Basmala begonnen: Das Modell schreibt „bismi“ in „al-hamdu lillah“ hinein. Fehlt direkt danach etwas in
+  Vers 2, ist es `unsure`. 14 aus Laien-Clips zusammengesetzte Fälle: Vers 2 zu Unrecht rot 5 → 1.
+- Letztes Wort der Aufnahme: Angehängte Buchstaben zählen auch ohne Wortgrenze danach (4 von 4 Schnitten nach 7:13 rot,
+  vorher 0). Kommt mitten im Vers zum Schluss etwas ganz anderes, ist das nächste Wort `unsure` statt offen. Ein falsches
+  letztes Wort wird trotzdem nicht immer erkannt, weil der Ton danach fehlt.
 
 | Prüfung | vorher | nachher |
 |---|---|---|

@@ -23,9 +23,14 @@ function speak(words: readonly string[]): Float32Array {
 }
 const frames = (p: Float32Array): AcousticFrames => foldPosteriors(p, p.length / CTC_VOCAB_SIZE);
 
-async function recite(ref: RefWord[], words: readonly string[], second: readonly string[] = words) {
-  const first = speak(words);
-  const again = speak(second);
+/** `cut` = so viele Rahmen fehlen am Ende (2 = keine Wortgrenze nach dem letzten Wort) */
+async function recite(ref: RefWord[], words: readonly string[], second: readonly string[] = words, cut = 0) {
+  const spoken = (w: readonly string[]): Float32Array => {
+    const p = speak(w);
+    return p.slice(0, p.length - cut * CTC_VOCAB_SIZE);
+  };
+  const first = spoken(words);
+  const again = spoken(second);
   const audio = frames(first);
   let looks = 0;
   const result = await alignStrict(ref, [{ audio, samples: audio.frames * SAMPLES_PER_FRAME }], async (from, to) => {
@@ -125,6 +130,51 @@ describe('alignStrict: kein Fehler', () => {
     const wrong = replaced(2, 3, other);
     expect((await recite(ref, wrong)).marks).toEqual(['2:3 wrong']);
     expect((await recite(ref, wrong, text)).result.words[i].status).toBe('correct');
+  });
+});
+
+describe('alignStrict: Ende der Aufnahme', () => {
+  const upTo = (verse: number, wordIndex: number): string[] => text.slice(0, index(verse, wordIndex));
+
+  it('falsche Endung im allerletzten Wort, ohne Wortgrenze danach', async () => {
+    const said = [...upTo(7, 13), text[index(7, 13)] + '\u0645\u0652'];
+    expect((await recite(ref, said, said, 2)).marks.filter((m) => !m.endsWith('pending'))).toEqual(['7:13 wrong']);
+  });
+
+  it('mitten im Vers etwas ganz anderes zum Schluss: nicht sicher erkannt', async () => {
+    const said = [...upTo(4, 5), '\u0642\u064e\u0628\u0652\u0644\u0650'];
+    expect((await recite(ref, said)).marks.filter((m) => !m.endsWith('pending'))).toEqual(['4:5 unsure']);
+  });
+
+  it('mitten im Vers sauber aufgehört: nichts markiert', async () => {
+    expect((await recite(ref, upTo(4, 5))).marks.filter((m) => !m.endsWith('pending'))).toEqual([]);
+  });
+
+  it('nach dem Versende noch etwas gesagt: nichts markiert', async () => {
+    const said = [...upTo(5, 0), '\u0635\u064e\u062f\u064e\u0642\u064e'];
+    expect((await recite(ref, said)).marks.filter((m) => !m.endsWith('pending'))).toEqual([]);
+  });
+});
+
+describe('alignStrict: Auslassungen im zweiten Blick', () => {
+  const without = (verse: number, wordIndex: number): string[] => text.filter((_, i) => i !== index(verse, wordIndex));
+
+  it('wirklich ausgelassen bleibt ausgelassen', async () => {
+    const { marks, looks } = await recite(ref, without(4, 5));
+    expect(marks).toEqual(['4:5 missing']);
+    expect(looks).toBeGreaterThan(0);
+  });
+
+  it('Fatiha ohne Basmala: Bruchstücke am Anfang von Vers 2 sind kein Fehler', async () => {
+    const all = getRefWords(1, 1, 4);
+    const said = all.map((w) => w.display);
+    const { result } = await recite(all, said.slice(6));
+    const status = (verse: number) => result.words.filter((w) => w.verse === verse).map((w) => w.status);
+    expect(status(1)).toEqual(['missing', 'missing', 'missing', 'missing']);
+    expect(status(2)).toEqual(['unsure', 'unsure', 'correct', 'correct']);
+    // Mit Basmala bleibt eine Auslassung in Vers 2 eine Auslassung.
+    const later = await recite(all, [...said.slice(0, 4), ...said.slice(6)]);
+    expect(later.marks).toEqual(['2:0 missing', '2:1 missing']);
   });
 });
 

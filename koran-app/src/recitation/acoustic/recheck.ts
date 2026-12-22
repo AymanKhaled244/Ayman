@@ -14,6 +14,7 @@ import { isMuqattaat, softenMuqattaat } from '../muqattaat';
 import { alignAcoustic, alignAcousticPaced, concatFrames, type AcousticFrames, type AcousticResult, type FrameSpan } from './alignAcoustic';
 import { breathe } from './pace';
 import { checkWord, nearestSpace, ownVowel, withVowel, type WordCheck, type WordIssue } from './wordCheck';
+import { wordClasses } from './vocab';
 
 /** Ein Stück der Aufnahme: was das Modell gehört hat und wie lang der Ton NACH `cutSilence` war. */
 export interface HeardPart {
@@ -139,12 +140,50 @@ interface Window {
   to: number;
 }
 
+/**
+ * Wer die Fatiha ohne Basmala beginnt: Das Modell erwartet sie so stark, dass es sie in „al-hamdu lillah“
+ * hineinschreibt. Fehlt dort direkt nach einer ausgelassenen Basmala etwas, ist das kein sicherer Fehler.
+ */
+function softenAfterBasmala(words: readonly WordResult[]): WordResult[] {
+  const out = [...words];
+  const second = words.findIndex((w) => w.surah === 1 && w.verse === 2);
+  const before = words[second - 1]?.status;
+  if (before !== 'missing' && before !== 'unsure') return out;
+  for (let i = second; i < words.length && words[i].verse === 2 && (words[i].status === 'missing' || words[i].status === 'wrong'); i++) {
+    out[i] = { ...words[i], status: 'unsure', heard: undefined };
+  }
+  return out;
+}
+
+/** So viele Buchstaben müssen nach dem letzten erkannten Wort noch kommen, gemessen am nächsten Soll-Wort. */
+const MIN_TAIL_SHARE = 0.5;
+const MIN_TAIL_LETTERS = 3;
+
+/**
+ * Bricht die Aufnahme mitten im Vers ab und kommt nach dem letzten erkannten Wort noch etwas, war das wohl das
+ * nächste Wort, nur anders. Was danach käme, fehlt zum Vergleich: also „nicht sicher erkannt“ statt „offen“.
+ */
+function markUnclearEnd(words: readonly WordResult[], result: AcousticResult, audio: AcousticFrames): WordResult[] {
+  const out = [...words];
+  const last = words.findLastIndex((w) => w.status !== 'pending');
+  const next = words[last + 1];
+  if (last < 0 || !next || next.verse !== words[last].verse) return out;
+  const end = Math.max(0, ...result.spans.map((s) => s?.to ?? 0));
+  const tail = audio.onsets.subarray(end).reduce((a, b) => a + b, 0);
+  if (tail >= Math.max(MIN_TAIL_LETTERS, MIN_TAIL_SHARE * wordClasses(next.display).length)) out[last + 1] = { ...next, status: 'unsure' };
+  return out;
+}
+
 /** Ausschnitte rund um die Wörter `start` bis `stop`, jeder anders als die ganze Aufnahme. */
 function windowsAround(result: AcousticResult, audio: AcousticFrames, logProbs: Float32Array, start: number, stop: number): Window[] {
   const { spans } = result;
   const inside = spans.slice(start, stop + 1).filter((s) => s !== null);
-  if (inside.length === 0) return [];
-  const target = { from: Math.min(...inside.map((s) => s.from)), to: Math.max(...inside.map((s) => s.to)) };
+  // Ausgelassene Wörter haben keinen Ort: Dann zählt die Stelle zwischen den Nachbarn.
+  const target =
+    inside.length > 0
+      ? { from: Math.min(...inside.map((s) => s.from)), to: Math.max(...inside.map((s) => s.to)) }
+      : { from: spans[start - 1]?.to ?? 0, to: spans[stop + 1]?.from ?? audio.frames };
+  if (target.from > target.to) return [];
   const edge = (k: number): FrameSpan | null => (k >= start && k <= stop ? target : (spans[k] ?? null));
   // Nachbarn müssen im Ton direkt anschließen (bei Wiederholungen tun sie das nicht).
   const joined = (k: number): boolean => {
@@ -250,8 +289,7 @@ export async function alignStrict(
     let stop = start;
     while (isRed(stop + 1)) stop++;
     const group = range(start, stop);
-    // Reine Auslassungen haben keinen Ton zum Anhören.
-    if (group.length <= MAX_RED_WORDS && group.some((i) => result.words[i].status === 'wrong')) {
+    if (group.length <= MAX_RED_WORDS) {
       const isClean = (c: WordCheck | null, k: number): boolean => c !== null && suspicious(start + k, c).length === 0;
       const { looks } = await listenAgain(start, stop, isClean);
       group.forEach((i, k) => {
@@ -261,6 +299,6 @@ export async function alignStrict(
     }
     start = stop;
   }
-  const final = softenMuqattaat(words);
+  const final = markUnclearEnd(softenAfterBasmala(softenMuqattaat(words)), result, audio);
   return { ...result, words: final, ...countWords(final) };
 }
