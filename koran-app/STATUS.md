@@ -15,7 +15,7 @@
   - iPhone 11/12/13: **Whisper Small Koran**, 264 MB, ca. 2 % Wortfehler – App wählt automatisch
   - Echte Fehlerrate bei normalen Nutzern wird höher sein (Testdaten waren teils Trainingsdaten)
 - ✅ 314 automatische Tests grün (inkl. echter Modell-Ergebnisse), iPhone-Paket baut fehlerfrei
-- ⛔ Modell-Dateien noch nicht online: GitHub-Releases sind aus dieser Arbeitsumgebung gesperrt → Plan: Hugging Face (kostenlos, für Modelle gemacht). Dafür brauche ich ein Konto von dir.
+- ✅ Sprachmodelle online: huggingface.co/KoranApp/koran-app-models (Download + Prüfsumme getestet)
 - 🔄 In Arbeit: Design „Morgenlicht“ für die ganze App; Audio (Wort antippen, Scheich-Rezitationen, Mitlesen Wort für Wort) inkl. Prüfung, welche Quellen wir rechtlich nutzen dürfen
 
 ## Entscheidungen von Ayman
@@ -27,7 +27,7 @@
 
 ## Was Ayman tun muss
 1. ~~Design~~ ✅ B  2. ~~Fehler-Ton~~ ✅ 1
-3. **Jetzt:** Hugging-Face-Konto anlegen (gratis), damit ich die Sprachmodelle hochladen kann – Anleitung im Chat
+3. ~~Hugging-Face-Konto~~ ✅ (KoranApp)
 4. **Bald:** Apple-Developer-Konto (99 €/Jahr) – Anleitung folgt, sobald das Modell fertig ist
 5. **Bald:** Expo-Konto (gratis) – Anleitung folgt
 
@@ -53,7 +53,6 @@
 **Notieren:** Was war falsch markiert, obwohl richtig? (Wichtigster Fehler!) Screenshot + Sure/Vers aufschreiben.
 
 ## Nächste Schritte (Claude)
-- Modelle auf Hugging Face hochladen (sobald Konto da), Link in `src/speech/modelConfig.ts` eintragen
 - Gewählte Design-Richtung umsetzen
 - Anleitung: App aufs iPhone (TestFlight)
 

@@ -36,10 +36,10 @@ export type ModelTier = 'accurate' | 'fast';
 
 /**
  * Ordner, aus dem die Modelle geladen werden (Hugging Face, kostenlos auch bei
- * vielen Nutzern). GitHub-Releases sind aus dieser Arbeitsumgebung gesperrt.
+ * vielen Nutzern). Repo: huggingface.co/KoranApp/koran-app-models (GitHub-Releases sind aus der Arbeitsumgebung gesperrt).
  * "TODO…" = noch nicht hochgeladen.
  */
-export const MODEL_BASE_URL = 'TODO_HUGGINGFACE_REPO';
+export const MODEL_BASE_URL = 'https://huggingface.co/KoranApp/koran-app-models/resolve/main';
 
 function urlFor(fileName: string): string {
   return MODEL_BASE_URL.startsWith('TODO') ? MODEL_BASE_URL : `${MODEL_BASE_URL}/${fileName}`;
