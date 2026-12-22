@@ -20,7 +20,7 @@
 - 🔧 Android-App (APK, kostenlos ohne Store): wird gebaut, danach unabhängige Kontrolle
 - ✅ Kleine Fehler im Wort: falsche Konsonanten, Vorsilben und Endungen werden rot, falsche Kurzvokale „Vokal prüfen“; الٓمٓ usw. nie mehr falsch; ausgelassener Vers als eine Zeile
 - ✅ Fehler behoben: In 2719 von 6236 Versen saßen Markierung und Wort-Ton auf dem falschen Wort; ein Test prüft jetzt alle Verse
-- ✅ 357 automatische Tests grün, darunter beide Luqman-Aufnahmen (ohne Ton)
+- ✅ 360 automatische Tests grün, darunter beide Luqman-Aufnahmen (ohne Ton)
 - 📄 Für einen neuen Chat: `HANDOVER.md`
 
 ## Entscheidungen von Ayman

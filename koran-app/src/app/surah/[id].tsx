@@ -594,7 +594,8 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
     );
   } else if (mode === 'practice') {
     panel = (
-      <ModelGate>
+      // Eigener `key` je Modus: sonst bliebe das Ergebnis des anderen Modus stehen.
+      <ModelGate key="practice">
         {(modelPath) => (
           <RecitePanel
             surah={surah}
@@ -628,6 +629,8 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
     );
   } else if (mode === 'memorize') {
     const allRevealed = !hintAvailable && checkVerse === null;
+    // Mit der letzten Aufnahme selbst zu Ende gebracht, nicht über „Tipp“ oder „Vers zeigen“.
+    const recitedAll = lastAttempt !== null && lastAttempt.attempt.revealed === revealed && lastAttempt.helped.length === 0;
     const selfCheck = (
       <SelfCheckPanel
         startVerse={startVerse}
@@ -645,7 +648,7 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
       panel = (
         <GateMessage
           icon="checkCircle"
-          title="Alles aufgedeckt"
+          title={recitedAll ? 'Geschafft, alles aufgesagt' : 'Alles aufgedeckt'}
           text={startVerse >= verseCount ? 'Du bist am Ende der Sure.' : `Ab Vers ${startVerse} ist alles sichtbar.`}>
           <Button label="Wieder verdecken" icon="eye" onPress={resetMemorize} />
           {startVerse > 1 ? (
@@ -664,7 +667,7 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
       panel = selfCheck;
     } else {
       panel = (
-        <ModelGate unsupportedFallback={selfCheck} onUseWithoutSpeech={() => setPreferSelfCheck(true)}>
+        <ModelGate key="memorize" unsupportedFallback={selfCheck} onUseWithoutSpeech={() => setPreferSelfCheck(true)}>
           {(modelPath) => (
             <RecitePanel
               surah={surah}

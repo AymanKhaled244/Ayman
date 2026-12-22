@@ -1,4 +1,4 @@
-import { getRefWords } from '@/quran';
+import { getRefWords, getVerses } from '@/quran';
 import type { RefWord } from '@/types';
 
 import { alignAcoustic, concatFrames, foldPosteriors, pickVerseWindowByLetters, type AcousticFrames } from '../alignAcoustic';
@@ -69,6 +69,18 @@ describe('alignAcoustic', () => {
     // Nie gesagt bleibt ausgelassen, auch wenn der Vers davor zweimal kam.
     const s = statuses(luqman, [...four, ...four, ...six]);
     expect(s.slice(four.length, four.length + five.length)).toEqual(Array(five.length).fill('missing'));
+  });
+
+  it('über das Ende der Sure hinaus weitergelesen: kein Wort wird dadurch falsch', () => {
+    for (const [surah, next] of [[1, 2], [93, 94], [112, 113], [108, 109]]) {
+      const all = getRefWords(surah, 1, getVerses(surah).length);
+      const said = all.map((w) => w.display);
+      const more = [...words(1, 1, 1), ...words(next, 1, 5)];
+      expect(new Set(statuses(all, [...said, ...more]))).toEqual(new Set(['correct']));
+      // Ein falsches letztes Wort bleibt falsch.
+      const wrong = [...said.slice(0, -1), words(2, 7, 7)[0], ...more];
+      expect(['wrong', 'missing']).toContain(statuses(all, wrong).at(-1));
+    }
   });
 
   it('einen oder zwei Verse früher angefangen: das erste Wort ist trotzdem richtig', () => {

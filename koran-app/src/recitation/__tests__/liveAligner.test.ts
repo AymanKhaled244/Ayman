@@ -123,6 +123,16 @@ describe('LiveAligner: Aufwand und Schnittstellen', () => {
     expect(await run(false)).toBe('wrong');
   });
 
+  it('beim Wiederholen zählt nur, was im Ton nach dem Fehler kam', async () => {
+    const aligner = new LiveAligner(2, 2);
+    const words = getRefWords(2, 2, 4).map((w) => w.display);
+    const other = '\u0634\u064f\u062e\u064f'.repeat(4); // unverständliches Wort
+    // Alles richtig, dann nochmal von vorn und dabei Wort 5 anders gesagt.
+    aligner.commit(speak([...words.slice(0, 10), ...words.slice(3, 5), other]), false);
+    expect((await aligner.align(null)).words[5].status).not.toBe('wrong');
+    expect((await aligner.align(speak(words.slice(6, 10)))).words[5].status).toBe('wrong');
+  });
+
   it('gibt auf, wenn der Ton minutenlang zu keiner Stelle passt', async () => {
     const aligner = new LiveAligner(2, 1);
     const other = speak(getRefWords(55, 1, 78).map((w) => w.display));

@@ -11,7 +11,7 @@ import type { RefWord, WordResult } from '@/types';
 import { countWords } from '../countWords';
 import { isMuqattaat, softenMuqattaat } from '../muqattaat';
 
-import { alignAcoustic, alignAcousticPaced, concatFrames, type AcousticFrames, type AcousticResult, type FrameSpan } from './alignAcoustic';
+import { alignAcoustic, alignWithoutSwallowing, concatFrames, type AcousticFrames, type AcousticResult, type FrameSpan } from './alignAcoustic';
 import { breathe } from './pace';
 import { checkWord, nearestSpace, ownVowel, withVowel, type WordCheck, type WordIssue } from './wordCheck';
 import { wordClasses } from './vocab';
@@ -220,7 +220,7 @@ export async function alignStrict(
   listen: Listen,
 ): Promise<AcousticResult> {
   const audio = concatFrames(parts.map((p) => p.audio));
-  const result = await alignAcousticPaced(reference, audio);
+  const result = await alignWithoutSwallowing(reference, audio);
   const { logProbs } = audio;
   if (!logProbs) return result;
   const words: WordResult[] = [...result.words];

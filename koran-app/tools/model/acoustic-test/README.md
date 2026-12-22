@@ -16,6 +16,11 @@ Ein Buchstaben-Modell liefert alle 40 ms, wie wahrscheinlich jeder Buchstabe ist
 - Schon richtig Gesagtes gilt nicht als ausgelassen, wenn es nach einer Wiederholung übersprungen wird. Wer einen oder zwei
   Verse früher anfängt, bekommt das erste Wort nicht mehr rot (`findAtEnd`). Geprüft an neu zusammengeschnittenen Aufnahmen;
   die Tabellen unten ändern sich dadurch nicht.
+- Wer eine Stelle richtig liest und sie beim Wiederholen auslässt, bekommt sie trotzdem grün: Einmal richtig gesagt zählt.
+- Nach dem Ende der Sure darf noch etwas kommen („sadaqa llahu l-azim“, die nächste Sure). Vorher machte das fast immer ein
+  richtiges Wort rot: künstlich 113 und 114 von 114 Suren, jetzt 0. 18 echte Paare aus Profi-Aufnahmen: 0 mit Rot.
+- Zwei Fehler kurz nacheinander: Ein auffällig langes „falsches Wort“ löst einen zweiten, strengeren Durchgang aus
+  (`alignWithoutSwallowing`), sonst bleibt der Rest des Verses offen.
 - `silence.ts` kürzt Stille vor der Erkennung. Je 1,5 s Stille um einen Vers ließen sonst 42 % statt 10 % der Wörter unerkannt.
 - Setzt das Modell 2 s oder länger aus, obwohl Ton da ist, wird die Lücke allein nochmal angehört (`fillGaps` in
   `recognize.ts`). Ohne Ton danach, denn der ließ es wieder aussetzen. Hört es auch dann nichts, bleiben die Wörter neutral.

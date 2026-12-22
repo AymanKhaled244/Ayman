@@ -12,6 +12,7 @@ import type { AlignmentResult, RefWord, WordResult } from '@/types';
 import { alignAcousticPaced, concatFrames, MAX_REPEAT_WORDS, type AcousticFrames, type AcousticResult } from './acoustic/alignAcoustic';
 import { CLASS_COUNT, CTC_VOCAB_SIZE, wordClasses } from './acoustic/vocab';
 import { countWords } from './countWords';
+import { DEFAULT_LIVE_FEEDBACK } from './liveFeedback';
 import { softenMuqattaat } from './muqattaat';
 
 /**
@@ -63,7 +64,8 @@ export class LiveAligner {
     const { end, letters } = this.window(first, audio);
     if (audio.frames * letters > MAX_WORK) throw new Error('Ton passt zu keiner Stelle ab dem Startvers');
     const result = await alignAcousticPaced(this.reference.slice(first, end), audio);
-    const words = [...this.settled, ...this.forgiveCuts(result, softenMuqattaat(result.words))];
+    const fresh = this.forgiveCuts(result, softenMuqattaat(result.words));
+    const words = [...this.settled, ...this.holdEarly(result, fresh)];
     this.settle(result, words);
     return { words, extraWords: [], ...countWords(words) };
   }
@@ -89,13 +91,26 @@ export class LiveAligner {
       let stop = start;
       while (isRed(stop + 1)) stop++;
       const from = spans.slice(0, start).findLast((s) => s !== null)?.from ?? 0;
-      const to = spans.slice(stop + 1).find((s) => s !== null)?.to ?? Infinity;
+      const to = spans.slice(stop + 1).find((s) => s !== null && s.to > from)?.to ?? Infinity;
       if (stop - start < MAX_CUT_WORDS && this.cuts.some((c) => c >= from - CUT_REACH && c <= to + CUT_REACH)) {
         for (let i = start; i <= stop; i++) words[i] = { ...words[i], status: 'unsure' };
       }
       start = stop;
     }
     return words;
+  }
+
+  /**
+   * Rot wird ein Wort live erst, wenn im TON danach schon richtige Wörter kamen. `liveFeedback` zählt sie im Text;
+   * wer eine Stelle wiederholt, hat die Wörter dahinter aber schon aus dem ersten Durchgang grün.
+   */
+  private holdEarly({ spans }: AcousticResult, words: WordResult[]): WordResult[] {
+    return words.map((w, i) => {
+      if (w.status !== 'wrong' && w.status !== 'missing') return w;
+      const end = (spans[i] ?? spans.slice(0, i).findLast((s) => s !== null))?.to ?? 0;
+      const after = words.filter((x, k) => x.status === 'correct' && (spans[k]?.from ?? -1) >= end).length;
+      return after >= DEFAULT_LIVE_FEEDBACK.confirmAfter ? w : { ...w, status: 'pending' };
+    });
   }
 
   private settle(result: AcousticResult, words: readonly WordResult[]): void {

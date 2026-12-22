@@ -35,7 +35,8 @@ export default function SetupScreen() {
         </Text>
       </View>
 
-      {state.kind !== 'ready' ? (
+      {/* Beim Laden und bei Fehlern weg, damit Fortschritt und Meldung ohne Scrollen zu sehen sind. */}
+      {state.kind !== 'ready' && state.kind !== 'downloading' && state.kind !== 'error' ? (
         <Card>
           <View style={{ gap: t.space.md }}>
             <Point icon="book" text="Die Spracherkennung bleibt auf deinem Handy. Üben geht danach ohne Internet. Nur zum Anhören der Rezitationen brauchst du Internet." />

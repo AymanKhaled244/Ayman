@@ -150,6 +150,8 @@ export interface AcousticResult extends AlignmentResult {
 interface Trace {
   status: S[];
   spans: (FrameSpan | null)[];
+  /** wo ein zuletzt falsches Wort in einem früheren Durchgang schon richtig war */
+  earlier: (FrameSpan | null)[];
 }
 
 /** Rechenstand des Abgleichs: `forward` rechnet Rahmen für Rahmen weiter, `readBack` liest den besten Weg ab. */
@@ -299,6 +301,9 @@ function forward(l: Lattice, until: number): void {
     const free = scores[q + FREE_CLASS];
     const insertCost = onsets[t] * costs.insertLetter;
     const substituteCost = onsets[t] * costs.substituteLetter;
+    // Nach dem letzten Wort darf noch viel kommen (Amin, die nächste Sure). Wäre das teurer als ein falsches
+    // Wort, spränge der Abgleich zurück und ließe ein richtig gesagtes Wort den ganzen Rest schlucken.
+    const afterLastCost = insertCost < substituteCost ? insertCost : substituteCost;
     let x = oL;
     for (let w = 0; w <= N; w++) {
       const b = B[w];
@@ -307,7 +312,7 @@ function forward(l: Lattice, until: number): void {
       back[row + w] = b > pause ? ENTER : STAY;
       const insert = cur[oI + w];
       const newInsert = b - costs.insert;
-      next[oI + w] = (newInsert > insert ? newInsert : insert) - insertCost;
+      next[oI + w] = (newInsert > insert ? newInsert : insert) - (w === N ? afterLastCost : insertCost);
       back[row + oI + w] = newInsert > insert ? ENTER : STAY;
       if (w === N || starts[w + 1] === starts[w]) {
         next[oG + w] = IMPOSSIBLE;
@@ -376,7 +381,9 @@ function readBack(l: Lattice, end: 'free' | 'last' | 'forced'): Trace {
   // übersprungen wurde, aber vorher schon richtig zu hören war, ist nicht ausgelassen.
   const status = new Array<S>(N).fill(S.Pending);
   const spans = new Array<FrameSpan | null>(N).fill(null);
+  const earlier = new Array<FrameSpan | null>(N).fill(null);
   const mark = (word: number, value: S, span: FrameSpan | null = null): void => {
+    if (status[word] === S.Wrong && value === S.Correct) earlier[word] ??= span;
     const skipped = status[word] === S.Missing || status[word] === S.Unheard;
     if (status[word] !== S.Pending && !(skipped && value === S.Correct)) return;
     status[word] = value;
@@ -425,7 +432,7 @@ function readBack(l: Lattice, end: 'free' | 'last' | 'forced'): Trace {
       mark(w, S.Correct, { from: t, to: end });
     }
   }
-  return { status, spans };
+  return { status, spans, earlier };
 }
 
 const TO_STATUS: Record<S, WordStatus> = {
@@ -458,6 +465,12 @@ function prepare(reference: readonly RefWord[], audio: AcousticFrames, costs: Ac
 
 /** So viele Buchstaben mehr als erwartet machen ein falsches Wort verdächtig lang. */
 const LONG_WRONG_LETTERS = 6;
+
+function isTooLong(word: string, audio: AcousticFrames, span: FrameSpan): boolean {
+  const letters = wordClasses(word).length;
+  return letters > 0 && audio.onsets.subarray(span.from, span.to).reduce((a, b) => a + b, 0) >= letters + LONG_WRONG_LETTERS;
+}
+
 /** Vor dem Wort darf beliebig viel anderes stehen, gleich dahinter nichts. */
 const TAIL_COSTS: AcousticCosts = { substitute: 6, insert: 2, omit: 6, omitNext: 1, insertLetter: 0, substituteLetter: 0, repeat: 6 };
 
@@ -470,7 +483,6 @@ function findAtEnd(word: string, audio: AcousticFrames, span: FrameSpan): FrameS
   const letters = wordClasses(word);
   const onsets = audio.onsets.subarray(span.from, span.to);
   const count = (from: number): number => onsets.subarray(from).reduce((a, b) => a + b, 0);
-  if (letters.length === 0 || count(0) < letters.length + LONG_WRONG_LETTERS) return null;
   const part = { scores: audio.scores.subarray(span.from * CLASS_COUNT, span.to * CLASS_COUNT), onsets, frames: onsets.length };
   const lattice = createLattice(part, letters, [0, letters.length], new Set([0]), 1, null, TAIL_COSTS);
   forward(lattice, Infinity);
@@ -498,9 +510,12 @@ function finish(reference: readonly RefWord[], audio: AcousticFrames, trace: Tra
   forgiveDropouts(trace, audio.onsets);
   const status = trace.status.slice(intro);
   const spans = trace.spans.slice(intro);
+  const earlier = trace.earlier.slice(intro);
   reference.forEach((r, i) => {
     const span = spans[i];
-    const found = status[i] === S.Wrong && span ? findAtEnd(r.display, audio, span) : null;
+    if (status[i] !== S.Wrong || !span || !isTooLong(r.display, audio, span)) return;
+    // Schon richtig gesagt, dann kam viel anderes: kein Fehler.
+    const found = findAtEnd(r.display, audio, span) ?? earlier[i];
     if (!found) return;
     status[i] = S.Correct;
     spans[i] = found;
@@ -528,9 +543,33 @@ export function alignAcoustic(
   return finish(reference, audio, readBack(lattice, toEnd ? 'last' : 'free'), intro);
 }
 
+/** So viele Wörter mehr muss der strengere Durchgang richtig finden, damit er zählt. */
+const MIN_RECOVERED = 2;
+
+/**
+ * Bei zwei Fehlern kurz nacheinander ist es manchmal am billigsten, ein einziges „falsches Wort“ alles Weitere
+ * schlucken zu lassen, auch richtig Gesagtes. Ist ein falsches Wort verdächtig lang, wird deshalb nochmal
+ * abgeglichen, wobei jeder geschluckte Buchstabe doppelt zählt.
+ */
+export async function alignWithoutSwallowing(reference: readonly RefWord[], audio: AcousticFrames): Promise<AcousticResult> {
+  const result = await alignAcousticPaced(reference, audio);
+  const swallowed = result.words.some((w, i) => {
+    const span = result.spans[i];
+    return w.status === 'wrong' && span !== null && isTooLong(w.display, audio, span);
+  });
+  if (!swallowed) return result;
+  const { insertLetter } = DEFAULT_ACOUSTIC_COSTS;
+  const strict = await alignAcousticPaced(reference, audio, { ...DEFAULT_ACOUSTIC_COSTS, substituteLetter: insertLetter });
+  return strict.correctCount >= result.correctCount + MIN_RECOVERED ? strict : result;
+}
+
 /** Wie `alignAcoustic`, gibt die Oberfläche zwischendurch aber immer wieder frei (lange Aufnahmen, Live). */
-export async function alignAcousticPaced(reference: readonly RefWord[], audio: AcousticFrames): Promise<AcousticResult> {
-  const { lattice, intro } = prepare(reference, audio, DEFAULT_ACOUSTIC_COSTS);
+export async function alignAcousticPaced(
+  reference: readonly RefWord[],
+  audio: AcousticFrames,
+  costs: AcousticCosts = DEFAULT_ACOUSTIC_COSTS,
+): Promise<AcousticResult> {
+  const { lattice, intro } = prepare(reference, audio, costs);
   while (lattice.t <= audio.frames) {
     forward(lattice, lattice.t + FRAMES_PER_SLICE);
     await breathe();

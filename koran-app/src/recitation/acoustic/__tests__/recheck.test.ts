@@ -156,6 +156,16 @@ describe('alignStrict: Ende der Aufnahme', () => {
   });
 });
 
+describe('alignStrict: zwei Fehler in einem Vers', () => {
+  it('das erste falsche Wort schluckt nicht den Rest', async () => {
+    // 2:2 so, wie es in einer Aufnahme stand: „lil-muttaqin“ statt „al-kitab“, „hudan“ fehlt, am Ende „al-muttaqin“.
+    const verse = getRefWords(2, 2, 2);
+    const w = verse.map((x) => x.display);
+    const { result } = await recite(verse, [w[0], w[6], w[2], w[3], w[4], '\u0671\u0644\u0652' + w[6].slice(4)]);
+    expect(result.words.slice(0, 5).map((x) => x.status)).toEqual(['correct', 'wrong', 'correct', 'correct', 'correct']);
+  });
+});
+
 describe('alignStrict: Auslassungen im zweiten Blick', () => {
   const without = (verse: number, wordIndex: number): string[] => text.filter((_, i) => i !== index(verse, wordIndex));
 
