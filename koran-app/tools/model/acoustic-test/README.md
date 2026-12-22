@@ -16,7 +16,41 @@ Ein Buchstaben-Modell liefert alle 40 ms, wie wahrscheinlich jeder Buchstabe ist
 - Vorspann (Isti'adha, Basmala) und Wiederholungen nach dem Luftholen zählen nicht als Fehler.
 - `silence.ts` kürzt Stille vor der Erkennung. Je 1,5 s Stille um einen Vers ließen sonst 42 % statt 10 % der Wörter unerkannt.
 - Setzt das Modell 2 s oder länger aus, obwohl Ton da ist, bleiben die Wörter neutral statt „ausgelassen“.
-- Vokale und Tadschwid werden weiterhin **nicht** geprüft.
+- Buchstaben und Kurzvokale im Wort prüft der „zweite Blick“ (nächster Abschnitt). Dehnung (Madd) und Tadschwid werden **nicht** geprüft.
+
+## Zweiter Blick: kleine Fehler im Wort (22.12.2026)
+
+Anlass: zwei Aufnahmen von Luqman 1–11, eine mit absichtlichen Fehlern. Übersehen wurden تُلْكَ, بِٱلصَّلَوٰةِ, يُونِنُونَ, فَبَشِّرْهُمْ.
+
+**Ursache:** Das Modell hat die meisten dieser Fehler richtig hingeschrieben. Der Abgleich fragte aber nur, ob die erwarteten
+Buchstaben vorkommen. Zusätzliche Buchstaben galten als Einschub, Vokale wurden ignoriert. Dazu „verbessert“ sich das Modell
+in langen Stücken manchmal zum bekannten Koran-Text.
+
+**Lösung:** `wordCheck.ts` vergleicht jedes grüne Wort Zeichen für Zeichen. `recheck.ts` hört verdächtige und rote Wörter in
+3 bis 6 kurzen Ausschnitten nochmal an. Nur was dort bestehen bleibt, zählt.
+
+- Konsonant, Vorsilbe oder Endung anders → `wrong`; Kurzvokal im Wort anders → `vowel` („Vokal prüfen“).
+- Kein Fehler: Schreibvarianten, Pausenformen, Angleichung von Nun, Wiederholungen.
+- Muqatta'at (30 Stellen) werden nie `wrong`, höchstens `unsure` („nicht sicher erkannt“), auch bei Whisper.
+
+| Prüfung | vorher | nachher |
+|---|---|---|
+| Aufnahme mit Fehlern: 5 falsche Wörter erkannt (Vers 6 ausgelassen: beide Male erkannt) | 1 | 5 |
+| Aufnahme ohne Absicht: Fehlalarme / echter Versprecher erkannt | 1 / nein | 0 / ja |
+| Laien (1174 Wörter): rot | 10 | 10 (1 weg, 1 neu) |
+| Profis (1695 Wörter): rot | 1 | 0 |
+| Fehler-Test: andere / ausgelassene / ähnliche Wörter | 41/42, 41/42, 22/29 | gleich |
+| App-Nutzer (tlog, 2823 Wörter, Etiketten unzuverlässig): rot | 41 | 48, dazu 5 „Vokal prüfen“ |
+
+Profis mit künstlich geändertem Soll-Text (1 Wort von 11): Konsonant 32/32 → 32/32, Vorsilbe 0/9 → 6/9, Endung 0/2 → 2/2,
+u/i 0/15 → 15/15, a/i 0/47 → 43/47, Fehlalarme in 1590 unveränderten Wörtern 1 → 0.
+
+**Vorbehalte:** Die Schwellen wurden an der Aufnahme mit Fehlern eingestellt, 5 von 5 ist also keine unabhängige Trefferquote.
+Für تُلْكَ und يُونِنُونَ mussten sie nachgezogen werden, weil der Rauschfilter des Browsers den Ton verändert (deshalb gibt es
+die Aufnahme auch als Test „Browser“). Der zweite Blick kostet Zeit: im Container 6 bis 33 Ausschnitte, je etwa 1 s; iPad ungemessen.
+
+**Automatischer Test aus einer Aufnahme:** `record-fixture.mjs` (Aufruf steht in der Datei) speichert nur Buchstaben-Wahrscheinlichkeiten,
+keinen Ton. Aufnahmen selbst nie ins Repo. Ändern sich Ausschnitte oder Modell, Fixtures neu erzeugen und Ergebnis prüfen.
 
 Modell: [mrmuminov/quran-fastconformer-ctc-ar](https://huggingface.co/mrmuminov/quran-fastconformer-ctc-ar),
 Version `8610bef`, `onnx/model_int8.onnx` (174 MB), CC BY 4.0, aufbauend auf NVIDIA
@@ -57,7 +91,8 @@ Das ist der Preis: weniger Fehlalarme, dafür rutschen mehr kleine Verwechslunge
 
 ### Widerlegte Vermutungen (nicht nochmal versuchen)
 
-Mikrofon-Filter des Browsers (`echoCancellation` usw., 14 Clips in Chromium: kein Unterschied; Safari ungeprüft) ·
+Mikrofon-Filter des Browsers abschalten (`echoCancellation` usw., 14 Clips in Chromium: kein Unterschied bei Fehlalarmen, bei
+kleinen Fehlern im Wort aber schon, siehe oben; Safari ungeprüft) ·
 Tonkompression AAC/Opus (kein Unterschied) · Rauschen beimischen (schadet) · nur Rahmen mit Ton normieren (schadet bei Raumrauschen).
 
 ## Nachmachen

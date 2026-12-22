@@ -3,7 +3,8 @@
 Mit dieser Seite kann man die Koran-Erkennung der App **ohne Apple-Entwicklerkonto** am iPhone
 ausprobieren: Sure und Vers wählen, Sprachmodell einmal laden, „Aufnahme starten“, rezitieren,
 „Stopp“. Danach sind die Wörter wie in der App im Modus „Üben“ markiert: grün = richtig,
-rot = falsch („Gehört: … statt …“), bernsteinfarben = ausgelassen.
+rot = falsch („Gehört: … statt …“), blau = „Vokal prüfen“ (nur „Neu“), bernsteinfarben = ausgelassen,
+gestrichelt ohne Farbe = nicht sicher erkannt (zählt nicht als Fehler).
 
 Voreingestellt ist **„Neu“** (174 MB): Buchstaben-Modell plus Abgleich direkt am Ton (`src/recitation/acoustic`,
 Zahlen in `../model/acoustic-test/README.md`). In der App ist das noch nicht eingebaut. „Genau“ und „Schnell“

@@ -88,7 +88,8 @@ export function isSessionBusy(state: SessionState): boolean {
 // ---------------------------------------------------------------------------
 
 export interface Mistake {
-  kind: 'wrong' | 'missing';
+  /** 'vowel' = Vokal prüfen, 'verse' = ganzer Vers ausgelassen (`wordIndex` 0, `expected` = erstes Wort) */
+  kind: 'wrong' | 'vowel' | 'missing' | 'verse';
   verse: number;
   wordIndex: number;
   expected: string;
@@ -99,22 +100,37 @@ export interface ResultSummaryData {
   correct: number;
   recited: number;
   mistakes: Mistake[];
+  /** Nicht sicher erkannte Wörter: weder richtig noch falsch */
+  unsure: { verse: number; wordIndex: number; expected: string }[];
+}
+
+/** Verse, von denen kein einziges Wort gesagt wurde, obwohl danach weiterrezitiert wurde. */
+function omittedVerses(result: AlignmentResult): Set<number> {
+  const said = new Set<number>();
+  const missing = new Set<number>();
+  for (const w of result.words) (w.status === 'missing' ? missing : said).add(w.verse);
+  return new Set([...missing].filter((v) => !said.has(v)));
 }
 
 export function summarizeResult(result: AlignmentResult): ResultSummaryData {
   const mistakes: Mistake[] = [];
+  const unsure: ResultSummaryData['unsure'] = [];
+  const skipped = omittedVerses(result);
   for (const w of result.words) {
-    if (w.status === 'wrong' || w.status === 'missing') {
+    if (w.status === 'unsure') unsure.push({ verse: w.verse, wordIndex: w.wordIndex, expected: w.display });
+    if (skipped.has(w.verse)) {
+      if (w.wordIndex === 0) mistakes.push({ kind: 'verse', verse: w.verse, wordIndex: 0, expected: w.display });
+    } else if (w.status === 'wrong' || w.status === 'vowel' || w.status === 'missing') {
       mistakes.push({
         kind: w.status,
         verse: w.verse,
         wordIndex: w.wordIndex,
         expected: w.display,
-        heard: w.status === 'wrong' ? w.heard : undefined,
+        heard: w.status === 'missing' ? undefined : w.heard,
       });
     }
   }
-  return { correct: result.correctCount, recited: result.recitedCount, mistakes };
+  return { correct: result.correctCount, recited: result.recitedCount, mistakes, unsure };
 }
 
 /** Status je Vers, Index = wordIndex. Verse ohne Ergebnis fehlen in der Map. */
@@ -142,7 +158,7 @@ export function nextStartVerse(result: AlignmentResult, lastVerseOfSurah: number
   let maxVerse = 0;
   for (const w of result.words) {
     if (w.verse > maxVerse) maxVerse = w.verse;
-    if ((w.status === 'wrong' || w.status === 'missing') && (firstMistake === null || w.verse < firstMistake)) {
+    if ((w.status === 'wrong' || w.status === 'vowel' || w.status === 'missing') && (firstMistake === null || w.verse < firstMistake)) {
       firstMistake = w.verse;
     }
     if (w.status === 'pending' && (firstPending === null || w.verse < firstPending)) {

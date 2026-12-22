@@ -9,6 +9,7 @@ import type { WordStatus } from '@/types';
 import { Button } from './Button';
 
 const MAX_LISTED = 8;
+const MAX_UNSURE = 3;
 
 interface ResultSummaryProps {
   summary: ResultSummaryData;
@@ -62,6 +63,7 @@ export function ResultSummary({
   const { title, note } = headline(summary);
   const listed = summary.mistakes.slice(0, MAX_LISTED);
   const more = summary.mistakes.length - listed.length;
+  const { unsure } = summary;
 
   return (
     <View style={{ gap: t.space.sm }}>
@@ -72,13 +74,22 @@ export function ResultSummary({
         <Text style={[t.type.subhead, { color: t.colors.inkMuted, marginTop: 2 }]} maxFontSizeMultiplier={1.5}>
           {note}
         </Text>
+        {unsure.length > 0 ? (
+          <Text style={[t.type.subhead, { color: t.colors.inkMuted, marginTop: 2 }]} maxFontSizeMultiplier={1.5}>
+            Nicht sicher erkannt:{' '}
+            <Text style={{ fontFamily: t.quran.fontFamily, fontSize: 19, color: t.colors.ink }}>
+              {unsure.slice(0, MAX_UNSURE).map((w) => w.expected).join(' · ')}
+            </Text>
+            {unsure.length > MAX_UNSURE ? ` und ${unsure.length - MAX_UNSURE} weitere` : ''}. Zählt nicht als Fehler.
+          </Text>
+        ) : null}
       </View>
 
       {statuses && statuses.length > 0 && summary.correct > 0 ? <WordBar statuses={statuses} /> : null}
 
       {listed.length > 0 && summary.correct > 0 ? (
         <>
-          <Legend />
+          <Legend vowel={summary.mistakes.some((m) => m.kind === 'vowel')} />
           {onPlayWord ? (
             <View style={[styles.listenHint, { gap: t.space.xxs + 2 }]}>
               <AudioIcon name="speaker" size={16} color={t.colors.accent} />
@@ -95,13 +106,13 @@ export function ResultSummary({
                   key={key}
                   mistake={m}
                   sounding={soundingKey === key}
-                  onPlay={onPlayWord ? () => onPlayWord(m.verse, m.wordIndex) : undefined}
+                  onPlay={onPlayWord && m.kind !== 'verse' ? () => onPlayWord(m.verse, m.wordIndex) : undefined}
                 />
               );
             })}
             {more > 0 ? (
               <Text style={[t.type.footnote, { color: t.colors.inkMuted }]}>
-                … und {more} {more === 1 ? 'weiteres Wort' : 'weitere Wörter'} im Text markiert
+                … und {more} {more === 1 ? 'weitere Stelle' : 'weitere Stellen'} im Text markiert
               </Text>
             ) : null}
           </ScrollView>
@@ -131,12 +142,20 @@ function MistakeLine({ mistake, sounding, onPlay }: { mistake: Mistake; sounding
   const t = useTheme();
   const arabic = { fontFamily: t.quran.fontFamily, fontSize: 21, color: t.colors.ink };
   const label =
-    mistake.kind === 'missing'
+    mistake.kind === 'verse'
+      ? `Vers ${mistake.verse} ausgelassen`
+      : mistake.kind === 'vowel'
+      ? `Vers ${mistake.verse}: Vokal prüfen`
+      : mistake.kind === 'missing'
       ? `Vers ${mistake.verse}: ein Wort ausgelassen`
       : mistake.heard
         ? `Vers ${mistake.verse}: anderes Wort gehört`
         : `Vers ${mistake.verse}: Wort nicht richtig`;
-  const line = (
+  const line = mistake.kind === 'verse' ? (
+    <Text style={[t.type.callout, styles.line, { color: t.colors.missing, fontFamily: t.fonts.semibold }]} maxFontSizeMultiplier={1.3}>
+      {label}
+    </Text>
+  ) : (
     <Text
       style={[t.type.callout, styles.line, onPlay ? styles.flex : undefined, { color: t.colors.inkMuted }]}
       accessibilityLabel={onPlay ? undefined : label}
@@ -152,7 +171,8 @@ function MistakeLine({ mistake, sounding, onPlay }: { mistake: Mistake; sounding
           {'Gehört: '}
           <Text style={arabic}>{mistake.heard}</Text>
           {' statt '}
-          <Text style={[arabic, { color: t.colors.wrong }]}>{mistake.expected}</Text>
+          <Text style={[arabic, { color: mistake.kind === 'vowel' ? t.colors.vowel : t.colors.wrong }]}>{mistake.expected}</Text>
+          {mistake.kind === 'vowel' ? ' · Vokal prüfen' : null}
         </>
       ) : (
         <>
@@ -193,8 +213,8 @@ function MistakeLine({ mistake, sounding, onPlay }: { mistake: Mistake; sounding
  */
 export function WordBar({ statuses }: { statuses: readonly WordStatus[] }) {
   const t = useTheme();
-  const color = (s: WordStatus) => (s === 'wrong' ? t.colors.wrong : s === 'missing' ? t.colors.missing : t.colors.correct);
-  const shown = statuses.filter((s) => s !== 'pending');
+  const color = (s: WordStatus) => (s === 'wrong' ? t.colors.wrong : s === 'vowel' ? t.colors.vowel : s === 'missing' ? t.colors.missing : t.colors.correct);
+  const shown = statuses.filter((s) => s !== 'pending' && s !== 'unsure');
   if (shown.length === 0) return null;
   let segments: { status: WordStatus; count: number }[];
   if (shown.length <= 36) {
@@ -227,9 +247,9 @@ export function WordBar({ statuses }: { statuses: readonly WordStatus[] }) {
 }
 
 /** Kleine Legende: Farbe + Linie, damit niemand sich auf Farbe allein verlassen muss. */
-export function Legend() {
+export function Legend({ vowel = false }: { vowel?: boolean }) {
   const t = useTheme();
-  const item = (label: string, color: string, decoration?: 'solid' | 'dotted') => (
+  const item = (label: string, color: string, decoration?: 'solid' | 'dotted' | 'dashed') => (
     <View style={styles.legendItem}>
       <View style={[styles.dot, { backgroundColor: color }]} />
       <Text
@@ -252,9 +272,10 @@ export function Legend() {
     <View
       style={[styles.legend, { gap: t.space.md }]}
       accessible
-      accessibilityLabel="Legende: Grün heißt richtig, rot unterstrichen heißt falsch, gepunktet unterstrichen heißt ausgelassen.">
+      accessibilityLabel="Legende: Grün heißt richtig, rot unterstrichen heißt falsch, blau gestrichelt heißt Vokal prüfen, gepunktet unterstrichen heißt ausgelassen.">
       {item('richtig', t.colors.correct)}
       {item('falsch', t.colors.wrong, 'solid')}
+      {vowel ? item('Vokal prüfen', t.colors.vowel, 'dashed') : null}
       {item('ausgelassen', t.colors.missing, 'dotted')}
     </View>
   );

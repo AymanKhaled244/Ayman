@@ -4,20 +4,20 @@ import { wordKey } from './recitationSession';
 /**
  * Wie ein einzelnes Wort gezeichnet wird.
  * - plain: normal (auch für 'pending')
- * - correct / wrong / missing: Ergebnis im Üben-Modus
+ * - correct / wrong / vowel / missing / unsure: Ergebnis im Üben-Modus
  * - hidden: verdeckt (Auswendig)
  * - hiddenWrong: verdeckt, aber gerade falsch gesagt (blinkt kurz rot)
  */
-export type WordMark = 'plain' | 'correct' | 'wrong' | 'missing' | 'hidden' | 'hiddenWrong';
+export type WordMark = 'plain' | 'correct' | 'wrong' | 'vowel' | 'missing' | 'unsure' | 'hidden' | 'hiddenWrong';
 
 function statusToMark(status: WordStatus | undefined): WordMark {
   switch (status) {
     case 'correct':
-      return 'correct';
     case 'wrong':
-      return 'wrong';
+    case 'vowel':
     case 'missing':
-      return 'missing';
+    case 'unsure':
+      return status;
     default:
       return 'plain';
   }

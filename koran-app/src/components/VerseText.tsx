@@ -48,6 +48,22 @@ function markStyle(mark: WordMark, c: Palette): TextStyle | undefined {
         textDecorationStyle: 'dotted',
         textDecorationColor: c.missing,
       };
+    case 'vowel':
+      // Blau, gestrichelt: richtiges Wort, aber ein Vokal klingt anders.
+      return {
+        color: c.vowel,
+        backgroundColor: c.vowelSoft,
+        textDecorationLine: 'underline',
+        textDecorationStyle: 'dashed',
+        textDecorationColor: c.vowel,
+      };
+    case 'unsure':
+      return {
+        color: c.inkMuted,
+        textDecorationLine: 'underline',
+        textDecorationStyle: 'dashed',
+        textDecorationColor: c.inkMuted,
+      };
     case 'hidden':
       return { color: 'transparent', backgroundColor: c.hiddenPill };
     case 'hiddenWrong':

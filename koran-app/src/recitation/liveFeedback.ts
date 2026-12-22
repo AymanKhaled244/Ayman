@@ -139,7 +139,7 @@ export function updateLiveFeedback(
     }
     displayWords[i] = shown;
     if (shown.status === 'correct') correctCount++;
-    if (shown.status !== 'pending') recitedCount++;
+    if (shown.status !== 'pending' && shown.status !== 'unsure') recitedCount++;
   }
 
   // Fertige Verse: alle Wörter richtig, und danach wurde schon weiter rezitiert.

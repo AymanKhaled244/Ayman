@@ -25,7 +25,8 @@
 - ✅ 44 Koran-Stellen, die trotz richtiger Rezitation rot geworden wären (Mushaf-Schreibweise), auf 1 verringert
 - ✅ Gratis-Testseite für die Spracherkennung online: huggingface.co/spaces/KoranApp/koran-test (in echtem Safari noch ungetestet)
 - ✅ Neue Erkennung gegen falsche Fehler: bei Laien-Stimmen 1 % statt 12 % der richtigen Wörter rot; auf der Testseite als „Neu“, in der App noch nicht – Details `tools/model/acoustic-test/README.md`
-- ✅ 425 automatische Tests grün
+- ✅ Kleine Fehler im Wort: falsche Konsonanten, Vorsilben und Endungen werden rot, falsche Kurzvokale „Vokal prüfen“; الٓمٓ usw. nie mehr falsch; ausgelassener Vers als eine Zeile (nur „Neu“ prüft Vokale)
+- ✅ 466 automatische Tests grün, darunter beide Luqman-Aufnahmen (ohne Ton)
 - 📄 Für einen neuen Chat: `HANDOVER.md`
 
 ## Entscheidungen von Ayman
@@ -70,7 +71,8 @@
 **Notieren:** Was war falsch markiert, obwohl richtig? (Wichtigster Fehler!) Screenshot + Sure/Vers aufschreiben.
 
 ## Nächste Schritte (Claude)
-- Aymans Test mit „Neu“ auswerten; überzeugt es, in die App einbauen
+- Aymans zweiten Test mit „Neu“ auswerten (Luqman 1–11 und eine andere Sure); überzeugt es, in die App einbauen
+- Später, eigene Funktion: Dehnung (Madd) prüfen
 - Danach: App aufs iPhone (TestFlight)
 
 ## Später nicht vergessen

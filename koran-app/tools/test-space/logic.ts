@@ -17,3 +17,6 @@ export { alignAcoustic, concatFrames, DEFAULT_ACOUSTIC_COSTS, foldPosteriors, pi
 export { melFeatures } from '@/recitation/acoustic/features';
 export { cutSilence } from '@/recitation/acoustic/silence';
 export { CTC_BLANK, CTC_CHARS, CTC_VOCAB_SIZE } from '@/recitation/acoustic/vocab';
+export { checkWord, parseWord } from '@/recitation/acoustic/wordCheck';
+export { alignStrict, SAMPLES_PER_FRAME } from '@/recitation/acoustic/recheck';
+export { decodeFrames, encodeFrames } from '@/recitation/acoustic/fixtureCodec';

@@ -18,6 +18,8 @@ export interface AcousticFrames {
   /** 1, wo ein neuer Buchstabe beginnt */
   onsets: Uint8Array;
   frames: number;
+  /** Rohwerte des Modells ([frames][63], log) für die genaue Prüfung je Wort */
+  logProbs?: Float32Array;
 }
 
 export interface AcousticCosts {
@@ -67,7 +69,7 @@ export function foldPosteriors(logProbs: Float32Array, frames: number): Acoustic
     if (best !== FREE_CLASS && best !== previous) onsets[t] = 1;
     previous = best;
   }
-  return { scores, onsets, frames };
+  return { scores, onsets, frames, logProbs };
 }
 
 /** Hängt die Stücke einer langen Aufnahme aneinander. */
@@ -75,13 +77,15 @@ export function concatFrames(parts: readonly AcousticFrames[]): AcousticFrames {
   const frames = parts.reduce((n, p) => n + p.frames, 0);
   const scores = new Float32Array(frames * CLASS_COUNT);
   const onsets = new Uint8Array(frames);
+  const logProbs = parts.every((p) => p.logProbs) ? new Float32Array(frames * CTC_VOCAB_SIZE) : undefined;
   let at = 0;
   for (const p of parts) {
     scores.set(p.scores, at * CLASS_COUNT);
     onsets.set(p.onsets, at);
+    if (logProbs && p.logProbs) logProbs.set(p.logProbs.subarray(0, p.frames * CTC_VOCAB_SIZE), at * CTC_VOCAB_SIZE);
     at += p.frames;
   }
-  return { scores, onsets, frames };
+  return { scores, onsets, frames, logProbs };
 }
 
 const ISTIADHA =
@@ -131,6 +135,22 @@ const enum S {
   Unheard,
 }
 
+/** Rahmen-Bereich [from, to) eines Wortes; bei Wiederholungen der letzte Versuch. */
+export interface FrameSpan {
+  from: number;
+  to: number;
+}
+
+export interface AcousticResult extends AlignmentResult {
+  /** Wo im Ton jedes Wort steht; `null`, wenn es dort nicht vorkommt */
+  spans: (FrameSpan | null)[];
+}
+
+interface Trace {
+  status: S[];
+  spans: (FrameSpan | null)[];
+}
+
 function viterbi(
   audio: AcousticFrames,
   letters: number[],
@@ -139,7 +159,8 @@ function viterbi(
   firstWord: number,
   jump: { from: number; to: number } | null,
   costs: AcousticCosts,
-): S[] {
+  toEnd: boolean,
+): Trace {
   const T = audio.frames;
   const N = starts.length - 1;
   const M = letters.length;
@@ -253,12 +274,15 @@ function viterbi(
   }
 
   // Freies Ende: die früheste Wortgrenze mit dem besten Wert.
-  let w = 0;
+  let w = toEnd ? N : 0;
   for (let k = 1; k <= N; k++) if (B[k] > B[w] + 1e-4) w = k;
   // Rückwärts ablesen. Bei Wiederholungen zählt der letzte Versuch (kommt hier zuerst).
   const status = new Array<S>(N).fill(S.Pending);
-  const mark = (word: number, value: S): void => {
-    if (status[word] === S.Pending) status[word] = value;
+  const spans = new Array<FrameSpan | null>(N).fill(null);
+  const mark = (word: number, value: S, span: FrameSpan | null = null): void => {
+    if (status[word] !== S.Pending) return;
+    status[word] = value;
+    spans[word] = span;
   };
   let t = T;
   let jumped = false;
@@ -289,10 +313,10 @@ function viterbi(
       const end = t;
       while (back[t-- * width + oG + w] !== ENTER);
       // Ohne einen einzigen Laut wurde das Wort nicht ersetzt, sondern ausgelassen.
-      mark(w, audio.onsets.subarray(t, end).includes(1) ? S.Wrong : S.Missing);
+      mark(w, audio.onsets.subarray(t, end).includes(1) ? S.Wrong : S.Missing, { from: t, to: end });
     } else {
       w--;
-      mark(w, S.Correct);
+      const end = t;
       let x = oL + 2 * (starts[w + 1] - 1) + (src === FROM_AFTER ? 1 : 0);
       for (;;) {
         const b = back[t-- * width + x];
@@ -301,9 +325,10 @@ function viterbi(
         if (b === ENTER || b === PREV_AFTER) x -= 1;
         else if (b === PREV_LETTER) x -= 2;
       }
+      mark(w, S.Correct, { from: t, to: end });
     }
   }
-  return status;
+  return { status, spans };
 }
 
 const TO_STATUS: Record<S, WordStatus> = {
@@ -319,7 +344,9 @@ export function alignAcoustic(
   reference: readonly RefWord[],
   audio: AcousticFrames,
   costs: AcousticCosts = DEFAULT_ACOUSTIC_COSTS,
-): AlignmentResult {
+  /** Ausschnitt, der sicher bis zum letzten Soll-Wort reicht (zweiter Blick) */
+  toEnd = false,
+): AcousticResult {
   // Vorspann, der nie als Fehler zählt: Isti'adha, Basmala (außer sie ist selbst der Soll-Text).
   const first = reference[0];
   const basmalaIsText = first !== undefined && first.surah === 1 && first.verse === 1;
@@ -331,24 +358,26 @@ export function alignAcoustic(
     starts.push(letters.length);
   }
   const k = intro.length;
-  const status =
-    reference.length === 0
-      ? []
-      : viterbi(
-          audio,
-          letters,
-          starts,
-          new Set([0, ISTIADHA.length, k]),
-          k,
-          basmalaIsText ? null : { from: ISTIADHA.length, to: k },
-          costs,
-        ).slice(k);
+  if (reference.length === 0) return { words: [], extraWords: [], recitedCount: 0, correctCount: 0, spans: [] };
+  const trace = viterbi(
+    audio,
+    letters,
+    starts,
+    new Set([0, ISTIADHA.length, k]),
+    k,
+    basmalaIsText ? null : { from: ISTIADHA.length, to: k },
+    costs,
+    toEnd,
+  );
+  const status = trace.status.slice(k);
+  const spans = trace.spans.slice(k);
   const words = reference.map((r, i) => ({ ...r, status: TO_STATUS[status[i]] }));
   return {
     words,
     extraWords: [],
     recitedCount: words.filter((x) => x.status !== 'pending').length,
     correctCount: words.filter((x) => x.status === 'correct').length,
+    spans,
   };
 }
 

@@ -322,7 +322,7 @@ function renderVerses() {
     const text = el('p', { class: 'vtext', lang: 'ar', dir: 'rtl' });
     words.forEach((w, i) => {
       const st = statuses?.[i];
-      const cls = st === 'correct' || st === 'wrong' || st === 'missing' ? `w ${st}` : 'w';
+      const cls = st && st !== 'pending' ? `w ${st}` : 'w';
       text.append(el('span', { class: cls, text: w }), ' ');
     });
     text.append(el('span', { class: 'marker', text: verseMarker(v) }));
@@ -404,12 +404,20 @@ function headline(s) {
       note: 'Hast du beim markierten Vers angefangen? Tippe sonst den Vers an, mit dem du beginnst.',
     };
   }
-  if (s.correct === s.recited) return { title: `Alle ${s.recited} Wörter richtig`, note: 'Mashallah – weiter so.' };
+  if (s.correct === s.recited && s.unsure.length === 0) return { title: `Alle ${s.recited} Wörter richtig`, note: 'Mashallah – weiter so.' };
   const ratio = s.correct / Math.max(1, s.recited);
   return {
     title: `${s.correct} von ${s.recited} Wörtern richtig`,
     note: ratio >= 0.8 ? 'Fast geschafft. Schau dir die markierten Wörter an.' : 'Lies die markierten Stellen in Ruhe nach und versuch es nochmal.',
   };
+}
+
+/** wie „Nicht sicher erkannt“ in ResultSummary.tsx */
+function unsureNote(unsure) {
+  const more = unsure.length - 3;
+  return el('p', { class: 'r-note' }, 'Nicht sicher erkannt: ',
+    el('span', { class: 'ar', lang: 'ar', text: unsure.slice(0, 3).map((w) => w.expected).join(' · ') }),
+    `${more > 0 ? ` und ${more} weitere` : ''}. Zählt nicht als Fehler.`);
 }
 
 function renderResult(job) {
@@ -435,10 +443,11 @@ function renderResult(job) {
     el('div', null,
       el('h2', { class: 'r-title', text: unheard && summary.correct === summary.recited ? `${summary.correct} Wörter richtig` : title }),
       el('p', { class: 'r-note', text: note }),
-      unheard ? el('p', { class: 'r-note', text: `${unheard} ${unheard === 1 ? 'Wort habe' : 'Wörter habe'} ich nicht sicher gehört. ${unheard === 1 ? 'Es bleibt' : 'Sie bleiben'} unmarkiert.` }) : null),
+      unheard ? el('p', { class: 'r-note', text: `${unheard} ${unheard === 1 ? 'Wort habe' : 'Wörter habe'} ich nicht sicher gehört. ${unheard === 1 ? 'Es bleibt' : 'Sie bleiben'} unmarkiert.` }) : null,
+      summary.unsure.length ? unsureNote(summary.unsure) : null),
   );
 
-  const statuses = job.result.words.map((w) => w.status).filter((s) => s !== 'pending');
+  const statuses = job.result.words.map((w) => w.status).filter((s) => s !== 'pending' && s !== 'unsure');
   if (statuses.length > 0 && summary.correct > 0) {
     const bar = el('div', { class: 'wordbar', 'aria-hidden': 'true' });
     let segs = statuses.map((s) => ({ s, n: 1 }));
@@ -461,25 +470,30 @@ function renderResult(job) {
   const listed = summary.mistakes.slice(0, MAX_LISTED);
   if (listed.length > 0 && summary.correct > 0) {
     dock.append(
-      el('div', { class: 'legend', 'aria-label': 'Legende: Grün heißt richtig, rot unterstrichen heißt falsch, gepunktet unterstrichen heißt ausgelassen.' },
+      el('div', { class: 'legend', 'aria-label': 'Legende: Grün heißt richtig, rot unterstrichen heißt falsch, blau gestrichelt heißt Vokal prüfen, gepunktet unterstrichen heißt ausgelassen.' },
         el('span', { class: 'l-correct' }, el('i'), 'richtig'),
         el('span', { class: 'l-wrong' }, el('i'), 'falsch'),
+        summary.mistakes.some((m) => m.kind === 'vowel') ? el('span', { class: 'l-vowel' }, el('i'), 'Vokal prüfen') : null,
         el('span', { class: 'l-missing' }, el('i'), 'ausgelassen')),
     );
     const list = el('ul', { class: 'mistakes' });
     for (const m of listed) {
+      if (m.kind === 'verse') {
+        list.append(el('li', null, el('b', { class: 'verse-out', text: `Vers ${m.verse} ausgelassen` })));
+        continue;
+      }
       const li = el('li', null, el('b', { text: `Vers ${m.verse}: ` }));
       if (m.kind === 'missing') {
         li.append(el('span', { class: 'ar missing', lang: 'ar', text: m.expected }), ' ausgelassen');
       } else if (m.heard) {
-        li.append('Gehört: ', el('span', { class: 'ar', lang: 'ar', text: m.heard }), ' statt ', el('span', { class: 'ar wrong', lang: 'ar', text: m.expected }));
+        li.append('Gehört: ', el('span', { class: 'ar', lang: 'ar', text: m.heard }), ' statt ', el('span', { class: `ar ${m.kind}`, lang: 'ar', text: m.expected }), m.kind === 'vowel' ? ' · Vokal prüfen' : '');
       } else {
         li.append(el('span', { class: 'ar wrong', lang: 'ar', text: m.expected }), ' nicht richtig');
       }
       list.append(li);
     }
     const more = summary.mistakes.length - listed.length;
-    if (more > 0) list.append(el('li', { class: 'more-note', text: `… und ${more} ${more === 1 ? 'weiteres Wort' : 'weitere Wörter'} im Text markiert` }));
+    if (more > 0) list.append(el('li', { class: 'more-note', text: `… und ${more} ${more === 1 ? 'weitere Stelle' : 'weitere Stellen'} im Text markiert` }));
     dock.append(list);
   }
 
@@ -511,6 +525,7 @@ function renderTech(job, extra) {
   add('Rechnen', `${MULTI_THREAD ? THREADS + ' Threads' : '1 Thread (Seite eingebettet oder ohne Isolation)'} · WebAssembly`);
   add('Aufnahme', `${sec(d.audioSeconds)} · ${extra?.mime || '?'} · ${Math.round((job.uploadBytes ?? 0) / 1024)} KB`);
   if (d.chunks) add('Stücke', `${d.chunks} (${(d.chunkSeconds ?? []).map((s) => String(s).replace('.', ',')).join(' + ')} s)`);
+  if (d.looks !== undefined) add('Zweiter Blick', `${d.looks} Ausschnitte`);
   add('Lautstärke', `max. RMS ${d.peakRms ?? '–'} (unter ${d.tooQuietRms ?? 300} = zu leise)`);
   if (job.reason) add('Nichts erkannt', job.reason);
   if (d.rawTranscript !== undefined) add('Roh-Text', d.rawTranscript || '(leer)', 'ar');
@@ -741,6 +756,7 @@ async function recognize(blob, mime, durationMs) {
         progress(chunks.length > 1 ? `Teil ${current} von ${chunks.length} · ${s} s` : `${s} s`);
       }, 250);
       const letterParts = [];
+      const cutParts = []; // Ton ohne Stille, für den zweiten Blick
       let whisperSeconds = 0;
       for (let i = 0; i < chunks.length; i++) {
         current = i + 1;
@@ -750,7 +766,9 @@ async function recognize(blob, mime, durationMs) {
           const r = await letterChunk(samples.slice(start, end));
           whisperSeconds += r.seconds;
           rawParts.push(greedyText(r.logProbs, r.frames));
-          letterParts.push(L.foldPosteriors(r.logProbs, r.frames));
+          const cut = L.cutSilence(samples.slice(start, end));
+          letterParts.push({ audio: L.foldPosteriors(r.logProbs, r.frames), samples: cut.length });
+          cutParts.push(cut);
           continue;
         }
         const pcm = new Float32Array(end - start);
@@ -762,6 +780,24 @@ async function recognize(blob, mime, durationMs) {
         const text = L.cleanChunkTranscript(joined);
         if (text) texts.push(text);
       }
+      let letterResult = null;
+      if (letterParts.length) {
+        const onsets = letterParts.reduce((n, p) => n + p.audio.onsets.reduce((a, b) => a + b, 0), 0);
+        const toVerse = L.pickVerseWindowByLetters(state.verses, job.verse, onsets);
+        const whole = new Int16Array(cutParts.reduce((n, c) => n + c.length, 0));
+        cutParts.reduce((at, c) => (whole.set(c, at), at + c.length), 0);
+        let looks = 0;
+        clearInterval(tick);
+        const evaluation = await L.alignStrict(L.getRefWords(job.surah, job.verse, toVerse), letterParts, async (from, to) => {
+          looks++;
+          progress(`Auffällige Wörter werden nochmal angehört … (${looks})`);
+          const r = await letterChunk(whole.slice(from, to));
+          whisperSeconds += r.seconds;
+          return L.foldPosteriors(r.logProbs, r.frames);
+        });
+        job.debug.looks = looks;
+        letterResult = { toVerse, evaluation };
+      }
       clearInterval(tick);
       tick = null;
       samples = null;
@@ -770,10 +806,8 @@ async function recognize(blob, mime, durationMs) {
       job.debug.rawTranscript = rawParts.join(' | ');
 
       const text = L.cleanTranscript(texts.join(' ')).trim();
-      if (letterParts.length) {
-        const audio = L.concatFrames(letterParts);
-        const toVerse = L.pickVerseWindowByLetters(state.verses, job.verse, audio.onsets.reduce((a, b) => a + b, 0));
-        const evaluation = L.alignAcoustic(L.getRefWords(job.surah, job.verse, toVerse), audio);
+      if (letterResult) {
+        const { toVerse, evaluation } = letterResult;
         if (evaluation.correctCount === 0) nothing('Aufnahme passt zu keinem Wort ab diesem Vers');
         else {
           job.startVerse = job.verse;

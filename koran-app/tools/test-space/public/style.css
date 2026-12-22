@@ -17,6 +17,8 @@
   --wrong-soft: #FDE4E0;
   --missing: #985800;
   --missing-soft: #FFEFD3;
+  --vowel: #3D5BA9;
+  --vowel-soft: #E3EAF9;
   --recording: #C9271C;
   --dawn: #FCE3C8;
   --dawn-end: #FFF3E5;
@@ -158,6 +160,11 @@ select:focus-visible, input:focus-visible, button:focus-visible { outline: 2px s
   color: var(--wrong); background: var(--wrong-soft);
   text-decoration: underline solid var(--wrong); text-decoration-thickness: 1.5px; text-underline-offset: 6px;
 }
+.w.vowel {
+  color: var(--vowel); background: var(--vowel-soft);
+  text-decoration: underline dashed var(--vowel); text-decoration-thickness: 1.5px; text-underline-offset: 6px;
+}
+.w.unsure { text-decoration: underline dashed var(--ink-muted); text-decoration-thickness: 1px; text-underline-offset: 6px; }
 .w.missing {
   color: var(--missing); background: var(--missing-soft);
   text-decoration: underline dotted var(--missing); text-decoration-thickness: 2px; text-underline-offset: 6px;
@@ -209,18 +216,23 @@ select:focus-visible, input:focus-visible, button:focus-visible { outline: 2px s
 .wordbar span { flex-basis: 0; min-width: 4px; height: 8px; border-radius: 4px; background: var(--correct); }
 .wordbar .wrong { background: var(--wrong); }
 .wordbar .missing { background: var(--missing); }
+.wordbar .vowel { background: var(--vowel); }
 .legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; line-height: 18px; font-weight: 600; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 .legend .l-correct { color: var(--correct); } .legend .l-correct i { background: var(--correct); }
 .legend .l-wrong { color: var(--wrong); text-decoration: underline solid; } .legend .l-wrong i { background: var(--wrong); }
 .legend .l-missing { color: var(--missing); text-decoration: underline dotted; } .legend .l-missing i { background: var(--missing); }
+.legend .l-vowel { color: var(--vowel); text-decoration: underline dashed; } .legend .l-vowel i { background: var(--vowel); }
 .mistakes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .mistakes li { font-size: 16px; line-height: 38px; color: var(--ink-muted); }
 .mistakes b { color: var(--ink); font-weight: 600; }
 .mistakes .ar { font-family: var(--quran); font-size: 21px; color: var(--ink); }
 .mistakes .ar.wrong { color: var(--wrong); }
 .mistakes .ar.missing { color: var(--missing); }
+.mistakes .ar.vowel { color: var(--vowel); }
+.mistakes .verse-out { color: var(--missing); }
+.r-note .ar { font-size: 19px; color: var(--ink); }
 .mistakes .more-note { font-size: 13px; line-height: 18px; }
 
 .gate { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 4px 0; }

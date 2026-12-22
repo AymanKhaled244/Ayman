@@ -5,8 +5,10 @@ import { getSurahs, getVerses } from '@/quran';
 import type { AlignmentResult, RefWord } from '@/types';
 
 import { alignRecitation, WORD_MATCH_THRESHOLD, type AlignOptions } from './align';
+import { countWords } from './countWords';
 import { isDifferentQuranWord, lexiconKey } from './differentWord';
 import { cleanTranscript } from './hallucination';
+import { softenMuqattaat } from './muqattaat';
 import { normalizeWord, similarityNormalized, tokenize, tokenizeDetailed } from './normalize';
 
 export interface EvaluateOptions extends Omit<AlignOptions, 'isDifferentWord'> {
@@ -110,5 +112,6 @@ export function evaluateRecitation(
     const empty = alignRecitation(reference, '', options);
     return { ...empty, cleanedTranscript, nothingRecognized };
   }
-  return { ...result, cleanedTranscript, nothingRecognized };
+  const words = softenMuqattaat(result.words);
+  return { ...result, words, ...countWords(words), cleanedTranscript, nothingRecognized };
 }

@@ -40,6 +40,9 @@ export interface Palette {
   wrongSoft: string;
   missing: string;
   missingSoft: string;
+  /** Vokal prüfen */
+  vowel: string;
+  vowelSoft: string;
   /** Verdecktes Wort (Auswendig) */
   hiddenPill: string;
   /** Aufnahme läuft */
@@ -75,6 +78,8 @@ export const lightPalette: Palette = {
   wrongSoft: '#FDE4E0',
   missing: '#985800', //       5,6 : 1 auf Weiß, 5,0 : 1 auf missingSoft
   missingSoft: '#FFEFD3',
+  vowel: '#3D5BA9', //         6,4 : 1 auf Weiß, 5,3 : 1 auf vowelSoft
+  vowelSoft: '#E3EAF9',
   hiddenPill: '#E1E7DA',
   recording: '#C9271C',
   onRecording: '#FFFFFF',
@@ -103,6 +108,8 @@ export const darkPalette: Palette = {
   wrongSoft: '#3D1E1B',
   missing: '#F2B550', //       9,0 : 1 auf surface, 7,6 : 1 auf missingSoft
   missingSoft: '#3A2A12',
+  vowel: '#9DB8FF', //         8,4 : 1 auf surface, 7,3 : 1 auf vowelSoft
+  vowelSoft: '#1F2A45',
   hiddenPill: '#26332A',
   recording: '#FF6B5E',
   onRecording: '#2A0E0A',

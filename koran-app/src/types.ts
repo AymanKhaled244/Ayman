@@ -33,12 +33,14 @@ export interface RefWord {
 export type WordStatus =
   | 'correct' // richtig rezitiert
   | 'wrong' // ein anderes Wort wurde gesagt
+  | 'vowel' // richtiges Wort, aber ein Kurzvokal klingt anders ("Vokal prüfen")
   | 'missing' // übersprungen (innerhalb des rezitierten Bereichs)
+  | 'unsure' // nicht sicher erkannt, zählt weder als richtig noch als falsch
   | 'pending'; // noch nicht erreicht (nach dem Ende der Rezitation)
 
 export interface WordResult extends RefWord {
   status: WordStatus;
-  /** Was die Erkennung an dieser Stelle gehört hat (bei 'wrong') */
+  /** Was die Erkennung an dieser Stelle gehört hat (bei 'wrong' und 'vowel') */
   heard?: string;
 }
 
@@ -46,7 +48,7 @@ export interface AlignmentResult {
   words: WordResult[];
   /** Wörter, die gesagt wurden, aber im Soll-Text nicht vorkommen */
   extraWords: string[];
-  /** Anzahl Soll-Wörter im rezitierten Bereich (correct+wrong+missing) */
+  /** Anzahl Soll-Wörter im rezitierten Bereich (correct+wrong+vowel+missing, ohne 'unsure') */
   recitedCount: number;
   /** Anzahl 'correct' */
   correctCount: number;
