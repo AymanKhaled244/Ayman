@@ -210,7 +210,9 @@ export function useRecitationSession({
             const { surah: s, verseWordCounts: counts } = params.current;
             const heard = step.transcript.split(/\s+/).length;
             const to = pickVerseWindow(counts, from, heard);
-            const evaluation = evaluateRecitation(getRefWords(s, from, to), step.transcript);
+            const evaluation = evaluateRecitation(getRefWords(s, from, to), step.transcript, {
+              strictWords: false, // live werden Wörter oft angeschnitten
+            });
             if (!evaluation.nothingRecognized) lastEvaluation = evaluation;
           }
         }

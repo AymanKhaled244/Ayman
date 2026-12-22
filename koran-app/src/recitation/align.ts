@@ -50,6 +50,7 @@
  *
  * Complexity: O(n·m) time and memory (n reference words, m transcript words).
  */
+import { isSpellingVariant } from './differentWord';
 import type { AlignmentResult, RefWord, WordResult, WordStatus } from '@/types';
 
 import { normalizeWord, tokenizeDetailed } from './normalize';
@@ -96,6 +97,11 @@ export interface AlignOptions {
   threshold?: number;
   /** Partial override of DEFAULT_ALIGN_COSTS. */
   costs?: Partial<AlignCosts>;
+  /**
+   * Second look at a tolerated 1:1 match that is not letter-identical: return
+   * true if `heard` is really a different word → 'wrong' instead of 'correct'.
+   */
+  isDifferentWord?: (reference: string, heard: string) => boolean;
 }
 
 // Operation codes stored per DP cell (state "M" = last op is not a deletion).
@@ -142,6 +148,17 @@ export function alignRecitation(
   const table = buildPairTable(refNorm, hypNorm, threshold, costs);
   const dp = runDp(table, threshold, costs);
   const path = backtrack(dp, hypRaw);
+  for (let k = 0; k < activeIndex.length; k++) {
+    const heard = path.heard[k];
+    if (heard === undefined) continue;
+    const display = reference[activeIndex[k]].display;
+    if (path.status[k] === 'wrong') {
+      // Short words fall below the threshold just because of Uthmani spelling (قَٰلَ / قال).
+      if (isSpellingVariant(display, heard)) path.status[k] = 'correct';
+    } else if (path.status[k] === 'correct' && options.isDifferentWord?.(display, heard)) {
+      path.status[k] = 'wrong';
+    }
+  }
   return buildResult(reference, activeIndex, path);
 }
 
@@ -561,6 +578,7 @@ function backtrack(dp: DpResult, hypRaw: string[]): AlignedPath {
     switch (opM[idx]) {
       case OP_MATCH:
         status[i - 1] = 'correct';
+        heard[i - 1] = hypRaw[j - 1];
         i -= 1;
         j -= 1;
         break;

@@ -1,0 +1,10 @@
+prefix=/tmp/claude-0/s/855018549217/scratchpad/emsdk/upstream/emscripten/cache/sysroot
+exec_prefix=${prefix}
+libdir=/tmp/claude-0/s/855018549217/scratchpad/emsdk/upstream/emscripten/cache/sysroot/lib
+includedir=/tmp/claude-0/s/855018549217/scratchpad/emsdk/upstream/emscripten/cache/sysroot/include
+
+Name: parakeet
+Description: Port of NVIDIA's Parakeet model in C/C++
+Version: 1.9.6-dev
+Libs: -L${libdir} -lggml -lggml-base -lparakeet
+Cflags: -I${includedir}

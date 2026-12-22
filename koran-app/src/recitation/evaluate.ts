@@ -1,11 +1,35 @@
 /**
  * Convenience entry point: clean a raw Whisper transcript, then align it.
  */
+import { getSurahs, getVerses } from '@/quran';
 import type { AlignmentResult, RefWord } from '@/types';
 
 import { alignRecitation, WORD_MATCH_THRESHOLD, type AlignOptions } from './align';
+import { isDifferentQuranWord, lexiconKey } from './differentWord';
 import { cleanTranscript } from './hallucination';
 import { normalizeWord, similarityNormalized, tokenize, tokenizeDetailed } from './normalize';
+
+export interface EvaluateOptions extends Omit<AlignOptions, 'isDifferentWord'> {
+  /**
+   * Flag similar but different Quran words (يعلم for نعلم) as wrong. Default true;
+   * off for live feedback, where cut-off words would cause false alarms.
+   */
+  strictWords?: boolean;
+}
+
+let lexicon: ReadonlySet<string> | null = null;
+
+/** `lexiconKey`s of every word in the Quran, built once on first use. */
+function quranLexicon(): ReadonlySet<string> {
+  if (lexicon === null) {
+    const keys = new Set<string>();
+    for (const { number } of getSurahs()) {
+      for (const verse of getVerses(number)) for (const w of tokenize(verse)) keys.add(lexiconKey(w));
+    }
+    lexicon = keys;
+  }
+  return lexicon;
+}
 
 export interface RecitationEvaluation extends AlignmentResult {
   /** The transcript after cleaning; "" means nothing usable was recognized. */
@@ -65,11 +89,19 @@ function forgiveDroppedFatihaBasmala(result: AlignmentResult): AlignmentResult {
 export function evaluateRecitation(
   reference: RefWord[],
   rawTranscript: string,
-  options?: AlignOptions,
+  options?: EvaluateOptions,
 ): RecitationEvaluation {
   const threshold = options?.threshold ?? WORD_MATCH_THRESHOLD;
   const cleanedTranscript = stripLeadingBasmala(reference, cleanTranscript(rawTranscript), threshold);
-  const result = forgiveDroppedFatihaBasmala(alignRecitation(reference, cleanedTranscript, options));
+  const result = forgiveDroppedFatihaBasmala(
+    alignRecitation(reference, cleanedTranscript, {
+      ...options,
+      isDifferentWord:
+        options?.strictWords === false
+          ? undefined
+          : (ref, heard) => isDifferentQuranWord(ref, heard, quranLexicon),
+    }),
+  );
   const wordCount = tokenize(cleanedTranscript).length;
   const nothingRecognized =
     wordCount === 0 || (result.correctCount === 0 && wordCount <= NOTHING_RECOGNIZED_MAX_WORDS);

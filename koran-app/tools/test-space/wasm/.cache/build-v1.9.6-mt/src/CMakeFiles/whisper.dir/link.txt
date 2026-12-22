@@ -1,0 +1,2 @@
+/tmp/claude-0/s/855018549217/scratchpad/emsdk/upstream/emscripten/emar qc libwhisper.a CMakeFiles/whisper.dir/whisper.cpp.o "CMakeFiles/whisper.dir/aneforge/whisper-aneforge.cpp.o"
+/tmp/claude-0/s/855018549217/scratchpad/emsdk/upstream/emscripten/emranlib libwhisper.a

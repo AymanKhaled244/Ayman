@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FCE3C8">
+  <meta name="robots" content="noindex">
+  <title>Koran-App · Testseite</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&family=Noto+Kufi+Arabic:wght@600&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="sky" aria-hidden="true"><div class="sun"></div></div>
+
+  <main class="page">
+    <header class="head">
+      <span class="pill">Testseite</span>
+      <h1>Koran-App testen</h1>
+      <p class="sub">Rezitiere einen Vers und schau, ob die Spracherkennung richtig zuhört – mit denselben Modellen und demselben Abgleich wie die App.</p>
+    </header>
+
+    <section class="notice" role="note">
+      <svg class="notice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 4.5 5.6v5.6c0 4.7 3.1 8.9 7.5 10 4.4-1.1 7.5-5.3 7.5-10V5.6L12 2.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m8.8 12.2 2.2 2.2 4.3-4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <p>Testseite: Die Aufnahme wird zur Auswertung an den Server geschickt und sofort gelöscht. In der echten App bleibt alles auf dem iPhone.</p>
+    </section>
+
+    <section class="notice warn" id="frame-hint" hidden>
+      <svg class="notice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.3v.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+      <p>Falls das Mikrofon hier nicht geht: Öffne die Seite direkt unter <a id="direct-link" href="#" target="_blank" rel="noopener">koranapp-koran-test.hf.space</a>.</p>
+    </section>
+
+    <section class="card setup">
+      <label class="field">
+        <span class="label">Sure</span>
+        <select id="surah" aria-label="Sure wählen"></select>
+      </label>
+      <div class="field">
+        <span class="label" id="verse-label">Ab Vers</span>
+        <div class="stepper" role="group" aria-labelledby="verse-label">
+          <button type="button" class="step" id="verse-minus" aria-label="Vers zurück">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          </button>
+          <input id="verse" type="number" inputmode="numeric" min="1" value="1" aria-label="Startvers">
+          <button type="button" class="step" id="verse-plus" aria-label="Vers vor">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="label" id="model-label">Sprachmodell</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="model-label">
+          <button type="button" role="radio" class="seg" data-model="turbo" aria-checked="true">Genau <small>Turbo</small></button>
+          <button type="button" role="radio" class="seg" data-model="small" aria-checked="false">Schnell <small>Small</small></button>
+        </div>
+        <p class="model-status" id="model-status" aria-live="polite">Verbinde mit dem Server …</p>
+      </div>
+    </section>
+
+    <section class="card verses-card">
+      <div class="surah-head">
+        <div class="surah-ar" id="surah-ar" lang="ar" dir="rtl"></div>
+        <div class="surah-de" id="surah-de"></div>
+      </div>
+      <div id="verses" class="verses"></div>
+      <button type="button" class="more" id="more" hidden>Weitere Verse zeigen</button>
+    </section>
+
+    <section class="dock" id="dock" aria-live="polite"></section>
+
+    <details class="card tech" id="tech" hidden>
+      <summary>Technische Details</summary>
+      <dl id="tech-list"></dl>
+    </details>
+
+    <footer class="foot">
+      <p>Koran-Text: <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil-Projekt</a> (Uthmani 1.1), Lizenz CC BY 3.0, unverändert angezeigt.</p>
+      <p>Erkennung: whisper.cpp mit den Koran-Modellen der App (<span lang="en">baristiran/whisper-turbo-quran</span> und <span lang="en">deepdml/whisper-small-ar-quran-mix-norm</span>, Apache-2.0). Schriften: Amiri Quran, Figtree, Bricolage Grotesque, Noto Kufi Arabic (SIL OFL).</p>
+      <p class="build" id="build"></p>
+    </footer>
+  </main>
+
+  <template id="tpl-idle">
+    <p class="hint" data-hint></p>
+    <div class="rec-wrap">
+      <button type="button" class="rec" data-action="start" aria-label="Aufnahme starten">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11.5" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <p class="rec-label">Aufnahme starten</p>
+  </template>
+
+  <template id="tpl-recording">
+    <p class="hint">Ich höre zu … rezitiere jetzt. Tippe auf Stopp, wenn du fertig bist.</p>
+    <div class="rec-wrap">
+      <span class="level" data-level></span>
+      <button type="button" class="rec recording" data-action="stop" aria-label="Stopp">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2.4" fill="currentColor"/></svg>
+      </button>
+    </div>
+    <p class="rec-label"><span data-time>0:00</span> · Stopp</p>
+  </template>
+
+  <template id="tpl-busy">
+    <div class="busy">
+      <span class="spinner" aria-hidden="true"></span>
+      <div>
+        <p class="busy-title">Wird ausgewertet …</p>
+        <p class="busy-note">das dauert auf dem Gratis-Server ca. 10–30 s</p>
+        <p class="busy-progress" data-progress></p>
+      </div>
+    </div>
+  </template>
+</body>
+</html>

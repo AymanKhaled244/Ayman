@@ -1,6 +1,6 @@
 # STATUS – Koran-App
 
-**Zuletzt aktualisiert:** 21.12.2026 (Weihnachtsferien)
+**Zuletzt aktualisiert:** 22.12.2026 (Weihnachtsferien)
 **Code:** GitHub-Repo `AymanKhaled244/Ayman`, Branch `claude/koran-app-start`, Ordner `koran-app/`
 
 ## Wo wir stehen
@@ -14,27 +14,31 @@
   - Neuere iPhones (6+ GB Speicher, ab iPhone 13 Pro/14): **Whisper Turbo Koran**, 574 MB, ca. 1 % Wortfehler im Test
   - iPhone 11/12/13: **Whisper Small Koran**, 264 MB, ca. 2 % Wortfehler – App wählt automatisch
   - Echte Fehlerrate bei normalen Nutzern wird höher sein (Testdaten waren teils Trainingsdaten)
-- ✅ 314 automatische Tests grün (inkl. echter Modell-Ergebnisse), iPhone-Paket baut fehlerfrei
 - ✅ Sprachmodelle online: huggingface.co/KoranApp/koran-app-models (Download + Prüfsumme getestet)
 - ✅ Design „Morgenlicht“ (hell + Nacht), eigenes App-Symbol + Startbildschirm
 - ✅ Audio: Wort antippen → Aussprache; 7 Scheichs (Alafasy, Husary, Husary Lehr-Stil, Minshawi, Abdul Basit ×2, Sudais); Mitlesen Wort für Wort mit Auto-Scrollen; Vers wiederholen, Tempo 0,75–1,25×
   - Quelle: Quran Foundation (quran.com), Werbung erlaubt, Nennung Pflicht (in „Über die App“). Details: `docs/audio-sources.md`
   - Risiko: Schnittstelle für Mitlese-Zeiten ist „veraltet“ – fällt sie weg, laufen Audio + Wort antippen weiter, nur das Aufleuchten nicht
 - ✅ Sprachmodell nicht im iCloud-Backup (Apple-Regel 2.23)
-- 386 automatische Tests grün
+- ✅ Fehler-Test: 109 von 113 absichtlichen Fehlern erkannt (kleines Modell), 0 Fehlalarme in 42 richtigen Aufnahmen – Details `tools/model/error-test/README.md`
+- ✅ 44 Koran-Stellen, die trotz richtiger Rezitation rot geworden wären (Mushaf-Schreibweise), auf 1 verringert
+- 🔄 Gratis-Testseite für die Spracherkennung (Safari) – wird geprüft
+- ✅ 403 automatische Tests grün
+- 📄 Für einen neuen Chat: `HANDOVER.md`
 
 ## Entscheidungen von Ayman
 - Genauigkeit vor Geschwindigkeit. Neue iPhones (14+) haben Vorrang, iPhone 11–13 nur „halbwegs benutzbar“.
 - Fehler = rot + kurzer, sanfter Bass-Ton (nicht demotivierend).
 - Gratis für alle, Geld später.
-- Design: **B „Morgenlicht“** (+ passender Nachtmodus). Fehler-Ton: **1 (Holz-Tok)**.
+- Design: **B „Morgenlicht“**, hell ist Standard, dunkel wählbar. Fehler-Ton: **1 (Holz-Tok)**.
 - Neu gewünscht: Wort antippen → richtige Aussprache hören (wie quran.com), Rezitationen großer Scheichs anhören, dabei Wort für Wort mitlesen.
 
 ## Was Ayman tun muss
 1. ~~Design~~ ✅ B  2. ~~Fehler-Ton~~ ✅ 1
 3. ~~Hugging-Face-Konto~~ ✅ (KoranApp)
-4. **Jetzt:** Expo-Konto + Schlüssel (für Gratis-Test in „Expo Go“, ohne Spracherkennung) – dann „Expo fertig“ schreiben
-5. **Bald:** Apple-Developer-Konto (99 €/Jahr) – Anleitung folgt, sobald das Modell fertig ist
+4. ~~Expo-Konto~~ ✅
+5. **Als Nächstes:** Spracherkennung auf der Gratis-Testseite mit eigener Stimme testen (Link kommt)
+6. **Erst wenn das überzeugt:** Apple-Developer-Konto (99 €/Jahr)
 
 ## Test-Ideen für Ayman (sobald die App auf dem iPhone ist)
 **Grundtest (10 Min.)**
@@ -64,12 +68,12 @@
 **Notieren:** Was war falsch markiert, obwohl richtig? (Wichtigster Fehler!) Screenshot + Sure/Vers aufschreiben.
 
 ## Nächste Schritte (Claude)
-- Gewählte Design-Richtung umsetzen
-- Anleitung: App aufs iPhone (TestFlight)
+- Testseite fertig prüfen, Aymans Testergebnisse auswerten
+- Danach: App aufs iPhone (TestFlight)
 
 ## Später nicht vergessen
 - Name + Logo (nicht „Tarteel“)
 - Android (Samsung) erst nach iPhone-Version
 - Auf echtem iPhone messen: Wie schnell ist das große Modell? Evtl. Grenze für „genau/schnell“ anpassen
 - Einstellung „Modell selbst wählen“ (genau/schnell)
-- Code-Aufräumen: `npm run lint` meldet 26 Stilfehler (React-Regeln zu `ref` im Render), App läuft trotzdem
+- Code-Aufräumen: `npm run lint` meldet 20 Stilfehler (React-Regeln zu `ref` im Render), App läuft trotzdem
