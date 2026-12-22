@@ -4,6 +4,7 @@ import {
   INITIAL_SESSION,
   applyMemorizeAttempt,
   firstHiddenVerse,
+  headline,
   hideVerse,
   isSessionBusy,
   isVerseRevealed,
@@ -156,6 +157,21 @@ describe('summarizeResult / statusesByVerse', () => {
     expect(map.get(2)).toEqual(['missing', 'correct']);
     expect(map.get(3)).toEqual(['pending']);
     expect(map.has(4)).toBe(false);
+  });
+});
+
+describe('headline', () => {
+  const summary = (spec: [number, WordStatus][]) => summarizeResult(makeResult(spec));
+
+  it('says "Alle richtig" only when every word was heard', () => {
+    expect(headline(summary([[1, 'correct'], [1, 'correct'], [2, 'pending']])).title).toBe('Alle 2 Wörter richtig');
+    const gap = summary([[1, 'correct'], [1, 'pending'], [1, 'correct']]);
+    expect(gap.unheard).toBe(1);
+    expect(headline(gap).title).toBe('2 Wörter richtig');
+  });
+
+  it('counts mistakes', () => {
+    expect(headline(summary([[1, 'correct'], [1, 'wrong']])).title).toBe('1 von 2 Wörtern richtig');
   });
 });
 

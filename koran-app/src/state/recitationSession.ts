@@ -19,7 +19,8 @@ export type SessionState =
   | { phase: 'result'; result: AlignmentResult; startVerse: number }
   | { phase: 'empty'; reason: EmptyReason }
   | { phase: 'permission' }
-  | { phase: 'error'; message: string };
+  /** `canRetry`: Die Aufnahme ist noch da und lässt sich nochmal auswerten. */
+  | { phase: 'error'; message: string; canRetry?: boolean };
 
 export type SessionPhase = SessionState['phase'];
 
@@ -39,7 +40,8 @@ export type SessionAction =
   | { type: 'LIVE'; live: LiveView }
   | { type: 'RESULT'; result: AlignmentResult; startVerse: number }
   | { type: 'EMPTY'; reason: EmptyReason }
-  | { type: 'FAIL'; message: string }
+  | { type: 'FAIL'; message: string; canRetry?: boolean }
+  | { type: 'RETRY' }
   | { type: 'RESET' };
 
 export const INITIAL_SESSION: SessionState = { phase: 'idle' };
@@ -67,8 +69,10 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
       return state.phase === 'transcribing' ? { phase: 'empty', reason: action.reason } : state;
     case 'FAIL':
       return state.phase === 'starting' || state.phase === 'recording' || state.phase === 'transcribing'
-        ? { phase: 'error', message: action.message }
+        ? { phase: 'error', message: action.message, ...(action.canRetry ? { canRetry: true } : null) }
         : state;
+    case 'RETRY':
+      return state.phase === 'error' && state.canRetry ? { phase: 'transcribing' } : state;
     case 'RESET':
       return state.phase === 'idle' ? state : INITIAL_SESSION;
     default:
@@ -115,6 +119,8 @@ export interface ResultSummaryData {
   mistakes: Mistake[];
   /** Nicht sicher erkannte Wörter: weder richtig noch falsch */
   unsure: { verse: number; wordIndex: number; expected: string }[];
+  /** Lücken mitten im Rezitierten: nicht gehört, deshalb unmarkiert */
+  unheard: number;
 }
 
 /** Verse, von denen kein einziges Wort gesagt wurde, obwohl danach weiterrezitiert wurde. */
@@ -143,7 +149,30 @@ export function summarizeResult(result: AlignmentResult): ResultSummaryData {
       });
     }
   }
-  return { correct: result.correctCount, recited: result.recitedCount, mistakes, unsure };
+  const heardUntil = result.words.reduce((last, w, i) => (w.status === 'pending' ? last : i), 0);
+  const unheard = result.words.slice(0, heardUntil).filter((w) => w.status === 'pending').length;
+  return { correct: result.correctCount, recited: result.recitedCount, mistakes, unsure, unheard };
+}
+
+/** Überschrift zum Ergebnis (App und Testseite). „Alle richtig“ nur, wenn wirklich jedes Wort gehört wurde. */
+export function headline(s: ResultSummaryData): { title: string; note: string } {
+  if (s.correct === s.recited) {
+    if (s.unsure.length + s.unheard === 0) return { title: `Alle ${s.recited} Wörter richtig`, note: 'Mashallah – weiter so.' };
+    return { title: `${s.correct} ${s.correct === 1 ? 'Wort' : 'Wörter'} richtig`, note: 'Den Rest habe ich nicht sicher gehört.' };
+  }
+  return {
+    title: `${s.correct} von ${s.recited} Wörtern richtig`,
+    note:
+      s.correct / Math.max(1, s.recited) >= 0.8
+        ? 'Fast geschafft. Schau dir die markierten Wörter an.'
+        : 'Lies die markierten Stellen in Ruhe nach und versuch es nochmal.',
+  };
+}
+
+export function unheardText(count: number): string {
+  return count === 1
+    ? '1 Wort habe ich nicht sicher gehört. Es bleibt unmarkiert.'
+    : `${count} Wörter habe ich nicht sicher gehört. Sie bleiben unmarkiert.`;
 }
 
 /** Steht unter jedem Ergebnis: Die App darf nicht sicherer klingen, als sie ist. */

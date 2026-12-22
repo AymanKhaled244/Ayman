@@ -62,6 +62,24 @@ describe('alignAcoustic', () => {
     expect(new Set(s)).toEqual(new Set(['correct']));
   });
 
+  it('Vers nach der Wiederholung übersprungen, weil er schon richtig gesagt war: nicht ausgelassen', () => {
+    const luqman = getRefWords(31, 4, 6);
+    const [four, five, six] = [4, 5, 6].map((v) => words(31, v, v));
+    expect(new Set(statuses(luqman, [...four, ...five, ...four, ...six]))).toEqual(new Set(['correct']));
+    // Nie gesagt bleibt ausgelassen, auch wenn der Vers davor zweimal kam.
+    const s = statuses(luqman, [...four, ...four, ...six]);
+    expect(s.slice(four.length, four.length + five.length)).toEqual(Array(five.length).fill('missing'));
+  });
+
+  it('einen oder zwei Verse früher angefangen: das erste Wort ist trotzdem richtig', () => {
+    const ten = getRefWords(31, 10, 10);
+    const said = ten.map((w) => w.display);
+    expect(new Set(statuses(ten, [...words(31, 9, 9), ...said]))).toEqual(new Set(['correct']));
+    expect(new Set(statuses(ten, [...words(31, 8, 9), ...said]))).toEqual(new Set(['correct']));
+    // Fehlt das erste Wort wirklich, wird es nicht grün.
+    expect(statuses(ten, [...words(31, 8, 9), ...said.slice(1)])[0]).not.toBe('correct');
+  });
+
   it.each([
     ['Basmala', words(1, 1, 1)],
     ['Istiadha', ISTIADHA],

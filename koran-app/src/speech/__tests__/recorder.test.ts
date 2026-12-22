@@ -122,7 +122,7 @@ describe('Aufnahme auf Android', () => {
     let stopped: string | null = null;
     await act(async () => void (stopped = await recorder.stop()));
     expect(stopped).toBe(uri);
-    expect(recorder).toMatchObject({ status: 'idle', recordingUri: null, lastUri: uri, autoStopped: false, durationMs: 0 });
+    expect(recorder).toMatchObject({ status: 'idle', recordingUri: null, autoStopped: false, durationMs: 0 });
     expect(mockAudio.modes).toEqual([true, false]);
     expect(mockAwake).toEqual({ on: 1, off: 1 });
     expect(onAutoStop).not.toHaveBeenCalled();

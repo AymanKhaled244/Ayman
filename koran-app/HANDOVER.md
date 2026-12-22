@@ -55,12 +55,12 @@ Eine App zum Koran-Lernen: Man rezitiert, die App hört zu und zeigt Wort für W
 ## 4. Technik in Kürze
 
 - Expo SDK 58, React Native 0.88, TypeScript, Expo Router (`src/app`). `ios/` und `android/` nie von Hand anlegen. Vor Expo-Code `AGENTS.md` lesen.
-- `src/quran` Text (Tanzil, **nie verändern**, nicht NFC-normalisieren; arabische Test-Texte als `\u`-Escapes) · `src/recitation/acoustic` Erkennung, Einstieg `recognize.ts` (App und Testseite benutzen dieselbe Funktion) · `src/recitation/liveAligner.ts` Live-Anzeige · `src/speech` Aufnahme, Modell-Download, `letterModel.ts` · `src/audio` Rezitationen · `src/state` · `src/theme` · `modules/quran-ear` eigenes Modul: Modell rechnen (Android, iOS), Aufnahme (Android) · `modules/recording-haptics` Swift-Modul (Vibration bei Aufnahme, iCloud-Backup-Ausnahme).
+- `src/quran` Text (Tanzil, **nie verändern**, nicht NFC-normalisieren; arabische Test-Texte als `\u`-Escapes); Verse für die Anzeige immer mit `getVerseWords` in Wörter teilen, nie mit `split(' ')` (sonst verrutschen Markierungen) · `src/recitation/acoustic` Erkennung, Einstieg `recognize.ts` (App und Testseite benutzen dieselbe Funktion) · `src/recitation/liveAligner.ts` Live-Anzeige · `src/speech` Aufnahme, Modell-Download, `letterModel.ts` · `src/audio` Rezitationen · `src/state` · `src/theme` · `modules/quran-ear` eigenes Modul: Modell rechnen (Android, iOS), Aufnahme (Android) · `modules/recording-haptics` Swift-Modul (Vibration bei Aufnahme, iCloud-Backup-Ausnahme).
 - **Ein Modell**: `quran-letters-int8-v1.onnx` (174 MB), unveränderte Kopie von mrmuminov/quran-fastconformer-ctc-ar auf NVIDIA-Basis, beide CC BY 4.0 und **beide müssen in „Über die App“ genannt werden**. Es liefert alle 40 ms, wie wahrscheinlich jeder Buchstabe ist; der erwartete Vers wird direkt daran geprüft. Neue Modell-Datei = neuer Dateiname in `src/speech/modelConfig.ts`.
 - Whisper („Genau“/„Schnell“) ist seit 22.12.2026 entfernt; alter Stand: Commit `617c429`.
 - Audio-Quellen und Pflicht-Nennung: `docs/audio-sources.md`. Zeitdaten höchstens 7 Tage speichern und nie ins Repo legen.
 
-**Prüfen** (in `koran-app/`): `npm install`, `npx tsc --noEmit -p .`, `npx jest` (328 Tests; weniger als früher, weil die Whisper-Tests weg sind), `npx eslint src modules tools` (0 Fehler), `npx expo-doctor`.
+**Prüfen** (in `koran-app/`): `npm install`, `npx tsc --noEmit -p .`, `npx jest` (352 Tests; weniger als früher, weil die Whisper-Tests weg sind), `npx eslint src modules tools` (0 Fehler), `npx expo-doctor`.
 
 **Zugänge und Stolpersteine:**
 - Hugging Face und Expo sind über die Umgebung „Ayman“ angemeldet; der Schlüssel wird unterwegs eingesetzt. Programme brauchen nur einen Platzhalter, z. B. `EXPO_TOKEN=proxy-injected`. Echte Schlüssel nie in Chat oder Repo (**das Repo ist öffentlich**).

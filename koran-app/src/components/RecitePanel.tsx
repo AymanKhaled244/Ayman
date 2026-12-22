@@ -110,7 +110,8 @@ export function RecitePanel({
     case 'error':
       return (
         <GateMessage icon="warning" tone="warning" title="Das hat nicht geklappt" text={state.message}>
-          <Button label="Nochmal" icon="retry" onPress={reset} />
+          {state.canRetry ? <Button label="Nochmal auswerten" icon="retry" onPress={session.retry} /> : null}
+          <Button label={state.canRetry ? 'Neu aufnehmen' : 'Nochmal'} variant={state.canRetry ? 'plain' : undefined} icon="retry" onPress={reset} />
         </GateMessage>
       );
     default: {

@@ -13,6 +13,9 @@ Ein Buchstaben-Modell liefert alle 40 ms, wie wahrscheinlich jeder Buchstabe ist
 **erwartete Vers** zum Ton passt. Rot wird ein Wort nur, wenn „anderes Wort“ oder „ausgelassen“ deutlich besser passt.
 
 - Vorspann (Isti'adha, Basmala) und Wiederholungen nach dem Luftholen zählen nicht als Fehler.
+- Schon richtig Gesagtes gilt nicht als ausgelassen, wenn es nach einer Wiederholung übersprungen wird. Wer einen oder zwei
+  Verse früher anfängt, bekommt das erste Wort nicht mehr rot (`findAtEnd`). Geprüft an neu zusammengeschnittenen Aufnahmen;
+  die Tabellen unten ändern sich dadurch nicht.
 - `silence.ts` kürzt Stille vor der Erkennung. Je 1,5 s Stille um einen Vers ließen sonst 42 % statt 10 % der Wörter unerkannt.
 - Setzt das Modell 2 s oder länger aus, obwohl Ton da ist, bleiben die Wörter neutral statt „ausgelassen“.
 - Buchstaben und Kurzvokale im Wort prüft der „zweite Blick“ (nächster Abschnitt). Dehnung (Madd) und Tadschwid werden **nicht** geprüft.

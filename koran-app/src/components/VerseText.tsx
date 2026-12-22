@@ -30,7 +30,7 @@ export interface VerseTextProps {
  * Unsichtbare Schrift. Nicht 'transparent': Farbwert 0 gilt auf Android als „keine Farbe“,
  * die verdeckten Wörter wären dann lesbar.
  */
-const INVISIBLE = 'rgba(0, 0, 0, 0.01)';
+const INVISIBLE = 'rgba(255, 255, 255, 0)';
 
 function markStyle(mark: WordMark, c: Palette): TextStyle | undefined {
   switch (mark) {

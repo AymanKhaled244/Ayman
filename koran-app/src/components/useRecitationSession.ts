@@ -68,6 +68,8 @@ export interface RecitationSession {
   autoStopped: boolean;
   start(): void;
   stop(): void;
+  /** Fehlgeschlagene Auswertung mit derselben Aufnahme wiederholen (`state.canRetry`). */
+  retry(): void;
   reset(): void;
 }
 
@@ -103,6 +105,8 @@ export function useRecitationSession({
   const onResultRef = useRef(onResult);
   const onLiveRef = useRef(onLive);
   const cuesRef = useRef(cues);
+  /** Aufnahme, deren Auswertung scheiterte: bleibt für „Nochmal auswerten“ liegen. */
+  const failedUri = useRef<string | null>(null);
   /** Welche Fehler/Verse in dieser Runde schon eine Rückmeldung bekamen. */
   const feedbackRef = useRef<LiveFeedbackState>(INITIAL_LIVE_FEEDBACK);
   /** Ergebnis, für das der Abschluss-Ton schon kam (nicht doppelt spielen). */
@@ -223,8 +227,14 @@ export function useRecitationSession({
   const liveStatus: LiveStatus =
     !isRecording || !recordingUri ? 'off' : pausedUri === recordingUri ? 'paused' : liveWanted ? 'listening' : 'off';
 
+  const dropFailed = useCallback(() => {
+    if (failedUri.current) deleteRecording(failedUri.current);
+    failedUri.current = null;
+  }, []);
+
   const start = useCallback(() => {
     if (isSessionBusy(stateRef.current)) return;
+    dropFailed();
     const my = ++token.current;
     runStart.current = params.current.startVerse;
     feedbackRef.current = INITIAL_LIVE_FEEDBACK;
@@ -251,9 +261,9 @@ export function useRecitationSession({
           dispatch({ type: 'FAIL', message });
         }
       });
-  }, []);
+  }, [dropFailed]);
 
-  /** Aufnahme auswerten. Löscht die WAV danach. */
+  /** Aufnahme auswerten. Löscht die WAV danach, außer die Auswertung scheitert. */
   const evaluate = useCallback((uriPromise: Promise<string | null>, my: number) => {
     let recorded: string | null = null;
     (async () => {
@@ -279,11 +289,12 @@ export function useRecitationSession({
         console.warn('[recitation] evaluation failed', e);
         const message =
           e instanceof Error && e.message ? e.message : 'Das Auswerten hat nicht geklappt. Bitte versuch es nochmal.';
-        dispatch({ type: 'FAIL', message });
+        failedUri.current = recorded;
+        dispatch({ type: 'FAIL', message, canRetry: recorded !== null });
       })
       .finally(() => {
         // Aufnahmen nicht ansammeln – sie verlassen ohnehin nie das Gerät.
-        if (recorded) deleteRecording(recorded);
+        if (recorded && recorded !== failedUri.current) deleteRecording(recorded);
       });
   }, []);
 
@@ -311,27 +322,37 @@ export function useRecitationSession({
     };
   }, [evaluate]);
 
+  const retry = useCallback(() => {
+    const uri = failedUri.current;
+    if (stateRef.current.phase !== 'error' || !uri) return;
+    failedUri.current = null;
+    dispatch({ type: 'RETRY' });
+    evaluate(Promise.resolve(uri), ++token.current);
+  }, [evaluate]);
+
   const reset = useCallback(() => {
     token.current++;
+    dropFailed();
     abortLive();
     recorderRef.current
       .stop()
       .then((uri) => deleteRecording(uri))
       .catch(() => {});
     dispatch({ type: 'RESET' });
-  }, []);
+  }, [dropFailed]);
 
   // Beim Verlassen eine laufende Aufnahme beenden.
   useEffect(
     () => () => {
       token.current++;
+      dropFailed();
       abortLive();
       recorderRef.current
         .stop()
         .then((uri) => deleteRecording(uri))
         .catch(() => {});
     },
-    [],
+    [dropFailed],
   );
 
   return {
@@ -344,6 +365,7 @@ export function useRecitationSession({
     autoStopped: recorder.autoStopped,
     start,
     stop,
+    retry,
     reset,
   };
 }

@@ -310,22 +310,6 @@ function backToIdle() {
   renderIdle();
 }
 
-/** wie headline() in ResultSummary.tsx */
-function headline(s) {
-  if (s.correct === 0) {
-    return {
-      title: 'Das passte nicht zum Text',
-      note: 'Hast du beim markierten Vers angefangen? Tippe sonst den Vers an, mit dem du beginnst.',
-    };
-  }
-  if (s.correct === s.recited && s.unsure.length === 0) return { title: `Alle ${s.recited} Wörter richtig`, note: 'Mashallah – weiter so.' };
-  const ratio = s.correct / Math.max(1, s.recited);
-  return {
-    title: `${s.correct} von ${s.recited} Wörtern richtig`,
-    note: ratio >= 0.8 ? 'Fast geschafft. Schau dir die markierten Wörter an.' : 'Lies die markierten Stellen in Ruhe nach und versuch es nochmal.',
-  };
-}
-
 /** wie „Nicht sicher erkannt“ in ResultSummary.tsx */
 function unsureNote(unsure) {
   const more = unsure.length - 3;
@@ -336,7 +320,7 @@ function unsureNote(unsure) {
 
 function renderResult(job) {
   const summary = job.summary;
-  const { title, note } = headline(summary);
+  const { title, note } = L.headline(summary);
   state.marks = new Map();
   let lastMarked = job.verse;
   for (const w of job.result.words) {
@@ -349,16 +333,15 @@ function renderResult(job) {
 
   dock.className = 'dock result';
   dock.textContent = '';
-  // Lücken mitten im Rezitierten: nicht sicher gehört, deshalb weder grün noch rot.
-  const all = job.result.words.map((w) => w.status);
-  const heardUntil = all.findLastIndex((s) => s !== 'pending');
-  const unheard = all.slice(0, heardUntil).filter((s) => s === 'pending').length;
   dock.append(
     el('div', null,
-      el('h2', { class: 'r-title', text: unheard && summary.correct === summary.recited ? `${summary.correct} Wörter richtig` : title }),
+      el('h2', { class: 'r-title', text: title }),
       el('p', { class: 'r-note', text: note }),
-      unheard ? el('p', { class: 'r-note', text: `${unheard} ${unheard === 1 ? 'Wort habe' : 'Wörter habe'} ich nicht sicher gehört. ${unheard === 1 ? 'Es bleibt' : 'Sie bleiben'} unmarkiert.` }) : null,
-      summary.unsure.length ? unsureNote(summary.unsure) : null),
+      summary.unheard ? el('p', { class: 'r-note', text: L.unheardText(summary.unheard) }) : null,
+      summary.unsure.length ? unsureNote(summary.unsure) : null,
+      job.debug.lostSeconds >= LOST_WARNING_SECONDS
+        ? el('p', { class: 'r-note', text: `Etwa ${Math.round(job.debug.lostSeconds)} Sekunden Ton fehlen in der Aufnahme. Einzelne Wörter können deshalb zu Unrecht markiert sein.` })
+        : null),
   );
 
   const statuses = job.result.words.map((w) => w.status).filter((s) => s !== 'pending' && s !== 'unsure');
@@ -439,6 +422,7 @@ function renderTech(job) {
   add('Gesamt', sec(job.totalSeconds));
   add('Rechnen', '1 Thread · WebAssembly');
   add('Aufnahme', `${sec(d.audioSeconds)} · ${job.mime} · ${Math.round(job.uploadBytes / 1024)} KB`);
+  add('Verlorener Ton', sec(d.lostSeconds));
   add('Stücke', String(d.parts));
   add('Zweiter Blick', `${d.looks} Ausschnitte`);
   add('Lautstärke', `max. RMS ${d.peakRms} (unter ${L.TOO_QUIET_RMS} = zu leise)`);
@@ -501,7 +485,10 @@ async function startRecording() {
   recorder.addEventListener('dataavailable', (ev) => {
     if (ev.data && ev.data.size > 0) chunks.push(ev.data);
   });
-  rec = { recorder, stream, chunks, ctx, mime, startedAt: Date.now(), timer: null, raf: 0 };
+  // Gleich beim Start: Endet die Aufnahme von selbst (Anruf, Headset weg), ist das Ereignis später schon vorbei.
+  const stopped = new Promise((resolve) => recorder.addEventListener('stop', resolve, { once: true }));
+  stopped.then(stopRecording);
+  rec = { stopped, recorder, stream, chunks, ctx, mime, startedAt: Date.now(), timer: null, raf: 0 };
   recorder.start(1000);
   state.phase = 'recording';
   showTemplate('tpl-recording');
@@ -544,19 +531,19 @@ function stopRecording() {
   state.phase = 'uploading';
   clearInterval(r.timer);
   cancelAnimationFrame(r.raf);
-  const done = new Promise((resolve) => r.recorder.addEventListener('stop', resolve, { once: true }));
+  const wallSeconds = (Date.now() - r.startedAt) / 1000;
   try {
     r.recorder.stop();
   } catch {
     /* schon gestoppt */
   }
-  done.then(() => {
+  r.stopped.then(() => {
     r.stream.getTracks().forEach((t) => t.stop());
     r.ctx?.close().catch(() => {});
     rec = null;
     const type = r.recorder.mimeType || r.mime || (r.chunks[0] && r.chunks[0].type) || 'application/octet-stream';
     const blob = new Blob(r.chunks, { type });
-    recognize(blob, type);
+    recognize(blob, type, wallSeconds);
   });
   showTemplate('tpl-busy');
   dock.querySelector('[data-progress]').textContent = 'Aufnahme wird vorbereitet …';
@@ -611,7 +598,10 @@ const NOTHING = {
   noMatch: 'Aufnahme passt zu keinem Wort ab diesem Vers',
 };
 
-async function recognize(blob, mime) {
+/** Ab so viel verlorenem Ton (Handy überlastet) weist die Seite darauf hin. */
+const LOST_WARNING_SECONDS = 1;
+
+async function recognize(blob, mime, wallSeconds) {
   state.phase = 'transcribing';
   const t0 = performance.now();
   const seconds = () => (performance.now() - t0) / 1000;
@@ -624,6 +614,7 @@ async function recognize(blob, mime) {
   try {
     const samples = await decodeTo16k(blob);
     job.debug.audioSeconds = L.samplesToMs(samples.length) / 1000;
+    job.debug.lostSeconds = Math.round((wallSeconds - job.debug.audioSeconds) * 100) / 100;
     job.debug.peakRms = Math.round(L.frameRms(samples).reduce((a, b) => Math.max(a, b), 0));
     const decoded = seconds();
     tick = setInterval(showStep, 250);

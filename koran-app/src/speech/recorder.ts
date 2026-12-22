@@ -39,8 +39,6 @@ export interface RecitationRecorder {
   start(): Promise<void>;
   /** Stoppt die Aufnahme und liefert die WAV-URI (file://…) oder null. */
   stop(): Promise<string | null>;
-  /** URI der letzten fertigen Aufnahme (auch nach automatischem Stopp). */
-  lastUri: string | null;
   /** true, wenn die letzte Aufnahme automatisch beendet wurde (5-Minuten-Grenze oder Unterbrechung). */
   autoStopped: boolean;
   /**
@@ -229,7 +227,6 @@ function useNativeRecitationRecorder(options?: RecitationRecorderOptions): Recit
   const audio = expoAudio();
   const [status, setStatus] = useState<RecorderStatus>('idle');
   const [permission, setPermission] = useState<MicPermission>('unknown');
-  const [lastUri, setLastUri] = useState<string | null>(null);
   const [autoStopped, setAutoStopped] = useState(false);
   const [recordingUri, setRecordingUri] = useState<string | null>(null);
   const recording = status === 'recording';
@@ -308,7 +305,6 @@ function useNativeRecitationRecorder(options?: RecitationRecorderOptions): Recit
       seenRecordingRef.current = false;
       lastUriRef.current = uri;
       if (mountedRef.current) {
-        setLastUri(uri);
         setAutoStopped(reason === 'auto');
       }
       updateStatus('idle');
@@ -423,7 +419,6 @@ function useNativeRecitationRecorder(options?: RecitationRecorderOptions): Recit
     permission,
     start,
     stop,
-    lastUri,
     autoStopped,
     recordingUri: recording ? recordingUri : null,
   };
@@ -445,7 +440,6 @@ function useUnsupportedRecitationRecorder(_options?: RecitationRecorderOptions):
     permission: 'unknown',
     start,
     stop,
-    lastUri: null,
     autoStopped: false,
     recordingUri: null,
   };

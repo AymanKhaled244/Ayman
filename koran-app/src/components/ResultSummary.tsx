@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 import { wordAudioKey } from '@/audio/verseHighlight';
 import { AudioIcon } from '@/components/audio/AudioIcon';
 
-import { RESULT_CAVEAT, type Mistake, type ResultSummaryData } from '@/state/recitationSession';
+import { headline, RESULT_CAVEAT, unheardText, type Mistake, type ResultSummaryData } from '@/state/recitationSession';
 import { useTheme } from '@/theme';
 import type { WordStatus } from '@/types';
 import { Button } from './Button';
@@ -30,26 +30,6 @@ interface ResultSummaryProps {
   onPlayWord?: (verse: number, wordIndex: number) => void;
   /** "vers:wortIndex" des gerade klingenden Wortes (useWordAudio().playingKey) */
   soundingKey?: string | null;
-}
-
-function headline(s: ResultSummaryData): { title: string; note: string } {
-  if (s.correct === 0) {
-    return {
-      title: 'Das passte nicht zum Text',
-      note: 'Hast du beim markierten Vers angefangen? Tippe sonst den Vers an, mit dem du beginnst.',
-    };
-  }
-  if (s.correct === s.recited) {
-    return { title: `Alle ${s.recited} Wörter richtig`, note: 'Mashallah – weiter so.' };
-  }
-  const ratio = s.correct / Math.max(1, s.recited);
-  return {
-    title: `${s.correct} von ${s.recited} Wörtern richtig`,
-    note:
-      ratio >= 0.8
-        ? 'Fast geschafft. Schau dir die markierten Wörter an.'
-        : 'Lies die markierten Stellen in Ruhe nach und versuch es nochmal.',
-  };
 }
 
 /** Ergebnis-Blatt: Der Inhalt scrollt, Hinweis und Knöpfe bleiben auch bei kleinem Bild und großer Schrift sichtbar. */
@@ -86,7 +66,7 @@ export function ResultSummary({
   const { title, note } = headline(summary);
   const listed = summary.mistakes.slice(0, MAX_LISTED);
   const more = summary.mistakes.length - listed.length;
-  const { unsure } = summary;
+  const { unsure, unheard } = summary;
   const showList = listed.length > 0 && summary.correct > 0;
 
   const again = `Nochmal ab Vers ${startVerse}`;
@@ -153,6 +133,11 @@ export function ResultSummary({
             {unsure.slice(0, MAX_UNSURE).map((w) => w.expected).join(' · ')}
           </Text>
           {unsure.length > MAX_UNSURE ? ` und ${unsure.length - MAX_UNSURE} weitere` : ''}. Zählt nicht als Fehler.
+        </Text>
+      ) : null}
+      {unheard > 0 ? (
+        <Text style={[t.type.subhead, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.5}>
+          {unheardText(unheard)}
         </Text>
       ) : null}
       {showList ? <Legend vowel={summary.mistakes.some((m) => m.kind === 'vowel')} unsure={unsure.length > 0} /> : null}

@@ -43,6 +43,7 @@ const mockLetters = async (pcm: Int16Array) => {
   outputs.forEach((v, t) => (logProbs[t * CTC_VOCAB_SIZE + v] = 0));
   return { frames: outputs.length, logProbs };
 };
+const mockBroken = { on: false };
 const mockCues: string[] = [];
 const mockDeleted: string[] = [];
 const mockRecorder = { status: 'idle', stops: 0, uri: 'file:///cache/a.wav' };
@@ -55,7 +56,10 @@ jest.mock('@/feedback/cues', () => ({
 jest.mock('@/speech/support', () => ({ isSpeechSupported: () => true, unsupportedReason: () => '' }));
 jest.mock('../../../modules/quran-ear', () => ({
   loadModel: async () => undefined,
-  letters: (pcm: Int16Array) => mockLetters(pcm),
+  letters: async (pcm: Int16Array) => {
+    if (mockBroken.on) throw new Error('Speicher voll');
+    return mockLetters(pcm);
+  },
 }));
 jest.mock('expo-file-system', () => ({
   FileMode: { ReadOnly: 'r' },
@@ -82,7 +86,6 @@ jest.mock('@/speech/recorder', () => {
         durationMs: 0,
         level: 0,
         permission: 'granted',
-        lastUri: null,
         autoStopped: false,
         recordingUri: recording ? mockRecorder.uri : null,
         start: async () => setRecording(true),
@@ -182,6 +185,39 @@ describe('useRecitationSession', () => {
     await act(async () => session.stop());
     await wait(1000);
     expect(session.state.phase).toBe('empty');
+  });
+
+  it('scheitert die Auswertung, bleibt die Aufnahme für einen zweiten Versuch', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await open(false);
+    await act(async () => session.start());
+    speak(0, text.length);
+    mockBroken.on = true;
+    await act(async () => session.stop());
+    await wait(1000);
+    expect(session.state).toMatchObject({ phase: 'error', canRetry: true });
+    expect(mockDeleted).toEqual([]);
+
+    mockBroken.on = false;
+    await act(async () => session.retry());
+    await wait(1000);
+    expect(session.state.phase).toBe('result');
+    expect(mockDeleted).toEqual([mockRecorder.uri]);
+    warn.mockRestore();
+  });
+
+  it('wer nach einem Fehler neu anfängt, lässt keine Aufnahme liegen', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await open(false);
+    await act(async () => session.start());
+    speak(0, text.length);
+    mockBroken.on = true;
+    await act(async () => session.stop());
+    await wait(1000);
+    mockBroken.on = false;
+    await act(async () => session.reset());
+    expect(mockDeleted).toContain(mockRecorder.uri);
+    warn.mockRestore();
   });
 
   it('Zurücksetzen während der Auswertung: kein spätes Ergebnis', async () => {
