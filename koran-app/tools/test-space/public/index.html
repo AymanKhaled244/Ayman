@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#FCE3C8">
   <meta name="robots" content="noindex">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Koran-App">
   <title>Koran-App · Testseite</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,7 +26,7 @@
 
     <section class="notice" role="note">
       <svg class="notice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 4.5 5.6v5.6c0 4.7 3.1 8.9 7.5 10 4.4-1.1 7.5-5.3 7.5-10V5.6L12 2.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m8.8 12.2 2.2 2.2 4.3-4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <p>Testseite: Die Erkennung läuft direkt hier im Browser auf deinem Gerät – die Aufnahme verlässt das Gerät nicht und wird nach der Auswertung verworfen. Genau so arbeitet auch die echte App.</p>
+      <p>Testseite: Die Erkennung läuft direkt hier im Browser auf deinem Gerät – die Aufnahme verlässt das Gerät nicht. Nach der Auswertung wird sie verworfen, außer du schaltest unten „Aufnahmen speichern“ ein.</p>
     </section>
 
     <section class="notice warn">
@@ -74,6 +76,16 @@
       <summary>Technische Details</summary>
       <dl id="tech-list"></dl>
     </details>
+
+    <section class="card keep">
+      <label class="keep-switch">
+        <input type="checkbox" id="keep">
+        <span>Aufnahmen auf diesem Gerät speichern</span>
+      </label>
+      <p class="keep-note">Damit sie am iPhone nicht verschwinden: Seite auf den Home-Bildschirm legen (Teilen → „Zum Home-Bildschirm“) und wichtige Aufnahmen mit „Sichern“ in „Dateien“ ablegen.</p>
+      <p class="keep-note" id="keep-message" aria-live="polite"></p>
+      <ul id="keep-list"></ul>
+    </section>
 
     <footer class="foot">
       <p>Koran-Text: <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil-Projekt</a> (Uthmani 1.1), Lizenz CC BY 3.0, unverändert angezeigt.</p>

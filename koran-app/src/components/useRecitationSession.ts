@@ -10,6 +10,7 @@ import {
   type LiveFeedbackState,
   type LiveFeedbackUpdate,
 } from '@/recitation';
+import { saveRecording } from '@/recordings/store';
 import {
   abortLive,
   createGrowingWavReader,
@@ -51,6 +52,8 @@ interface Options {
   live?: boolean;
   /** Töne/Vibration (Einstellungen). */
   cues?: CueSettings;
+  /** Ausgewertete Aufnahmen behalten (Einstellung „Aufnahmen speichern“). */
+  keep?: boolean;
   /** Jeder Live-Zwischenstand; `null`, sobald er verworfen wird. */
   onLive?: (update: LiveFeedbackUpdate | null, startVerse: number) => void;
 }
@@ -87,6 +90,7 @@ export function useRecitationSession({
   live = false,
   cues = NO_CUES,
   onLive,
+  keep = false,
 }: Options): RecitationSession {
   const [state, dispatch] = useReducer(sessionReducer, INITIAL_SESSION);
   /** Aufnahme, in der die Live-Rückmeldung aufgegeben wurde. */
@@ -99,7 +103,7 @@ export function useRecitationSession({
   const token = useRef(0);
   const recorderRef = useRef(recorder);
   const stateRef = useRef(state);
-  const params = useRef({ surah, startVerse, modelPath });
+  const params = useRef({ surah, startVerse, modelPath, keep });
   /** Startvers der laufenden Runde (beim Start festgehalten). */
   const runStart = useRef(startVerse);
   const onResultRef = useRef(onResult);
@@ -116,7 +120,7 @@ export function useRecitationSession({
   useLayoutEffect(() => {
     recorderRef.current = recorder;
     stateRef.current = state;
-    params.current = { surah, startVerse, modelPath };
+    params.current = { surah, startVerse, modelPath, keep };
     onResultRef.current = onResult;
     onLiveRef.current = onLive;
     cuesRef.current = cues;
@@ -281,8 +285,15 @@ export function useRecitationSession({
         cancelled: () => token.current !== my,
       });
       if (token.current !== my) return;
-      if (outcome.kind === 'result') dispatch({ type: 'RESULT', result: outcome.result, startVerse: from });
-      else if (outcome.kind === 'nothing') dispatch({ type: 'EMPTY', reason: outcome.reason });
+      if (outcome.kind === 'result') {
+        dispatch({ type: 'RESULT', result: outcome.result, startVerse: from });
+        // Schlägt das Speichern fehl (z. B. Speicher voll), bleibt das Ergebnis trotzdem stehen.
+        if (params.current.keep) {
+          await saveRecording(recorded, s, outcome.result).catch((e: unknown) =>
+            console.warn('[recitation] Aufnahme nicht gespeichert', e),
+          );
+        }
+      } else if (outcome.kind === 'nothing') dispatch({ type: 'EMPTY', reason: outcome.reason });
     })()
       .catch((e: unknown) => {
         if (token.current !== my) return;
@@ -293,7 +304,7 @@ export function useRecitationSession({
         dispatch({ type: 'FAIL', message, canRetry: recorded !== null });
       })
       .finally(() => {
-        // Aufnahmen nicht ansammeln – sie verlassen ohnehin nie das Gerät.
+        // Zwischendateien nicht ansammeln. Behaltene Aufnahmen sind hier schon verschoben.
         if (recorded && recorded !== failedUri.current) deleteRecording(recorded);
       });
   }, []);

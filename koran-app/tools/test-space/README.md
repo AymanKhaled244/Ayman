@@ -49,7 +49,7 @@ Koran-Text oder am Stückeln genügt dieser eine Befehl.
 |---|---|
 | `logic.ts` | Einstieg fürs Bündel: exportiert nur App-Code aus `src/` |
 | `build.mjs` | bündelt `logic.ts` mit esbuild (`@/` → `src/`) und bettet alles in `dist/index.html` ein; erzeugt zusätzlich `dist/app/logic.cjs` für Node-Werkzeuge (`tools/model`) |
-| `public/` | Seite (`index.html`, `app.js`, `style.css`), `letter-worker.js` (Modell mit ONNX Runtime) und `model-bytes.js` (Download und Zwischenspeicher) |
+| `public/` | Seite (`index.html`, `app.js`, `style.css`), `letter-worker.js` (Modell mit ONNX Runtime) und `model-bytes.js` (Download und Zwischenspeicher), `recordings.js` (eigene Aufnahmen auf dem Gerät, standardmäßig aus) |
 | `space-card.md` | wird zur `README.md` des Spaces |
 | `deploy.py` | Hochladen (statischer Space; die Sichtbarkeit bleibt, wie sie ist) |
 | `serve.mjs`, `e2e.mjs` | Test am Rechner: `node serve.mjs 7862 <ordner-mit-modellen>` und `node e2e.mjs "http://127.0.0.1:7862/?modellquelle=lokal" clip.wav 1 2 [bild.png]` (Chromium mit eingespielter WAV als Mikrofon, am besten 48 kHz; `model_int8.onnx` in den Modell-Ordner legen) |

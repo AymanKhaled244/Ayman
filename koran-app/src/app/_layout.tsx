@@ -121,6 +121,7 @@ function AppShell({ fontsReady }: { fontsReady: boolean }) {
         <Stack.Screen name="index" options={{ title: 'Suren', headerShown: false }} />
         <Stack.Screen name="surah/[id]" options={{ title: 'Sure' }} />
         <Stack.Screen name="settings" options={{ title: 'Einstellungen' }} />
+        <Stack.Screen name="recordings" options={{ title: 'Meine Aufnahmen' }} />
         <Stack.Screen name="about" options={{ title: 'Über die App' }} />
         <Stack.Screen
           name="setup"

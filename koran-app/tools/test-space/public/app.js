@@ -661,6 +661,14 @@ async function recognize(blob, mime, wallSeconds) {
       job.summary = L.summarizeResult(job.result);
       job.nextVerse = L.nextStartVerse(job.result, state.verses.length);
       renderResult(job);
+      const first = job.result.words.find((w) => w.status !== 'pending');
+      if (first) {
+        window.KoranRecordings.save(blob, {
+          surah: job.surah,
+          title: `${state.surahs[job.surah - 1].nameTransliterated} ab Vers ${first.verse}`,
+          detail: `${job.summary.correct} von ${job.summary.recited} richtig`,
+        });
+      }
     } else {
       const { title, text } = L.emptyMessage(outcome.reason, job.verse);
       gate('ear', title, text, `Nichts erkannt: ${job.reason}`);

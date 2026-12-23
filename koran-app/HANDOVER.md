@@ -60,7 +60,7 @@ Eine App zum Koran-Lernen: Man rezitiert, die App hört zu und zeigt Wort für W
 - Whisper („Genau“/„Schnell“) ist seit 22.12.2026 entfernt; alter Stand: Commit `617c429`.
 - Audio-Quellen und Pflicht-Nennung: `docs/audio-sources.md`. Zeitdaten höchstens 7 Tage speichern und nie ins Repo legen.
 
-**Prüfen** (in `koran-app/`): `npm install`, `npx tsc --noEmit -p .`, `npx jest` (360 Tests; weniger als früher, weil die Whisper-Tests weg sind), `npx eslint src modules tools` (0 Fehler), `npx expo-doctor`.
+**Prüfen** (in `koran-app/`): `npm install`, `npx tsc --noEmit -p .`, `npx jest` (365 Tests; weniger als früher, weil die Whisper-Tests weg sind), `npx eslint src modules tools` (0 Fehler), `npx expo-doctor`.
 
 **Zugänge und Stolpersteine:**
 - Hugging Face und Expo sind über die Umgebung „Ayman“ angemeldet; der Schlüssel wird unterwegs eingesetzt. Programme brauchen nur einen Platzhalter, z. B. `EXPO_TOKEN=proxy-injected`. Echte Schlüssel nie in Chat oder Repo (**das Repo ist öffentlich**).
@@ -84,6 +84,8 @@ In der Ausgabe steht `https://c-….on.expo.app`. Ayman bekommt denselben Link m
 **Beobachtet:** Ist der Rechner überlastet, geht Ton verloren (1,2 s von 122 s), und ein richtiges Wort wird „ausgelassen“. Auf langsamen Handys prüfen.
 
 **Android-App:** APK aus 94876d2 gebaut (`docs/android-bauen.md`), Ayman hat sie im Chat bekommen. Im Emulator ohne Absturz: Modell laden, Aufnahme, Ergebnis, Moduswechsel. Nie auf einem echten Handy. Signiert mit dem **öffentlichen** Debug-Schlüssel der Expo-Vorlage: nur für wenige Bekannte, vor breiter Verteilung eigener Schlüssel (dann Neuinstallation, Lernstand weg). Der Rechenaufwand steigt mit den Fehlern: 13 s Rezitation mit zwei Fehlern brauchten 7 Modellaufrufe. Kurze Wörter, die nur teilweise verschluckt sind, können als richtig durchgehen.
+**Eigene Aufnahmen** (`src/recordings`, `tools/test-space/public/recordings.js`): nur auf dem Gerät, App an, Webseite aus (Tester sollen nichts hinterlassen). Kein Konto, kein Server. iPhone nur über die Webseite, weil das Apple-Konto fehlt.
+
 **Offen aus der Abschlussprüfung** (an 94876d2, nichts davon schwer):
 - Sehr bekannte kurze Suren: Das Modell ergänzt aus dem Gedächtnis. 14 von 72 ersetzten Wörtern blieben grün, 12 davon in Sure 112 (künstlich geschnittener Profi-Ton).
 - Falsches allerletztes Wort: wird oft nur „offen“, in Aymans Fehler-Aufnahme direkt nach dem Wort geschnitten 0 von 4 rot.

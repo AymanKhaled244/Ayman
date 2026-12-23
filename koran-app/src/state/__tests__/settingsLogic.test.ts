@@ -58,6 +58,7 @@ describe('parseSettings', () => {
       sounds: true,
       haptics: true,
       mistakeSound: 1,
+      saveRecordings: true,
       reciterId: 'alafasy',
     });
   });
@@ -71,6 +72,7 @@ describe('parseSettings', () => {
       sounds: true,
       haptics: true,
       mistakeSound: 2,
+      saveRecordings: true,
       reciterId: 'alafasy',
     });
     expect(parseSettings('{"reciterId":"minshawi"}').reciterId).toBe('minshawi');
@@ -96,6 +98,7 @@ describe('parseSettings', () => {
       sounds: true,
       haptics: false,
       mistakeSound: 2 as const,
+      saveRecordings: false,
       reciterId: 'husary-muallim',
     };
     expect(parseSettings(serializeSettings(s))).toEqual(s);

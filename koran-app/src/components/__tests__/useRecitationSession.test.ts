@@ -46,12 +46,18 @@ const mockLetters = async (pcm: Int16Array) => {
 const mockBroken = { on: false };
 const mockCues: string[] = [];
 const mockDeleted: string[] = [];
+const mockSaved: [string, number, number][] = [];
 const mockRecorder = { status: 'idle', stops: 0, uri: 'file:///cache/a.wav' };
 
 jest.mock('@/feedback/cues', () => ({
   preloadCues: jest.fn(),
   cueMistake: () => mockCues.push('mistake'),
   cueVerseDone: () => mockCues.push('verse'),
+}));
+jest.mock('@/recordings/store', () => ({
+  saveRecording: async (uri: string, surah: number, result: AlignmentResult) => {
+    mockSaved.push([uri, surah, result.correctCount]);
+  },
 }));
 jest.mock('@/speech/support', () => ({ isSpeechSupported: () => true, unsupportedReason: () => '' }));
 jest.mock('../../../modules/quran-ear', () => ({
@@ -104,8 +110,8 @@ let session: RecitationSession;
 const onResult = jest.fn();
 const onLive = jest.fn();
 
-function Probe({ live }: { live: boolean }): null {
-  const current = useRecitationSession({ surah: 112, startVerse: 1, modelPath: 'file:///m.onnx', live, onResult, onLive });
+function Probe({ live, keep }: { live: boolean; keep?: boolean }): null {
+  const current = useRecitationSession({ surah: 112, startVerse: 1, modelPath: 'file:///m.onnx', live, onResult, onLive, keep });
   useLayoutEffect(() => {
     session = current;
   });
@@ -113,7 +119,7 @@ function Probe({ live }: { live: boolean }): null {
 }
 
 const wait = (ms: number) => act(async () => void (await jest.advanceTimersByTimeAsync(ms)));
-const open = async (live: boolean) => act(async () => root.render(createElement(Probe, { live })));
+const open = async (live: boolean, keep?: boolean) => act(async () => root.render(createElement(Probe, { live, keep })));
 const speak = (from: number, to: number) => {
   for (let i = from; i < to; i++) mockSpoken.push(i);
 };
@@ -121,7 +127,7 @@ const speak = (from: number, to: number) => {
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   jest.useFakeTimers();
-  mockSpoken.length = mockCues.length = mockDeleted.length = 0;
+  mockSpoken.length = mockCues.length = mockDeleted.length = mockSaved.length = 0;
   mockWrong = -1;
   mockRecorder.stops = 0;
   onResult.mockClear();
@@ -149,6 +155,16 @@ describe('useRecitationSession', () => {
     expect(onLive.mock.calls.every(([update]) => update === null)).toBe(true);
     expect(mockCues).toEqual(['verse']);
     expect(mockDeleted).toEqual([mockRecorder.uri]);
+    expect(mockSaved).toEqual([]);
+  });
+
+  it('mit „Aufnahmen speichern“: die ausgewertete Aufnahme wird behalten', async () => {
+    await open(false, true);
+    await act(async () => session.start());
+    speak(0, text.length);
+    await act(async () => session.stop());
+    await wait(1000);
+    expect(mockSaved).toEqual([[mockRecorder.uri, 112, text.length]]);
   });
 
   it('live: grün, was richtig war; ein Fehler gibt genau einen Ton und wird rot, am Ende kommt kein zweiter', async () => {

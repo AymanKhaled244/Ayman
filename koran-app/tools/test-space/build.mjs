@@ -95,6 +95,7 @@ swap(
     `<script type="text/plain" id="worker-letter">${inlineJs(letterWorker)}</script>`,
     `<script type="text/plain" id="wasm-ort-gz">${ortWasm.toString('base64')}</script>`,
     `<script>${inlineJs(logic)};window.KORAN_BUILD=${JSON.stringify(buildInfo)};</script>`,
+    `<script>${inlineJs(fs.readFileSync(pub('recordings.js'), 'utf8'))}</script>`,
     `<script>${inlineJs(fs.readFileSync(pub('app.js'), 'utf8'))}</script>`,
     '</body>',
   ].join('\n'),

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AUDIO_PRIVACY_NOTE } from '@/audio';
 import { ReciterPicker } from '@/components/audio/ReciterPicker';
+import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { Section } from '@/components/Section';
@@ -158,6 +159,18 @@ export default function SettingsScreen() {
               if (haptics) previewHaptic();
             }}
           />
+        </View>
+      </Section>
+
+      <Section title="Aufnahmen" footer="Gespeichert wird nur auf diesem Gerät. Eine Minute braucht etwa 2 MB.">
+        <View style={{ gap: t.space.md }}>
+          <SettingSwitch
+            label="Aufnahmen speichern"
+            detail="Jede ausgewertete Rezitation behalten, um sie später nochmal anzuhören."
+            value={settings.saveRecordings}
+            onChange={(saveRecordings) => update({ saveRecordings })}
+          />
+          <Button label="Meine Aufnahmen" variant="secondary" icon="ear" onPress={() => router.push('/recordings')} />
         </View>
       </Section>
 

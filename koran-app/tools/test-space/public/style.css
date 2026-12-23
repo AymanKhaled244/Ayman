@@ -262,3 +262,13 @@ select:focus-visible, input:focus-visible, button:focus-visible { outline: 2px s
 .progress { height: 8px; border-radius: 4px; background: var(--sunken); overflow: hidden; }
 .progress span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 4px; transition: width 0.25s; }
 .rec:disabled { background: var(--hairline); color: var(--ink-faint); box-shadow: none; }
+
+/* Eigene Aufnahmen */
+.keep-switch { display: flex; align-items: center; gap: 10px; font-weight: 600; min-height: 44px; }
+.keep-switch input { width: 22px; height: 22px; accent-color: currentColor; }
+.keep-note { font-size: 0.85rem; opacity: 0.75; margin: 6px 0 0; }
+.keep-note:empty { display: none; }
+#keep-list { list-style: none; margin: 0; padding: 0; }
+#keep-list li { display: grid; gap: 8px; margin-top: 16px; }
+#keep-list audio { width: 100%; }
+.keep-buttons { display: flex; gap: 8px; }
