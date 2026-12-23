@@ -5,7 +5,7 @@ import * as ort from 'onnxruntime-web/wasm';
 
 import { MEL_BANDS, melFeatures } from '@/recitation/acoustic/features';
 
-import { modelBlob } from './model-blob.js';
+import { modelBytes } from './model-bytes.js';
 
 const post = (msg, transfer) => self.postMessage(msg, transfer || []);
 let session = null;
@@ -13,9 +13,9 @@ let session = null;
 async function load({ model, wasmBinary }) {
   ort.env.wasm.numThreads = 1;
   ort.env.wasm.wasmBinary = wasmBinary;
-  const blob = await modelBlob(model, post);
+  const bytes = await modelBytes(model, post);
   post({ type: 'progress', phase: 'init' });
-  session = await ort.InferenceSession.create(new Uint8Array(await blob.arrayBuffer()), { executionProviders: ['wasm'] });
+  session = await ort.InferenceSession.create(bytes, { executionProviders: ['wasm'] });
   post({ type: 'ready' });
 }
 
