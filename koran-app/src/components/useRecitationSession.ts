@@ -23,7 +23,7 @@ import {
   useRecitationRecorder,
 } from '@/speech';
 import { INITIAL_SESSION, isSessionBusy, sessionReducer, type SessionState } from '@/state/recitationSession';
-import type { AlignmentResult } from '@/types';
+import type { AlignmentResult, Strictness } from '@/types';
 
 /** Live-Rückmeldung: aus (Einstellung/Gerät), hört mit, oder pausiert (zu langsam/Fehler). */
 export type LiveStatus = 'off' | 'listening' | 'paused';
@@ -54,6 +54,8 @@ interface Options {
   cues?: CueSettings;
   /** Ausgewertete Aufnahmen behalten (Einstellung „Aufnahmen speichern“). */
   keep?: boolean;
+  /** Einstellung „Genauigkeit“ */
+  strictness?: Strictness;
   /** Jeder Live-Zwischenstand; `null`, sobald er verworfen wird. */
   onLive?: (update: LiveFeedbackUpdate | null, startVerse: number) => void;
 }
@@ -67,6 +69,8 @@ export interface RecitationSession {
   level: number;
   permission: 'unknown' | 'granted' | 'denied';
   liveStatus: LiveStatus;
+  /** Aufnahme zum gezeigten Ergebnis (zum Anhören), `null` = gibt es nicht (mehr) */
+  resultUri: string | null;
   /** Aufnahme endete ohne Tippen (5-Minuten-Grenze, Anruf). */
   autoStopped: boolean;
   start(): void;
@@ -91,10 +95,12 @@ export function useRecitationSession({
   cues = NO_CUES,
   onLive,
   keep = false,
+  strictness = 'normal',
 }: Options): RecitationSession {
   const [state, dispatch] = useReducer(sessionReducer, INITIAL_SESSION);
   /** Aufnahme, in der die Live-Rückmeldung aufgegeben wurde. */
   const [pausedUri, setPausedUri] = useState<string | null>(null);
+  const [resultUri, setResultUri] = useState<string | null>(null);
   // Aufnahme endet von selbst (5-Minuten-Grenze, Anruf) → trotzdem auswerten.
   const onAutoStopRef = useRef<(uri: string | null) => void>(() => {});
   const recorder = useRecitationRecorder({ onAutoStop: (uri) => onAutoStopRef.current(uri) });
@@ -103,14 +109,17 @@ export function useRecitationSession({
   const token = useRef(0);
   const recorderRef = useRef(recorder);
   const stateRef = useRef(state);
-  const params = useRef({ surah, startVerse, modelPath, keep });
+  const params = useRef({ surah, startVerse, modelPath, keep, strictness });
   /** Startvers der laufenden Runde (beim Start festgehalten). */
   const runStart = useRef(startVerse);
   const onResultRef = useRef(onResult);
   const onLiveRef = useRef(onLive);
   const cuesRef = useRef(cues);
-  /** Aufnahme, deren Auswertung scheiterte: bleibt für „Nochmal auswerten“ liegen. */
-  const failedUri = useRef<string | null>(null);
+  /**
+   * Aufnahme, die noch gebraucht wird: zum Ergebnis (Anhören, wenn nicht gespeichert wird) oder nach einem
+   * Fehler („Nochmal auswerten“). Wird beim Verlassen und vor der nächsten Aufnahme gelöscht.
+   */
+  const heldUri = useRef<string | null>(null);
   /** Welche Fehler/Verse in dieser Runde schon eine Rückmeldung bekamen. */
   const feedbackRef = useRef<LiveFeedbackState>(INITIAL_LIVE_FEEDBACK);
   /** Ergebnis, für das der Abschluss-Ton schon kam (nicht doppelt spielen). */
@@ -120,7 +129,7 @@ export function useRecitationSession({
   useLayoutEffect(() => {
     recorderRef.current = recorder;
     stateRef.current = state;
-    params.current = { surah, startVerse, modelPath, keep };
+    params.current = { surah, startVerse, modelPath, keep, strictness };
     onResultRef.current = onResult;
     onLiveRef.current = onLive;
     cuesRef.current = cues;
@@ -231,18 +240,19 @@ export function useRecitationSession({
   const liveStatus: LiveStatus =
     !isRecording || !recordingUri ? 'off' : pausedUri === recordingUri ? 'paused' : liveWanted ? 'listening' : 'off';
 
-  const dropFailed = useCallback(() => {
-    if (failedUri.current) deleteRecording(failedUri.current);
-    failedUri.current = null;
+  const dropHeld = useCallback(() => {
+    if (heldUri.current) deleteRecording(heldUri.current);
+    heldUri.current = null;
   }, []);
 
   const start = useCallback(() => {
     if (isSessionBusy(stateRef.current)) return;
-    dropFailed();
+    dropHeld();
     const my = ++token.current;
     runStart.current = params.current.startVerse;
     feedbackRef.current = INITIAL_LIVE_FEEDBACK;
     cuedResultRef.current = null;
+    setResultUri(null);
     dispatch({ type: 'START' });
     recorderRef.current
       .start()
@@ -265,9 +275,9 @@ export function useRecitationSession({
           dispatch({ type: 'FAIL', message });
         }
       });
-  }, [dropFailed]);
+  }, [dropHeld]);
 
-  /** Aufnahme auswerten. Löscht die WAV danach, außer die Auswertung scheitert. */
+  /** Aufnahme auswerten. Danach wird die WAV gespeichert, für das Ergebnis aufgehoben oder gelöscht. */
   const evaluate = useCallback((uriPromise: Promise<string | null>, my: number) => {
     let recorded: string | null = null;
     (async () => {
@@ -282,17 +292,23 @@ export function useRecitationSession({
       const outcome = await recognizeRecording(recorded, path, {
         surah: s,
         startVerse: from,
+        strictness: params.current.strictness,
         cancelled: () => token.current !== my,
       });
       if (token.current !== my) return;
       if (outcome.kind === 'result') {
         dispatch({ type: 'RESULT', result: outcome.result, startVerse: from });
-        // Schlägt das Speichern fehl (z. B. Speicher voll), bleibt das Ergebnis trotzdem stehen.
+        let saved: string | null = null;
         if (params.current.keep) {
-          await saveRecording(recorded, s, outcome.result).catch((e: unknown) =>
-            console.warn('[recitation] Aufnahme nicht gespeichert', e),
-          );
+          // Schlägt das Speichern fehl (z. B. Speicher voll), bleibt das Ergebnis trotzdem stehen.
+          saved = await saveRecording(recorded, s, outcome.result).catch((e: unknown) => {
+            console.warn('[recitation] Aufnahme nicht gespeichert', e);
+            return null;
+          });
+          if (token.current !== my) return;
         }
+        if (!saved) heldUri.current = recorded;
+        setResultUri(saved ?? recorded);
       } else if (outcome.kind === 'nothing') dispatch({ type: 'EMPTY', reason: outcome.reason });
     })()
       .catch((e: unknown) => {
@@ -300,12 +316,12 @@ export function useRecitationSession({
         console.warn('[recitation] evaluation failed', e);
         const message =
           e instanceof Error && e.message ? e.message : 'Das Auswerten hat nicht geklappt. Bitte versuch es nochmal.';
-        failedUri.current = recorded;
+        heldUri.current = recorded;
         dispatch({ type: 'FAIL', message, canRetry: recorded !== null });
       })
       .finally(() => {
         // Zwischendateien nicht ansammeln. Behaltene Aufnahmen sind hier schon verschoben.
-        if (recorded && recorded !== failedUri.current) deleteRecording(recorded);
+        if (recorded && recorded !== heldUri.current) deleteRecording(recorded);
       });
   }, []);
 
@@ -334,36 +350,36 @@ export function useRecitationSession({
   }, [evaluate]);
 
   const retry = useCallback(() => {
-    const uri = failedUri.current;
+    const uri = heldUri.current;
     if (stateRef.current.phase !== 'error' || !uri) return;
-    failedUri.current = null;
+    heldUri.current = null;
     dispatch({ type: 'RETRY' });
     evaluate(Promise.resolve(uri), ++token.current);
   }, [evaluate]);
 
   const reset = useCallback(() => {
     token.current++;
-    dropFailed();
+    dropHeld();
     abortLive();
     recorderRef.current
       .stop()
       .then((uri) => deleteRecording(uri))
       .catch(() => {});
     dispatch({ type: 'RESET' });
-  }, [dropFailed]);
+  }, [dropHeld]);
 
   // Beim Verlassen eine laufende Aufnahme beenden.
   useEffect(
     () => () => {
       token.current++;
-      dropFailed();
+      dropHeld();
       abortLive();
       recorderRef.current
         .stop()
         .then((uri) => deleteRecording(uri))
         .catch(() => {});
     },
-    [dropFailed],
+    [dropHeld],
   );
 
   return {
@@ -373,6 +389,7 @@ export function useRecitationSession({
     level: recorder.level,
     permission: recorder.permission,
     liveStatus,
+    resultUri: state.phase === 'result' ? resultUri : null,
     autoStopped: recorder.autoStopped,
     start,
     stop,

@@ -122,6 +122,26 @@ export function deleteRecording(uri: string | null | undefined): void {
   }
 }
 
+const RECORDING_FILE = /^(rezitation|recording)-.+\.wav$/;
+
+/**
+ * Räumt beim Start der App auf: Wurde sie beendet, während noch ein Ergebnis offen war, liegt dessen
+ * Aufnahme noch im Cache-Ordner (Android: direkt darin, iOS: im Unterordner von expo-audio).
+ */
+export function deleteStrayRecordings(): void {
+  if (!isSpeechSupported()) return;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { Directory, File, Paths } = require('expo-file-system') as FileSystemModule;
+    for (const folder of [new Directory(Paths.cache), new Directory(Paths.cache, 'ExpoAudio')]) {
+      if (!folder.exists) continue;
+      for (const item of folder.list()) if (item instanceof File && RECORDING_FILE.test(item.name)) deleteRecording(item.uri);
+    }
+  } catch {
+    // ignorieren
+  }
+}
+
 let audioModule: ExpoAudioModule | null = null;
 function expoAudio(): ExpoAudioModule {
   if (!audioModule) {

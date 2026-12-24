@@ -5,6 +5,7 @@ export type AudioErrorKind =
   | 'timing' // Zeitmarken nicht ladbar/unbrauchbar → Rezitation ohne Mitlesen
   | 'playback' // Audio lässt sich nicht abspielen
   | 'noWordAudio' // für dieses Wort gibt es keine Einzel-Aufnahme
+  | 'ownAudio' // die eigene Aufnahme lässt sich nicht abspielen
   | 'busy'; // gerade läuft eine Aufnahme
 
 export const AUDIO_MESSAGES: Readonly<Record<AudioErrorKind, string>> = Object.freeze({
@@ -12,6 +13,7 @@ export const AUDIO_MESSAGES: Readonly<Record<AudioErrorKind, string>> = Object.f
   timing: 'Mitlesen ist für diese Sure gerade nicht verfügbar. Die Rezitation läuft trotzdem.',
   playback: 'Das ließ sich nicht abspielen. Bist du mit dem Internet verbunden? Dann versuch es gleich nochmal.',
   noWordAudio: 'Für dieses Wort gibt es keine Einzel-Aufnahme.',
+  ownAudio: 'Deine Aufnahme ließ sich nicht abspielen.',
   busy: 'Während du rezitierst, wird nichts abgespielt.',
 });
 

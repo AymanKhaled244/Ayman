@@ -2,7 +2,9 @@
  * Reine Zustandsmaschine + Hilfsfunktionen für das Rezitieren (Üben & Auswendig).
  * Keine React-/Native-Abhängigkeiten – vollständig mit Jest testbar.
  */
-import type { AlignmentResult, WordStatus } from '@/types';
+import type { AlignmentResult, TimeSpan, WordStatus } from '@/types';
+
+import { clipFor } from './ownClips';
 
 // ---------------------------------------------------------------------------
 // Zustandsmaschine: idle → starting → recording → transcribing → result|empty|error
@@ -111,6 +113,8 @@ export interface Mistake {
   wordIndex: number;
   expected: string;
   heard?: string;
+  /** Diese Stelle in der eigenen Aufnahme, mit etwas Umgebung */
+  clip?: TimeSpan;
 }
 
 export interface ResultSummaryData {
@@ -118,7 +122,7 @@ export interface ResultSummaryData {
   recited: number;
   mistakes: Mistake[];
   /** Nicht sicher erkannte Wörter: weder richtig noch falsch */
-  unsure: { verse: number; wordIndex: number; expected: string }[];
+  unsure: Omit<Mistake, 'kind' | 'heard'>[];
   /** Lücken mitten im Rezitierten: nicht gehört, deshalb unmarkiert */
   unheard: number;
 }
@@ -135,10 +139,13 @@ export function summarizeResult(result: AlignmentResult): ResultSummaryData {
   const mistakes: Mistake[] = [];
   const unsure: ResultSummaryData['unsure'] = [];
   const skipped = omittedVerses(result);
-  for (const w of result.words) {
-    if (w.status === 'unsure') unsure.push({ verse: w.verse, wordIndex: w.wordIndex, expected: w.display });
+  result.words.forEach((w, i) => {
+    const marked = w.status !== 'correct' && w.status !== 'pending';
+    const found = marked ? clipFor(result.times, i) : null;
+    const clip = found ? { clip: found } : null;
+    if (w.status === 'unsure') unsure.push({ verse: w.verse, wordIndex: w.wordIndex, expected: w.display, ...clip });
     if (skipped.has(w.verse)) {
-      if (w.wordIndex === 0) mistakes.push({ kind: 'verse', verse: w.verse, wordIndex: 0, expected: w.display });
+      if (w.wordIndex === 0) mistakes.push({ kind: 'verse', verse: w.verse, wordIndex: 0, expected: w.display, ...clip });
     } else if (w.status === 'wrong' || w.status === 'vowel' || w.status === 'missing') {
       mistakes.push({
         kind: w.status,
@@ -146,9 +153,10 @@ export function summarizeResult(result: AlignmentResult): ResultSummaryData {
         wordIndex: w.wordIndex,
         expected: w.display,
         heard: w.status === 'missing' ? undefined : w.heard,
+        ...clip,
       });
     }
-  }
+  });
   const heardUntil = result.words.reduce((last, w, i) => (w.status === 'pending' ? last : i), 0);
   const unheard = result.words.slice(0, heardUntil).filter((w) => w.status === 'pending').length;
   return { correct: result.correctCount, recited: result.recitedCount, mistakes, unsure, unheard };

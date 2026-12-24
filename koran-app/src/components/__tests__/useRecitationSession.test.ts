@@ -2,7 +2,7 @@
  * Der ganze Weg in der App: Aufnahme → wachsende WAV → Live-Rückmeldung → Ergebnis. Nachgestellt sind nur
  * der Rekorder, das Dateisystem und das Modell; dessen Antworten sind künstlich aus dem Koran-Text gebaut.
  */
-import { act, createElement, useLayoutEffect } from 'react';
+import { act, createElement, Fragment, useLayoutEffect } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
 import { getRefWords } from '@/quran';
@@ -43,11 +43,12 @@ const mockLetters = async (pcm: Int16Array) => {
   outputs.forEach((v, t) => (logProbs[t * CTC_VOCAB_SIZE + v] = 0));
   return { frames: outputs.length, logProbs };
 };
-const mockBroken = { on: false };
+const mockBroken = { on: false, save: false };
+const mockKept = 'file:///docs/recordings/1.wav';
 const mockCues: string[] = [];
 const mockDeleted: string[] = [];
 const mockSaved: [string, number, number][] = [];
-const mockRecorder = { status: 'idle', stops: 0, uri: 'file:///cache/a.wav' };
+const mockRecorder = { running: false, stops: 0, uri: 'file:///cache/a.wav' };
 
 jest.mock('@/feedback/cues', () => ({
   preloadCues: jest.fn(),
@@ -56,7 +57,9 @@ jest.mock('@/feedback/cues', () => ({
 }));
 jest.mock('@/recordings/store', () => ({
   saveRecording: async (uri: string, surah: number, result: AlignmentResult) => {
+    if (mockBroken.save) throw new Error('Speicher voll');
     mockSaved.push([uri, surah, result.correctCount]);
+    return mockKept;
   },
 }));
 jest.mock('@/speech/support', () => ({ isSpeechSupported: () => true, unsupportedReason: () => '' }));
@@ -94,11 +97,17 @@ jest.mock('@/speech/recorder', () => {
         permission: 'granted',
         autoStopped: false,
         recordingUri: recording ? mockRecorder.uri : null,
-        start: async () => setRecording(true),
+        start: async () => {
+          mockRecorder.running = true;
+          setRecording(true);
+        },
         stop: async () => {
           mockRecorder.stops++;
           setRecording(false);
-          return mockRecorder.uri;
+          // Wie das echte Gerät: Ohne laufende Aufnahme gibt es keine Datei.
+          const uri = mockRecorder.running ? mockRecorder.uri : null;
+          mockRecorder.running = false;
+          return uri;
         },
       };
     },
@@ -129,7 +138,9 @@ beforeEach(() => {
   jest.useFakeTimers();
   mockSpoken.length = mockCues.length = mockDeleted.length = mockSaved.length = 0;
   mockWrong = -1;
+  mockBroken.save = false;
   mockRecorder.stops = 0;
+  mockRecorder.running = false;
   onResult.mockClear();
   onLive.mockClear();
   root = createRoot();
@@ -141,7 +152,7 @@ afterEach(async () => {
 });
 
 describe('useRecitationSession', () => {
-  it('ohne Live-Rückmeldung: wertet nach dem Stopp aus und löscht die Aufnahme', async () => {
+  it('ohne Live-Rückmeldung: wertet nach dem Stopp aus; die Aufnahme bleibt, bis man das Ergebnis verlässt', async () => {
     await open(false);
     await act(async () => session.start());
     expect(session).toMatchObject({ state: { phase: 'recording' }, liveStatus: 'off' });
@@ -154,8 +165,43 @@ describe('useRecitationSession', () => {
     expect(onResult).toHaveBeenLastCalledWith(session.state.result, 1);
     expect(onLive.mock.calls.every(([update]) => update === null)).toBe(true);
     expect(mockCues).toEqual(['verse']);
-    expect(mockDeleted).toEqual([mockRecorder.uri]);
     expect(mockSaved).toEqual([]);
+    expect(session.resultUri).toBe(mockRecorder.uri);
+    expect(mockDeleted).toEqual([]);
+
+    await act(async () => session.reset());
+    expect(mockDeleted).toContain(mockRecorder.uri);
+    expect(session.resultUri).toBeNull();
+  });
+
+  /** Einmal ganz rezitieren und auswerten. */
+  const recite = async (keep?: boolean) => {
+    await open(false, keep);
+    await act(async () => session.start());
+    speak(0, text.length);
+    await act(async () => session.stop());
+    await wait(1000);
+    expect(session.state.phase).toBe('result');
+  };
+
+  it('nicht gespeichert: Die nächste Aufnahme löscht die alte', async () => {
+    await recite();
+    await act(async () => session.start());
+    expect(mockDeleted).toEqual([mockRecorder.uri]);
+    expect(session.resultUri).toBeNull();
+  });
+
+  it('nicht gespeichert: Verlassen des Bildschirms löscht sie', async () => {
+    await recite();
+    await act(async () => root.render(createElement(Fragment)));
+    expect(mockDeleted).toContain(mockRecorder.uri);
+  });
+
+  it('liefert zu jedem Wort die Zeit in der Aufnahme', async () => {
+    await recite();
+    if (session.state.phase !== 'result') throw new Error(session.state.phase);
+    expect(session.state.result.times).toHaveLength(session.state.result.words.length);
+    expect(session.state.result.times?.[0]?.startMs).toBe(0);
   });
 
   it('mit „Aufnahmen speichern“: die ausgewertete Aufnahme wird behalten', async () => {
@@ -165,6 +211,20 @@ describe('useRecitationSession', () => {
     await act(async () => session.stop());
     await wait(1000);
     expect(mockSaved).toEqual([[mockRecorder.uri, 112, text.length]]);
+    expect(session.resultUri).toBe(mockKept);
+    await act(async () => root.render(createElement(Fragment)));
+    expect(mockDeleted).not.toContain(mockKept);
+  });
+
+  it('Speichern scheitert: anhören geht trotzdem, danach wird sie gelöscht', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    mockBroken.save = true;
+    await recite(true);
+    expect(session.resultUri).toBe(mockRecorder.uri);
+    expect(mockDeleted).toEqual([]);
+    await act(async () => session.reset());
+    expect(mockDeleted).toContain(mockRecorder.uri);
+    warn.mockRestore();
   });
 
   it('live: grün, was richtig war; ein Fehler gibt genau einen Ton und wird rot, am Ende kommt kein zweiter', async () => {
@@ -218,7 +278,8 @@ describe('useRecitationSession', () => {
     await act(async () => session.retry());
     await wait(1000);
     expect(session.state.phase).toBe('result');
-    expect(mockDeleted).toEqual([mockRecorder.uri]);
+    expect(session.resultUri).toBe(mockRecorder.uri);
+    expect(mockDeleted).toEqual([]);
     warn.mockRestore();
   });
 
