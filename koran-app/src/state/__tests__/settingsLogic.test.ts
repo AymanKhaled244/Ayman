@@ -55,6 +55,7 @@ describe('parseSettings', () => {
       fontScale: 1.2,
       theme: 'light',
       liveFeedback: true,
+      strictness: 'normal',
       sounds: true,
       haptics: true,
       mistakeSound: 1,
@@ -69,6 +70,7 @@ describe('parseSettings', () => {
       fontScale: 1.1,
       theme: 'dark',
       liveFeedback: false,
+      strictness: 'normal',
       sounds: true,
       haptics: true,
       mistakeSound: 2,
@@ -90,11 +92,20 @@ describe('parseSettings', () => {
     expect(parseSettings('{"mistakeSound":"2"}').mistakeSound).toBe(1);
   });
 
+  it('Genauigkeit: nur „normal“ und „streng“, sonst normal', () => {
+    expect(parseSettings('{"strictness":"strict"}').strictness).toBe('strict');
+    expect(parseSettings('{"strictness":"max"}').strictness).toBe('normal');
+    expect(mergeSettings(DEFAULT_SETTINGS, { strictness: 'strict' }).strictness).toBe('strict');
+    expect(mergeSettings(DEFAULT_SETTINGS, { strictness: 'max' as never }).strictness).toBe('normal');
+    expect(sameSettings(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, strictness: 'strict' })).toBe(false);
+  });
+
   it('round-trips through serializeSettings', () => {
     const s = {
       fontScale: 1.3,
       theme: 'light' as const,
       liveFeedback: false,
+      strictness: 'strict' as const,
       sounds: true,
       haptics: false,
       mistakeSound: 2 as const,

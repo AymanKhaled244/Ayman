@@ -44,6 +44,12 @@ export interface WordResult extends RefWord {
   heard?: string;
 }
 
+/** Bereich in der Aufnahme, in ms ab ihrem Anfang. */
+export interface TimeSpan {
+  startMs: number;
+  endMs: number;
+}
+
 export interface AlignmentResult {
   words: WordResult[];
   /** Wörter, die gesagt wurden, aber im Soll-Text nicht vorkommen */
@@ -52,6 +58,8 @@ export interface AlignmentResult {
   recitedCount: number;
   /** Anzahl 'correct' */
   correctCount: number;
+  /** Wann jedes Wort aus `words` in der Aufnahme zu hören ist; `null` = kein Ort (z. B. ausgelassen) */
+  times?: (TimeSpan | null)[];
 }
 
 /** Zustand des Spracherkennungs-Modells auf dem Gerät. */
@@ -67,12 +75,17 @@ export type ThemePreference = 'system' | 'light' | 'dark';
 /** Welcher der drei sanften Fehler-Töne (assets/sounds/mistake-N.m4a). */
 export type MistakeSound = 1 | 2 | 3;
 
+/** Genauigkeit: 'strict' meldet auch unsichere Stellen. */
+export type Strictness = 'normal' | 'strict';
+
 export interface Settings {
   /** Faktor für die Koran-Schrift, 0.8 .. 2.0, Standard 1.0 */
   fontScale: number;
   theme: ThemePreference;
   /** Fehler schon während des Rezitierens zeigen (Standard: an). */
   liveFeedback: boolean;
+  /** Wie streng nach dem Stopp geprüft wird (Standard: 'normal'). */
+  strictness: Strictness;
   /** Sanfter Ton bei einem Fehler + leiser Klang bei fehlerfreiem Vers (Standard: an). */
   sounds: boolean;
   /** Leichte Vibration bei einem Fehler (Standard: an). */

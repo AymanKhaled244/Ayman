@@ -12,6 +12,11 @@ const RELATIVE_LEVEL = 0.02;
 const MIN_LEVEL = 30;
 
 export function cutSilence(samples: Int16Array): Int16Array {
+  return cutSilenceKeeping(samples).pcm;
+}
+
+/** Wie `cutSilence`; `kept` sagt je 20-ms-Rahmen, ob er stehen blieb (für die Zeit in der Aufnahme). */
+export function cutSilenceKeeping(samples: Int16Array): { pcm: Int16Array; kept: Uint8Array } {
   const rms = frameRms(samples);
   let peak = 0;
   for (let i = 0; i < rms.length; i++) peak = Math.max(peak, rms[i]);
@@ -28,5 +33,5 @@ export function cutSilence(samples: Int16Array): Int16Array {
     out.set(frame, length);
     length += frame.length;
   }
-  return out.slice(0, length);
+  return { pcm: out.slice(0, length), kept: keep };
 }

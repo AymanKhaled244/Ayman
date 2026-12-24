@@ -28,6 +28,27 @@ describe('recognizeRecitation', () => {
     );
   });
 
+  it('liefert zu jedem gesagten Wort die Stelle in der ganzen Aufnahme, trotz Pausen und Stücken', async () => {
+    const { samples, letters } = play(RECORDINGS.mistakes);
+    const outcome = await recognizeRecitation({ samples, letters, surah: 31, startVerse: 1 });
+    if (outcome.kind !== 'result') throw new Error(outcome.kind);
+    const { words, spans, times = [] } = outcome.result;
+    expect(times).toHaveLength(words.length);
+    expect(times.map((t) => t === null)).toEqual(spans.map((s) => s === null));
+    // Im nachgestellten Ton trägt jeder 20-ms-Rahmen seine Nummer ohne Pausen: Die muss zum Rahmen des Modells passen.
+    // Je Stück kann das Modell einen Rahmen mehr liefern, als Ton da ist.
+    const loose = RECORDINGS.mistakes.parts.length * 2;
+    let checked = 0;
+    spans.forEach((span, i) => {
+      const at = (times[i]?.startMs ?? 0) * 16;
+      if (!span || samples[at] === 0) return;
+      const number = samples[at] - LEVEL + 200 * (samples[at + 1] - LEVEL);
+      expect(Math.abs(number - span.from * 2)).toBeLessThanOrEqual(loose);
+      checked++;
+    });
+    expect(checked).toBeGreaterThan(80);
+  });
+
   it('zu kurz oder zu leise: fragt das Modell gar nicht erst', async () => {
     const at = { surah: 31, startVerse: 1, letters: never };
     expect(await recognizeRecitation({ ...at, samples: new Int16Array(0) })).toEqual({ kind: 'nothing', reason: 'short' });
