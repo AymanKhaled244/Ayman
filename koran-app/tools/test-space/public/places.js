@@ -26,8 +26,14 @@
     paint();
   }
 
-  function begin(key, end) {
+  /** Alles still, auch die Player in „Meine Aufnahmen“ (außer `except`): vor einer Aufnahme, vor dem Löschen. */
+  function silence(except) {
     stop();
+    for (const player of document.querySelectorAll('audio')) if (player !== except) player.pause();
+  }
+
+  function begin(key, end) {
+    silence();
     sound = { key, end };
     paint();
     return sound;
@@ -54,6 +60,8 @@
     const mine = begin(key, () => sources.forEach((s) => s.stop()));
     say('');
     try {
+      // Sonst schaltet der Lautlos-Schalter am iPhone „Du“ stumm (Web Audio), „Richtig“ aber nicht.
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
       // Noch im Tippen starten, vor jedem Warten: Sonst bleibt iOS stumm.
       context ??= new (window.AudioContext || window.webkitAudioContext)();
       const running = context.resume();
@@ -146,5 +154,5 @@
     return ul;
   }
 
-  window.KoranPlaces = { list, paint, stop };
+  window.KoranPlaces = { list, paint, silence, stop };
 })();

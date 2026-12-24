@@ -98,7 +98,10 @@ export function useOwnAudio(): OwnAudio {
       if (!current) return;
       if (status.error) fail();
       else if (current.phase === 'loading') {
-        if (status.isLoaded) begin(current);
+        if (status.isLoaded) {
+          loadedUri.current = current.uri;
+          begin(current);
+        }
       } else if (current.phase === 'playing') {
         const at = status.currentTime * 1000;
         const { startMs, endMs } = current;
@@ -139,8 +142,9 @@ export function useOwnAudio(): OwnAudio {
         try {
           if (loadedUri.current === uri) begin(next);
           else {
+            // Erst mit „geladen“ gemerkt: Sonst springt ein schneller zweiter Tipp in einer halb geladenen Datei.
+            loadedUri.current = null;
             player.replace({ uri });
-            loadedUri.current = uri;
           }
         } catch {
           fail();

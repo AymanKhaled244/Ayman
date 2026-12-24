@@ -93,6 +93,15 @@ describe('useOwnAudio', () => {
     expect(own.playingKey).toBe('b');
   });
 
+  it('zweiter Tipp, bevor die Datei geladen ist: springt erst nach dem Laden, und zwar zur zweiten Stelle', async () => {
+    await play(A, 'a', { startMs: 1000, endMs: 2000 });
+    await play(A, 'b', { startMs: 5000, endMs: 6000 });
+    expect(mockLog.filter((x) => x.startsWith('seek'))).toEqual([]);
+    await status({});
+    expect(mockLog.slice(-2)).toEqual(['seek 5 0 0', 'play']);
+    expect(own.playingKey).toBe('b');
+  });
+
   it('ohne Ende: spielt bis zum Schluss und sagt, wo es gerade ist', async () => {
     await playing({ startMs: 2000 });
     expect(own.positionMs).toBe(2000);

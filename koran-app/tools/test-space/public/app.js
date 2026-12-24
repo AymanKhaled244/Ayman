@@ -73,8 +73,49 @@ function threadCount() {
   if (!window.crossOriginIsolated) return 1;
   const cores = navigator.hardwareConcurrency || 2;
   const wanted = Number(new URLSearchParams(location.search).get('kerne'));
-  return Math.min(cores, wanted >= 1 ? Math.floor(wanted) : 2);
+  if (wanted >= 1) return Math.min(cores, Math.floor(wanted));
+  return crash.recent() ? 1 : Math.min(cores, 2);
 }
+
+/**
+ * Beendet iOS die Seite beim Rechnen (zu wenig Speicher), lädt sie sich ohne Fehlermeldung neu und würde es wieder
+ * mit zwei Kernen versuchen. Darum steht beim Rechnen ein Zeichen im Speicher. Ist es beim nächsten Start noch da,
+ * war das ein Absturz: eine Woche lang nur ein Kern. Verlässt man die Seite selbst, wird es vorher gelöscht.
+ */
+const crash = (() => {
+  const BUSY = 'koran.computing';
+  const CRASHED = 'koran.crashedAt';
+  const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+  let busy = false;
+  const write = (key, value) => {
+    try {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    } catch {
+      // Ohne Speicher (privater Tab) bleibt es bei zwei Kernen.
+    }
+  };
+  const read = (key) => {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  };
+  if (read(BUSY)) write(CRASHED, String(Date.now()));
+  write(BUSY, null);
+  const mark = () => write(BUSY, busy && !document.hidden ? '1' : null);
+  document.addEventListener('visibilitychange', mark);
+  window.addEventListener('pagehide', () => write(BUSY, null));
+  return {
+    /** Es wird mit mehreren Kernen gerechnet (`true`) oder nicht mehr. */
+    computing(on) {
+      busy = on;
+      mark();
+    },
+    recent: () => Date.now() - Number(read(CRASHED) ?? 0) < WEEK_MS,
+  };
+})();
 
 const engine = {
   worker: null,
@@ -117,6 +158,7 @@ async function createWorker() {
 
 function setEngine(status, error = null) {
   engine.status = status;
+  if (status === 'ready' || status === 'error') crash.computing(false);
   engine.error = error;
   renderModelStatus();
   if (state.phase === 'idle') renderIdle();
@@ -143,6 +185,7 @@ async function startEngine(threads, bytes) {
   }
   const { worker, wasmBinary } = created;
   engine.worker = worker;
+  crash.computing(threads > 1);
   worker.onmessage = ({ data: m }) => {
     if (m.type === 'progress') {
       engine.progress = m;
@@ -155,6 +198,7 @@ async function startEngine(threads, bytes) {
     } else if (m.id) {
       const p = engine.pending.get(m.id);
       engine.pending.delete(m.id);
+      if (engine.pending.size === 0) crash.computing(false);
       if (m.type === 'result') p.resolve(m);
       else p.reject(new Error(m.message));
     } else {
@@ -175,6 +219,7 @@ function letters(pcm) {
   return new Promise((resolve, reject) => {
     const id = engine.nextId++;
     engine.pending.set(id, { resolve, reject });
+    crash.computing(engine.threads > 1);
     engine.worker.postMessage({ type: 'letters', id, pcm });
   });
 }
@@ -540,7 +585,8 @@ async function startRecording() {
   }
   state.phase = 'starting';
   setControlsDisabled(true);
-  window.KoranPlaces.stop();
+  window.KoranPlaces.silence();
+  if (navigator.audioSession) navigator.audioSession.type = 'auto'; // 'playback' (places.js) sperrt das Mikrofon
   window.__lastJob = null; // hält den Ton der letzten Aufnahme
   // AudioContext im Tipp erzeugen (iOS verlangt eine Nutzeraktion).
   const AC = window.AudioContext || window.webkitAudioContext;

@@ -116,6 +116,8 @@
     } catch {
       message('Dieser Browser kann hier nichts speichern (z. B. privater Tab).');
     }
+    // Ein laufender Player klingt sonst weiter, auch wenn er nicht mehr auf der Seite ist.
+    window.KoranPlaces.silence();
     urls.forEach((u) => URL.revokeObjectURL(u));
     urls = [];
     list.textContent = '';
@@ -126,7 +128,6 @@
       const remove = async () => {
         if (!confirm('Diese Aufnahme endgültig löschen?')) return;
         await done((await store('readwrite')).delete(entry.id));
-        window.KoranPlaces.stop();
         await render();
       };
       list.append(
@@ -135,7 +136,7 @@
           {},
           node('b', { textContent: `${entry.title} · ${when}` }),
           node('span', { textContent: entry.detail }),
-          node('audio', { controls: true, preload: 'metadata', src: url, onplay: () => window.KoranPlaces.stop() }),
+          node('audio', { controls: true, preload: 'metadata', src: url, onplay: (e) => window.KoranPlaces.silence(e.target) }),
           ...placesOf(entry),
           node(
             'div',

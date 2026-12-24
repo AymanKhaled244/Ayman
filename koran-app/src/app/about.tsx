@@ -35,9 +35,9 @@ export default function AboutScreen() {
 
       <Section title="Was die App prüft">
         <Text style={body}>
-          Geprüft werden Wörter, Konsonanten, Endungen und Kurzvokale. Dehnung und Tadschwid prüft die App nicht. Die
-          Erkennung kann sich irren: Sie kann Fehler übersehen oder Richtiges als Fehler zeigen. Einen Lehrer ersetzt
-          sie nicht.
+          Geprüft werden Wörter, Konsonanten, Endungen und Kurzvokale. Wo du anhältst, fällt der letzte Vokal weg,
+          deshalb prüft die App ihn dort nicht. Dehnung und Tadschwid prüft sie nie. Die Erkennung kann sich irren: Sie
+          kann Fehler übersehen oder Richtiges als Fehler zeigen. Einen Lehrer ersetzt sie nicht.
         </Text>
       </Section>
 

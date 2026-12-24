@@ -31,7 +31,7 @@
 
     <section class="notice warn">
       <svg class="notice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.3v.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
-      <p>Lass die Seite offen, bis das Ergebnis da ist.</p>
+      <p>Lass die Seite offen, bis das Ergebnis da ist. Geprüft werden Wörter, Buchstaben und Vokale, aber nicht Dehnung und Tadschwid. Wo du anhältst, fällt der letzte Vokal weg, deshalb wird er dort nicht geprüft.</p>
     </section>
 
     <section class="card setup">
@@ -98,6 +98,7 @@
     <footer class="foot">
       <p>Koran-Text: <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil-Projekt</a> (Uthmani 1.1), Lizenz CC BY 3.0, unverändert angezeigt.</p>
       <p>Erkennung: <a href="https://huggingface.co/mrmuminov/quran-fastconformer-ctc-ar" target="_blank" rel="noopener" lang="en">quran-fastconformer-ctc-ar</a> von mrmuminov, aufbauend auf <span lang="en">stt_ar_fastconformer_hybrid_large_pcd_v1.0</span> von NVIDIA, beide CC BY 4.0, unverändert; gerechnet mit ONNX Runtime (MIT).</p>
+      <p>Wort-Aussprache („Richtig“): <a href="https://quran.foundation" target="_blank" rel="noopener">Quran Foundation</a> (quran.com). Sie wird erst beim Antippen von deren Servern geladen. Die sehen dabei deine IP-Adresse und welches Wort du hörst, nie deine Aufnahme.</p>
       <p>Schriften: Amiri Quran, Figtree, Bricolage Grotesque, Noto Kufi Arabic (SIL OFL).</p>
       <p class="build" id="build"></p>
     </footer>
@@ -129,7 +130,7 @@
       <span class="spinner" aria-hidden="true"></span>
       <div>
         <p class="busy-title" data-title>Wird ausgewertet …</p>
-        <p class="busy-note">Je nach Handy und Länge dauert das ein paar Sekunden bis eine halbe Minute.</p>
+        <p class="busy-note">Ein kurzes Stück dauert ein paar Sekunden. Bei längeren kann es eine Minute oder mehr werden.</p>
         <p class="busy-progress" aria-live="off" data-progress></p>
       </div>
     </div>
