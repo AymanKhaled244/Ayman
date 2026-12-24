@@ -125,18 +125,18 @@ const PREV_LETTER = 3;
 
 const IMPOSSIBLE = -1e9;
 /**
- * Ab 2 s Ton ohne einen einzigen Buchstaben hat das Modell ausgesetzt. Gemessen: Fehlt ein Wort
- * wirklich, sind es höchstens 36 Rahmen, bei Aussetzern 134 und mehr (je 40 ms).
+ * Ab 3,2 s Ton ohne einen einzigen Buchstaben hat das Modell ausgesetzt. Gemessen: Fehlt ein Vers wirklich, dauert
+ * die Dehnung am Ende des Verses davor bis zu 74 Rahmen, Aussetzer dauern 84 und mehr (je 40 ms).
  */
-export const DROPOUT_FRAMES = 50;
+export const DROPOUT_FRAMES = 80;
 
 /** Rahmen rund um `t`, in denen das Modell keinen neuen Buchstaben gehört hat. */
-function silentRun(onsets: Uint8Array, t: number): number {
+export function silenceAround(onsets: Uint8Array, t: number): FrameSpan {
   let from = t;
   let to = t;
   while (from > 0 && !onsets[from - 1]) from--;
   while (to < onsets.length && !onsets[to]) to++;
-  return to - from;
+  return { from, to };
 }
 
 const enum S {
@@ -513,7 +513,10 @@ function forgiveDropouts({ status, spans }: Trace, onsets: Uint8Array): void {
     const from = spans[first - 1]?.to ?? 0;
     const to = spans[i + 1]?.from ?? onsets.length;
     let longest = 0;
-    for (let t = Math.min(from, to); t <= Math.max(from, to); t++) longest = Math.max(longest, silentRun(onsets, t));
+    for (let t = Math.min(from, to); t <= Math.max(from, to); t++) {
+      const silence = silenceAround(onsets, t);
+      longest = Math.max(longest, silence.to - silence.from);
+    }
     if (longest >= DROPOUT_FRAMES) status.fill(S.Unheard, first, i + 1);
   }
 }

@@ -20,7 +20,7 @@
  *
  * Keine nativen Abhängigkeiten (alles injiziert) → mit Jest testbar.
  */
-import type { AcousticFrames } from '@/recitation/acoustic/alignAcoustic';
+import type { LiveFrames } from '@/recitation/liveAligner';
 import type { AlignmentResult } from '@/types';
 
 import {
@@ -39,12 +39,12 @@ export interface LiveTranscriberDeps {
   /** Neue Samples seit dem letzten Aufruf (leer, wenn nichts Neues da ist). */
   readNew(): Promise<Int16Array>;
   /** Hört einen Abschnitt an (0 Rahmen = nichts gehört). */
-  hear(samples: Int16Array): Promise<AcousticFrames>;
+  hear(samples: Int16Array): Promise<LiveFrames>;
   /** Vergleicht mit dem Soll-Text, im echten Betrieb ein `LiveAligner`. */
   aligner: {
     /** `cut` = mitten im Redefluss geschnitten (Regel B) */
-    commit(audio: AcousticFrames, cut: boolean): void;
-    align(tail: AcousticFrames | null): Promise<AlignmentResult>;
+    commit(audio: LiveFrames, cut: boolean): void;
+    align(tail: LiveFrames | null): Promise<AlignmentResult>;
   };
   /** Uhr in ms (für Tests austauschbar). */
   now(): number;
@@ -99,7 +99,7 @@ export class LiveTranscriber {
   private readonly config: LiveTranscriberConfig;
   private tail: Int16Array = new Int16Array(0);
   /** Was im Schwanz gehört wurde (`null` = nichts). */
-  private tailHeard: AcousticFrames | null = null;
+  private tailHeard: LiveFrames | null = null;
   private evaluation: AlignmentResult | null = null;
   private firstRun = true;
   private slowStreak = 0;
@@ -129,7 +129,7 @@ export class LiveTranscriber {
 
     const startedAt = now();
     let heardAnything = false;
-    const hear = async (samples: Int16Array): Promise<AcousticFrames | null> => {
+    const hear = async (samples: Int16Array): Promise<LiveFrames | null> => {
       heardAnything = true;
       const audio = await this.deps.hear(samples);
       return audio.frames > 0 ? audio : null;

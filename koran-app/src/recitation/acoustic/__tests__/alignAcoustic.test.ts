@@ -115,6 +115,9 @@ describe('alignAcoustic', () => {
     // Eine normale Pause reicht dafür nicht: das bleibt „ausgelassen“.
     const short = alignAcoustic(ref, concatFrames([speak(all.slice(0, 9)), silence(15), speak(all.slice(13))])).words;
     expect(short.slice(9, 13).map((w) => w.status)).toEqual(Array(4).fill('missing'));
+    // Auch eine lange Dehnung am Versende (knapp 3 s) nicht.
+    const held = alignAcoustic(ref, concatFrames([speak(all.slice(0, 9)), silence(65), speak(all.slice(13))])).words;
+    expect(held.slice(9, 13).map((w) => w.status)).toEqual(Array(4).fill('missing'));
   });
 
   it('meldet bei Stille nichts', () => {

@@ -2,7 +2,7 @@
 import { getRefWords } from '@/quran';
 
 import { readFrames, RECORDINGS, type Recording } from '../acoustic/__testutils__/recordings';
-import { foldPosteriors, type AcousticFrames } from '../acoustic/alignAcoustic';
+import { concatFrames, foldPosteriors, type AcousticFrames } from '../acoustic/alignAcoustic';
 import { CTC_BLANK, CTC_CHARS, CTC_VOCAB_SIZE } from '../acoustic/vocab';
 import { LiveAligner } from '../liveAligner';
 import { INITIAL_LIVE_FEEDBACK, updateLiveFeedback } from '../liveFeedback';
@@ -131,6 +131,27 @@ describe('LiveAligner: Aufwand und Schnittstellen', () => {
     aligner.commit(speak([...words.slice(0, 10), ...words.slice(3, 5), other]), false);
     expect((await aligner.align(null)).words[5].status).not.toBe('wrong');
     expect((await aligner.align(speak(words.slice(6, 10)))).words[5].status).toBe('wrong');
+  });
+
+  it('hört eine Lücke nochmal an, bevor es „ausgelassen“ meldet, und zwar nur einmal', async () => {
+    const words = getRefWords(2, 2, 4).map((w) => w.display);
+    const gap = foldPosteriors(new Float32Array(60 * CTC_VOCAB_SIZE).map((_, i) => (i % CTC_VOCAB_SIZE === CTC_BLANK ? 0 : Math.log(1e-5))), 60);
+    const run = async (again: AcousticFrames) => {
+      let calls = 0;
+      const hear = async () => {
+        calls++;
+        return again;
+      };
+      const aligner = new LiveAligner(2, 2, hear);
+      aligner.commit(concatFrames([speak(words.slice(0, 5)), gap, speak(words.slice(8))]), false);
+      await aligner.align(null);
+      const { words: found } = await aligner.align(null);
+      return { calls, status: found.slice(5, 8).map((w) => w.status) };
+    };
+    // Beim zweiten Mal stehen dort doch Buchstaben: überhört, also kein Fehler.
+    expect(await run(concatFrames([gap, speak(words.slice(5, 8))]))).toEqual({ calls: 1, status: Array(3).fill('pending') });
+    // Weiter nichts (mit und ohne Ton davor gehört): wirklich ausgelassen.
+    expect(await run(concatFrames([gap, gap]))).toEqual({ calls: 2, status: Array(3).fill('missing') });
   });
 
   it('gibt auf, wenn der Ton minutenlang zu keiner Stelle passt', async () => {

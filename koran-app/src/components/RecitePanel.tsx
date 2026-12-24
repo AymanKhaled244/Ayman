@@ -5,7 +5,7 @@ import type { CueSettings } from '@/feedback/cues';
 import type { LiveFeedbackUpdate } from '@/recitation';
 import { openAppSettings } from '@/speech';
 import { useSettings } from '@/state/settings';
-import { emptyMessage } from '@/state/recitationSession';
+import { emptyMessage, omittedHint } from '@/state/recitationSession';
 import type { AlignmentResult } from '@/types';
 import { useTheme } from '@/theme';
 import { Button } from './Button';
@@ -119,18 +119,20 @@ export function RecitePanel({
     default: {
       const status: RecordButtonStatus =
         state.phase === 'recording' ? 'recording' : state.phase === 'transcribing' ? 'transcribing' : state.phase === 'starting' ? 'starting' : 'idle';
+      const omitted = state.phase === 'recording' ? omittedHint(state.live) : null;
       const hint =
-        status === 'recording'
+        omitted ??
+        (        status === 'recording'
           ? session.liveStatus === 'paused'
             ? 'Ich höre zu … die Fehler zeige ich dir nach dem Stopp.'
             : recordingHint
           : status === 'transcribing'
             ? 'Ich höre mir deine Rezitation an.'
-            : idleHint;
+            : idleHint);
       return (
         <View style={{ gap: t.space.xs }}>
           <Text
-            style={[t.type.subhead, styles.hint, { color: t.colors.inkMuted }]}
+            style={[omitted ? t.type.headline : t.type.subhead, styles.hint, { color: omitted ? t.colors.missing : t.colors.inkMuted }]}
             maxFontSizeMultiplier={1.5}
             accessibilityLiveRegion="polite">
             {hint}

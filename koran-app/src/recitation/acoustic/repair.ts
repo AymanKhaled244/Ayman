@@ -4,7 +4,7 @@
  * Beides wird hier nochmal kürzer angehört und eingesetzt. Was eingesetzt wird, hängt nie vom Soll-Text ab, nur davon,
  * was und wie sicher das Modell hört: Ausgelassenes wird so nicht zu Gelesenem.
  */
-import { DROPOUT_FRAMES, foldPosteriors, type AcousticFrames, type AcousticResult, type FrameSpan } from './alignAcoustic';
+import { foldPosteriors, type AcousticFrames, type AcousticResult, type FrameSpan } from './alignAcoustic';
 import { CTC_BLANK, CTC_VOCAB_SIZE, SAMPLES_PER_FRAME } from './vocab';
 import { transcribe } from './wordCheck';
 
@@ -15,9 +15,11 @@ interface Part {
 }
 
 /** So viel Ton vor einer Lücke hört das Modell mit. Ton danach lässt es wieder aussetzen (gemessen). */
-const GAP_LEAD_FRAMES = 50;
+export const GAP_LEAD_FRAMES = 50;
 /** Weniger neue Buchstaben sind nur ein Rest vom Rand, z. B. bei einer langen Dehnung. */
-const MIN_GAP_LETTERS = 4;
+export const MIN_GAP_LETTERS = 4;
+/** Ab so langer Stille am Stück (2 s) lohnt ein zweites Hören. Ob ein Wort wirklich fehlt, entscheidet erst `DROPOUT_FRAMES`. */
+const SILENT_FRAMES = 50;
 /**
  * Ein einzelner verirrter Buchstabe teilt eine Lücke oft in zwei kurze. Teile ab dieser Länge gehören zusammen,
  * wenn sie zusammen `LONG_GAP_FRAMES` ergeben (kürzer sind sie meist nur gedehnt gelesen).
@@ -50,7 +52,7 @@ function findGaps(onsets: Uint8Array): Gap[] {
       longest = Math.max(longest, piece);
       to = next;
     }
-    if (longest >= DROPOUT_FRAMES || to - from >= LONG_GAP_FRAMES) gaps.push({ from, to, letters });
+    if (longest >= SILENT_FRAMES || to - from >= LONG_GAP_FRAMES) gaps.push({ from, to, letters });
     from = to + 1;
   }
   return gaps;

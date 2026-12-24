@@ -88,6 +88,14 @@ describe('updateLiveFeedback – keine vorschnellen Fehler', () => {
     expect(updates[0].newMistakes.map((m) => [m.key, m.kind])).toEqual([['1:0', 'missing']]);
   });
 
+  it('a whole skipped verse is reported at once, a few missing words of a verse are not', () => {
+    const next: [number, WordStatus][] = [[3, 'correct'], [3, 'correct']];
+    const whole = run([result([[1, 'correct'], [2, 'missing'], [2, 'missing'], ...next])]);
+    expect(whole.updates[0].newMistakes.map((m) => m.key)).toEqual(['2:0', '2:1']);
+    const part = run([result([[1, 'correct'], [2, 'correct'], [2, 'missing'], ...next])]);
+    expect(part.updates[0].newMistakes).toEqual([]);
+  });
+
   it('a flicker (error in one update, correct in the next) never cues', () => {
     const { updates } = run([
       result([[1, 'correct'], [1, 'wrong'], [1, 'correct'], [1, 'correct']]),

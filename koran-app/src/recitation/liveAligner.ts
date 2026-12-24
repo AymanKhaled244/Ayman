@@ -9,7 +9,9 @@
 import { getRefWords } from '@/quran';
 import type { AlignmentResult, RefWord, WordResult } from '@/types';
 
-import { alignAcousticPaced, concatFrames, MAX_REPEAT_WORDS, type AcousticFrames, type AcousticResult } from './acoustic/alignAcoustic';
+import { alignAcousticPaced, concatFrames, MAX_REPEAT_WORDS, silenceAround, type AcousticFrames, type AcousticResult } from './acoustic/alignAcoustic';
+import { SAMPLES_PER_FRAME } from './acoustic/recheck';
+import { GAP_LEAD_FRAMES, MIN_GAP_LETTERS } from './acoustic/repair';
 import { CLASS_COUNT, CTC_VOCAB_SIZE, wordClasses } from './acoustic/vocab';
 import { countWords } from './countWords';
 import { DEFAULT_LIVE_FEEDBACK } from './liveFeedback';
@@ -26,9 +28,32 @@ const MAX_CUT_WORDS = 2;
 /** Spielraum um den Schnitt: 0,4 s in Rahmen zu 40 ms. */
 const CUT_REACH = 10;
 
+/** Folgt das nächste Wort so schnell (0,4 s), kann dazwischen kein überhörtes stecken: Es wurde sicher ausgelassen. */
+const SURE_GAP_FRAMES = 10;
+/** Längere Lücken (10 s) hört es live nicht nochmal an, das dauert auf dem Handy zu lange. */
+const MAX_GAP_FRAMES = 250;
+
+/** Was das Modell gehört hat, und der Ton dazu (ohne Stille, `SAMPLES_PER_FRAME` je Rahmen) zum Nachhören. */
+export interface LiveFrames extends AcousticFrames {
+  pcm?: Int16Array;
+}
+
+/** Aneinandergehängt; der Ton wird auf ganze Rahmen gebracht, damit beides zusammenpasst. */
+function concatLive(parts: readonly LiveFrames[]): LiveFrames {
+  const audio = concatFrames(parts);
+  const pcm = new Int16Array(audio.frames * SAMPLES_PER_FRAME);
+  let at = 0;
+  for (const p of parts) {
+    if (p.pcm) pcm.set(p.pcm.subarray(0, p.frames * SAMPLES_PER_FRAME), at);
+    at += p.frames * SAMPLES_PER_FRAME;
+  }
+  return { ...audio, pcm };
+}
+
 /** Der Ton ab Rahmen `from`. */
-function framesFrom(audio: AcousticFrames, from: number): AcousticFrames {
+function framesFrom(audio: LiveFrames, from: number): LiveFrames {
   return {
+    pcm: audio.pcm?.subarray(from * SAMPLES_PER_FRAME),
     scores: audio.scores.subarray(from * CLASS_COUNT),
     onsets: audio.onsets.subarray(from),
     logProbs: audio.logProbs?.subarray(from * CTC_VOCAB_SIZE),
@@ -42,30 +67,37 @@ export class LiveAligner {
   /** Wörter, die sich nicht mehr ändern; `reference[settled.length]` ist das erste offene. */
   private settled: WordResult[] = [];
   /** Festgeschriebener Ton ab dem ersten offenen Wort. */
-  private committed: AcousticFrames = concatFrames([]);
+  private committed: LiveFrames = concatLive([]);
   /** Rahmen in `committed`, an denen mitten im Redefluss geschnitten wurde. */
   private cuts: number[] = [];
+  /** Fehlende Wörter, deren Stelle schon nochmal angehört wurde: `true` = dort war doch etwas zu hören. */
+  private readonly checked = new Map<number, boolean>();
 
-  constructor(surah: number, startVerse: number) {
+  /** `hear` hört ein Stück Ton nochmal an. Ohne `hear` gilt ein fehlendes Wort sofort als ausgelassen. */
+  constructor(
+    surah: number,
+    startVerse: number,
+    private readonly hear?: (samples: Int16Array) => Promise<AcousticFrames>,
+  ) {
     this.reference = getRefWords(surah, startVerse, Infinity);
     this.letterCounts = this.reference.map((w) => wordClasses(w.display).length);
   }
 
   /** Ton anhängen, der sich nicht mehr ändert. `cut` = danach geht es ohne Pause weiter. */
-  commit(audio: AcousticFrames, cut: boolean): void {
-    this.committed = concatFrames([this.committed, audio]);
+  commit(audio: LiveFrames, cut: boolean): void {
+    this.committed = concatLive([this.committed, audio]);
     if (cut) this.cuts.push(this.committed.frames);
   }
 
   /** Ergebnis für alles bisher Gehörte; `tail` = noch offener Ton am Ende, zählt nur für diesen Schritt. */
-  async align(tail: AcousticFrames | null): Promise<AlignmentResult> {
-    const audio = tail ? concatFrames([this.committed, tail]) : this.committed;
+  async align(tail: LiveFrames | null): Promise<AlignmentResult> {
+    const audio = tail ? concatLive([this.committed, tail]) : this.committed;
     const first = this.settled.length;
     const { end, letters } = this.window(first, audio);
     if (audio.frames * letters > MAX_WORK) throw new Error('Ton passt zu keiner Stelle ab dem Startvers');
     const result = await alignAcousticPaced(this.reference.slice(first, end), audio);
     const fresh = this.forgiveCuts(result, softenMuqattaat(result.words));
-    const words = [...this.settled, ...this.holdEarly(result, fresh)];
+    const words = [...this.settled, ...(await this.confirmMissing(result, this.holdEarly(result, fresh), audio))];
     this.settle(result, words);
     return { words, extraWords: [], ...countWords(words) };
   }
@@ -111,6 +143,43 @@ export class LiveAligner {
       const after = words.filter((x, k) => x.status === 'correct' && (spans[k]?.from ?? -1) >= end).length;
       return after >= DEFAULT_LIVE_FEEDBACK.confirmAfter ? w : { ...w, status: 'pending' };
     });
+  }
+
+  /**
+   * Manchmal überhört das Modell ein paar Wörter. Bevor „ausgelassen“ gemeldet wird, hört es die Stelle deshalb
+   * nochmal für sich an. Steht dort doch etwas, bleiben die Wörter offen; das klärt die Auswertung nach dem Stopp.
+   */
+  private async confirmMissing({ spans }: AcousticResult, words: WordResult[], audio: LiveFrames): Promise<WordResult[]> {
+    if (!this.hear || !audio.pcm) return words;
+    const offset = this.settled.length;
+    for (let first = 0; first < words.length; first++) {
+      if (words[first].status !== 'missing') continue;
+      let last = first;
+      while (words[last + 1]?.status === 'missing') last++;
+      const keys = Array.from({ length: last - first + 1 }, (_, k) => offset + first + k);
+      if (keys.some((k) => !this.checked.has(k))) {
+        const overheard = await this.overheard(spans[first - 1]?.to ?? 0, spans[last + 1]?.from ?? audio.frames, audio, audio.pcm);
+        for (const k of keys) this.checked.set(k, overheard);
+      }
+      for (let i = first; i <= last; i++) if (this.checked.get(offset + i)) words[i] = { ...words[i], status: 'pending' };
+      first = last;
+    }
+    return words;
+  }
+
+  /** Ist zwischen diesen Rahmen beim zweiten Hören deutlich mehr zu hören als beim ersten? */
+  private async overheard(before: number, after: number, audio: AcousticFrames, pcm: Int16Array): Promise<boolean> {
+    const { from } = silenceAround(audio.onsets, Math.min(before, after));
+    const { to } = silenceAround(audio.onsets, Math.max(before, after));
+    if (!this.hear || to - from < SURE_GAP_FRAMES || to - from > MAX_GAP_FRAMES) return false;
+    const count = (onsets: Uint8Array): number => onsets.reduce((a, b) => a + b, 0);
+    const enough = count(audio.onsets.subarray(from, to)) + MIN_GAP_LETTERS;
+    // Mit etwas Ton davor versteht das Modell meist mehr, manchmal überhört es die Stelle aber genau deshalb.
+    for (const start of [Math.max(0, from - GAP_LEAD_FRAMES), from]) {
+      const again = await this.hear(pcm.slice(start * SAMPLES_PER_FRAME, to * SAMPLES_PER_FRAME));
+      if (count(again.onsets.subarray(from - start)) >= enough) return true;
+    }
+    return false;
   }
 
   private settle(result: AcousticResult, words: readonly WordResult[]): void {

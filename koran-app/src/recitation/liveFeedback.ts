@@ -12,6 +12,7 @@
  *    auftauchen – außer es folgen schon `confirmAfterFast` (4) richtige Wörter und
  *    das Wort galt nicht gerade eben noch als richtig.
  *    Das Modell ändert den offenen Teil zwischen zwei Schritten manchmal ab.
+ *  - Fehlt ein ganzer Vers, genügt ein Zwischenstand: Wer schon im nächsten Vers ist, soll es sofort merken.
  *  - Unbestätigte Fehler werden neutral gezeigt (nicht rot).
  *  - Jedes Wort löst höchstens EINMAL einen Ton aus, auch wenn es später wieder
  *    verschwindet und erneut auftaucht.
@@ -110,6 +111,7 @@ export function updateLiveFeedback(
   const flawed = new Set(prev.flawed);
   const newMistakes: LiveMistake[] = [];
   const displayWords: WordResult[] = new Array<WordResult>(n);
+  const said = new Set(words.filter((w) => w.status !== 'missing').map((w) => w.verse));
   let currentVerse: number | null = null;
   let correctCount = 0;
   let recitedCount = 0;
@@ -129,7 +131,7 @@ export function updateLiveFeedback(
       const after = correctAfterOf(i);
       const confirmed =
         cued.has(key) ||
-        (after >= opt.confirmAfter && (s >= opt.stableUpdates || (before !== 0 && after >= opt.confirmAfterFast)));
+        (after >= opt.confirmAfter && (s >= opt.stableUpdates || !said.has(w.verse) || (before !== 0 && after >= opt.confirmAfterFast)));
       if (confirmed) {
         shown = w;
         if (!cued.has(key)) {

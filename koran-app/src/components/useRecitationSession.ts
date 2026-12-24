@@ -180,11 +180,12 @@ export function useRecitationSession({
     const my = token.current;
     const from = runStart.current;
     const reader = createGrowingWavReader(recordingUri);
+    const hear = (samples: Int16Array) => hearLive(samples, params.current.modelPath);
     const transcriber = new LiveTranscriber(
       {
         readNew: () => reader.readNew(),
-        hear: (samples) => hearLive(samples, params.current.modelPath),
-        aligner: new LiveAligner(params.current.surah, from),
+        hear,
+        aligner: new LiveAligner(params.current.surah, from, hear),
         now: () => Date.now(),
       },
       // Ein Schritt darf kaum länger rechnen als sein Takt, sonst kommt die Rückmeldung zu spät.

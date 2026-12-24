@@ -135,6 +135,12 @@ function omittedVerses(result: AlignmentResult): Set<number> {
   return new Set([...missing].filter((v) => !said.has(v)));
 }
 
+/** Hinweis während der Aufnahme zum zuletzt ausgelassenen Vers; verschwindet, sobald er nachgeholt ist. */
+export function omittedHint(live: LiveView | undefined): string | null {
+  const omitted = live ? [...omittedVerses(live.display)] : [];
+  return omitted.length > 0 ? `Vers ${Math.max(...omitted)} ausgelassen` : null;
+}
+
 export function summarizeResult(result: AlignmentResult): ResultSummaryData {
   const mistakes: Mistake[] = [];
   const unsure: ResultSummaryData['unsure'] = [];

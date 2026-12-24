@@ -9,6 +9,7 @@ import {
   isSessionBusy,
   isVerseRevealed,
   nextHiddenWord,
+  omittedHint,
   emptyMessage,
   nextStartVerse,
   revealVerse,
@@ -278,5 +279,24 @@ describe('memorize helpers', () => {
     revealed = hideVerse(revealed, 2, 3);
     expect(isVerseRevealed(revealed, 2, 3)).toBe(false);
     expect(revealed.size).toBe(0);
+  });
+});
+
+describe('omittedHint', () => {
+  const live = (...verses: [number, WordStatus][]) => ({
+    startVerse: 1,
+    display: {
+      words: verses.map(([verse, status]) => ({ surah: 1, verse, wordIndex: 0, display: 'w', status })),
+      extraWords: [],
+      recitedCount: 0,
+      correctCount: 0,
+    },
+  });
+
+  it('nennt den zuletzt ausgelassenen Vers, bis er nachgeholt ist', () => {
+    expect(omittedHint(undefined)).toBeNull();
+    expect(omittedHint(live([1, 'correct'], [2, 'missing'], [3, 'correct']))).toBe('Vers 2 ausgelassen');
+    expect(omittedHint(live([1, 'correct'], [2, 'correct'], [3, 'correct']))).toBeNull();
+    expect(omittedHint(live([1, 'correct'], [2, 'missing'], [2, 'correct'], [3, 'correct']))).toBeNull();
   });
 });

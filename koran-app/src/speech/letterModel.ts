@@ -2,7 +2,7 @@
  * Spracherkennung auf dem Gerät: Buchstaben-Modell im eigenen Modul `quran-ear`.
  * Die Aufnahme verlässt nie das Gerät.
  */
-import type { AcousticFrames } from '@/recitation/acoustic/alignAcoustic';
+import type { LiveFrames } from '@/recitation/liveAligner';
 import { hear, recognizeRecitation, type RecognizeInput, type RecognizeOutcome } from '@/recitation/acoustic/recognize';
 
 import * as quranEar from '../../modules/quran-ear';
@@ -75,13 +75,14 @@ export function prewarmModel(modelPath: string): void {
 /** Erhöht sich bei jedem Abbruch → wartende Live-Aufträge laufen gar nicht erst. */
 let liveGeneration = 0;
 
-/** Hört während der Aufnahme einen Abschnitt an. Nach `abortLive()` kommen 0 Rahmen zurück. */
-export function hearLive(samples: Int16Array, modelPath: string): Promise<AcousticFrames> {
+/** Hört während der Aufnahme einen Abschnitt an und liefert den Ton ohne Stille mit. Nach `abortLive()` kommen 0 Rahmen zurück. */
+export function hearLive(samples: Int16Array, modelPath: string): Promise<LiveFrames> {
   const generation = liveGeneration;
   return enqueue(async () => {
     await load(modelPath);
     const skip = generation !== liveGeneration;
-    return (await hear(skip ? async () => ({ frames: 0, logProbs: new Float32Array(0) }) : letters, samples)).audio;
+    const { audio, pcm } = await hear(skip ? async () => ({ frames: 0, logProbs: new Float32Array(0) }) : letters, samples);
+    return { ...audio, pcm };
   });
 }
 
