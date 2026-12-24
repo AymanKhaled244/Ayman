@@ -19,7 +19,7 @@
 - ✅ Testseite öffentlich, ohne Anmeldung: https://koranapp-koran-test.static.hf.space (iPhone noch ungetestet)
 - ✅ Android-App (APK, 99 MB, kostenlos ohne Store) gebaut und im simulierten Handy ohne Absturz getestet; **auf einem echten Handy noch nie gelaufen**. Anleitung: `docs/android-bauen.md`
 - ✅ Unabhängige Kontrolle der Erkennung abgeschlossen: kein schwerer Fehler offen, kleinere Punkte in `HANDOVER.md`
-- ✅ Kleine Fehler im Wort: falsche Konsonanten, Vorsilben und Endungen werden rot, falsche Kurzvokale „Vokal prüfen“; الٓمٓ usw. nie mehr falsch; ausgelassener Vers als eine Zeile
+- ✅ Kleine Fehler im Wort: falsche Konsonanten, Vorsilben und Endungen werden rot, falsche Kurzvokale „Aussprache prüfen“; الٓمٓ usw. nie mehr falsch; ausgelassener Vers als eine Zeile
 - ✅ Fehler behoben: In 2719 von 6236 Versen saßen Markierung und Wort-Ton auf dem falschen Wort; ein Test prüft jetzt alle Verse
 - ✅ Eigene Aufnahmen speichern und später anhören: in der App (Einstellungen → „Meine Aufnahmen“, an) und auf der Testseite (Schalter, aus). Nur auf dem Gerät. Auf echten Handys noch ungetestet
 - ✅ Eigene Fehler anhören: im Ergebnis „Du“ und „Richtig“ neben jeder markierten Stelle, in „Meine Aufnahmen“ direkt zum Fehler springen (nur App, auf echten Handys noch ungetestet)

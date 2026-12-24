@@ -51,7 +51,7 @@ Gewählt von Ayman: A, Geräte ab iPhone 11 bzw. Android-Äquivalent.
 - **App-Gerüst:** Expo (React Native) mit TypeScript. Ein Code für iOS und Android.
 - **Spracherkennung:** Buchstaben-Modell `quran-fastconformer-ctc-ar` (ONNX, CC BY 4.0, Nennung in „Über die App“), einmaliger Download, rechnet auf dem Gerät. Der ursprüngliche Plan mit Whisper wurde nach Messungen mit Laien-Stimmen verworfen (`tools/model/README.md`).
 - **Koran-Text:** Tanzil Uthmani (CC-BY 3.0, darf nicht verändert werden, Quelle + Link zu tanzil.net in der App). Wird als Datei mit der App ausgeliefert.
-- **Vergleich:** Der erwartete Vers wird direkt am Ton geprüft (`src/recitation/acoustic`). Ergebnis pro Wort: richtig / falsch / Vokal prüfen / ausgelassen / nicht sicher erkannt.
+- **Vergleich:** Der erwartete Vers wird direkt am Ton geprüft (`src/recitation/acoustic`). Ergebnis pro Wort: richtig / falsch / Aussprache prüfen / ausgelassen / nicht sicher erkannt.
 - **Speicher:** Lernfortschritt lokal auf dem Gerät (AsyncStorage/SQLite).
 - **Testen auf Aymans iPhone:** Anfangs über die App „Expo Go“ (gratis). Sobald die Spracherkennung drin ist, braucht es einen eigenen App-Build. **Dafür ist der Apple Developer Account nötig (99 €/Jahr)**, über TestFlight.
 - **Werbung:** Erst nach dem Store-Start, nur Banner im Hauptmenü/Sure-Liste.

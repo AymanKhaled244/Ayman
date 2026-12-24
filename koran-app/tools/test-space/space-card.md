@@ -17,7 +17,7 @@ custom_headers:
 
 Kostenlose Testseite für die Spracherkennung der Koran-App: Sure und Vers wählen,
 Sprachmodell einmal laden, „Aufnahme starten“, rezitieren, „Stopp“ – danach zeigt die Seite
-jedes Wort grün (richtig), rot (falsch), blau (Vokal prüfen) oder bernsteinfarben (ausgelassen),
+jedes Wort grün (richtig), rot (falsch), blau (Aussprache prüfen) oder bernsteinfarben (ausgelassen),
 genau wie die App im Modus „Üben“.
 
 Die Erkennung läuft direkt im Browser (WebAssembly) – die Aufnahme verlässt das Gerät nicht,

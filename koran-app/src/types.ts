@@ -33,7 +33,7 @@ export interface RefWord {
 export type WordStatus =
   | 'correct' // richtig rezitiert
   | 'wrong' // ein anderes Wort wurde gesagt
-  | 'vowel' // richtiges Wort, aber ein Kurzvokal klingt anders ("Vokal prüfen")
+  | 'vowel' // richtiges Wort, aber ein Kurzvokal klingt anders oder ein Buchstabe ist unsicher ("Aussprache prüfen")
   | 'missing' // übersprungen (innerhalb des rezitierten Bereichs)
   | 'unsure' // nicht sicher erkannt, zählt weder als richtig noch als falsch
   | 'pending'; // noch nicht erreicht (nach dem Ende der Rezitation)

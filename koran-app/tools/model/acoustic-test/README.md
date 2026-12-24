@@ -39,7 +39,7 @@ in langen Stücken manchmal zum bekannten Koran-Text.
 **Lösung:** `wordCheck.ts` vergleicht jedes grüne Wort Zeichen für Zeichen. `recheck.ts` hört verdächtige und rote Wörter in
 3 bis 6 kurzen Ausschnitten nochmal an. Nur was dort bestehen bleibt, zählt.
 
-- Konsonant, Vorsilbe oder Endung anders → `wrong`; Kurzvokal im Wort anders → `vowel` („Vokal prüfen“).
+- Konsonant, Vorsilbe oder Endung anders → `wrong`; Kurzvokal im Wort anders → `vowel` („Aussprache prüfen“).
 - Kein Fehler: Schreibvarianten, Pausenformen, Angleichung von Nun, Wiederholungen.
 - Muqatta'at (30 Stellen) werden nie `wrong`, höchstens `unsure` („nicht sicher erkannt“).
 - Auch ausgelassene Wörter werden nochmal angehört (bis 6 am Stück).
@@ -56,7 +56,7 @@ in langen Stücken manchmal zum bekannten Koran-Text.
 | Laien (1174 Wörter): rot | 10 | 10 (1 weg, 1 neu) |
 | Profis (1695 Wörter): rot | 1 | 0 |
 | Fehler-Test: andere / ausgelassene / ähnliche Wörter | 41/42, 41/42, 22/29 | gleich |
-| App-Nutzer (tlog, 2823 Wörter, Etiketten unzuverlässig): rot | 41 | 48, dazu 5 „Vokal prüfen“ |
+| App-Nutzer (tlog, 2823 Wörter, Etiketten unzuverlässig): rot | 41 | 48, dazu 5 „Aussprache prüfen“ |
 
 Profis mit künstlich geändertem Soll-Text (1 Wort von 11): Konsonant 32/32 → 32/32, Vorsilbe 0/9 → 6/9, Endung 0/2 → 2/2,
 u/i 0/15 → 15/15, a/i 0/47 → 43/47, Fehlalarme in 1590 unveränderten Wörtern 1 → 0.

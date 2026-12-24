@@ -40,7 +40,7 @@ export interface Palette {
   wrongSoft: string;
   missing: string;
   missingSoft: string;
-  /** Vokal prüfen */
+  /** Aussprache prüfen */
   vowel: string;
   vowelSoft: string;
   /** Verdecktes Wort (Auswendig) */

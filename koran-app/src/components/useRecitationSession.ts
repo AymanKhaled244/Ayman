@@ -362,7 +362,7 @@ export function useRecitationSession({
     dropHeld();
     abortLive();
     recorderRef.current
-      .stop()
+      .stop(true)
       .then((uri) => deleteRecording(uri))
       .catch(() => {});
     dispatch({ type: 'RESET' });
@@ -375,7 +375,7 @@ export function useRecitationSession({
       dropHeld();
       abortLive();
       recorderRef.current
-        .stop()
+        .stop(true)
         .then((uri) => deleteRecording(uri))
         .catch(() => {});
     },

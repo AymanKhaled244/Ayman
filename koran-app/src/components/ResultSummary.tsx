@@ -222,10 +222,10 @@ export function Legend({ vowel = false, unsure = false }: { vowel?: boolean; uns
     <View
       style={[styles.legend, { gap: t.space.md }]}
       accessible
-      accessibilityLabel="Legende: Grün heißt richtig, rot unterstrichen heißt falsch, blau gestrichelt heißt Vokal prüfen, gepunktet unterstrichen heißt ausgelassen, grau gestrichelt heißt nicht sicher erkannt.">
+      accessibilityLabel="Legende: Grün heißt richtig, rot unterstrichen heißt falsch, blau gestrichelt heißt Aussprache prüfen, gepunktet unterstrichen heißt ausgelassen, grau gestrichelt heißt nicht sicher erkannt.">
       {item('richtig', t.colors.correct)}
       {item('falsch', t.colors.wrong, 'solid')}
-      {vowel ? item('Vokal prüfen', t.colors.vowel, 'dashed') : null}
+      {vowel ? item('Aussprache prüfen', t.colors.vowel, 'dashed') : null}
       {item('ausgelassen', t.colors.missing, 'dotted')}
       {unsure ? item('nicht sicher', t.colors.inkMuted, 'dashed') : null}
     </View>

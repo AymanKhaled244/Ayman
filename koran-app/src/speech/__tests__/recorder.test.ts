@@ -79,7 +79,7 @@ jest.mock('expo-file-system', () => ({
   },
 }));
 
-import { deleteStrayRecordings, MAX_RECORDING_MS, RECORDER_MESSAGES, useRecitationRecorder } from '../recorder';
+import { deleteStrayRecordings, MAX_RECORDING_MS, RECORDER_MESSAGES, STOP_TAIL_MS, useRecitationRecorder } from '../recorder';
 
 let root: Root;
 let recorder: RecitationRecorder;
@@ -95,6 +95,13 @@ function Probe(): null {
 
 const wait = (ms: number) => act(async () => void (await jest.advanceTimersByTimeAsync(ms)));
 const start = () => act(async () => void (await recorder.start()));
+/** Tippt auf „Stopp“ und wartet den Nachlauf ab. */
+const stop = () =>
+  act(async () => {
+    const stopping = recorder.stop();
+    await jest.advanceTimersByTimeAsync(STOP_TAIL_MS);
+    return stopping;
+  });
 
 beforeEach(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -136,13 +143,40 @@ describe('Aufnahme auf Android', () => {
     expect(recorder.durationMs).toBe(1500);
     expect(recorder.level).toBeCloseTo(0.5);
 
-    let stopped: string | null = null;
-    await act(async () => void (stopped = await recorder.stop()));
-    expect(stopped).toBe(uri);
+    expect(await stop()).toBe(uri);
     expect(recorder).toMatchObject({ status: 'idle', recordingUri: null, autoStopped: false, durationMs: 0 });
     expect(mockAudio.modes).toEqual([true, false]);
     expect(mockAwake).toEqual({ on: 1, off: 1 });
     expect(onAutoStop).not.toHaveBeenCalled();
+  });
+
+  it('nach „Stopp“ läuft das Mikrofon kurz weiter, damit das letzte Wort ganz drauf ist', async () => {
+    await start();
+    let stopping: Promise<string | null> = Promise.resolve(null);
+    await act(async () => void (stopping = recorder.stop()));
+    expect(recorder.status).toBe('stopping');
+    await wait(STOP_TAIL_MS - 1);
+    expect(mockEar.recording).toBe(true);
+    await wait(1);
+    expect(mockEar.recording).toBe(false);
+    expect(await stopping).toBe(mockEar.startRecording.mock.calls[0][0]);
+    expect(recorder.status).toBe('idle');
+  });
+
+  it('verwerfen: das Mikrofon geht sofort aus, auch mitten im Nachlauf', async () => {
+    await start();
+    await act(async () => void (await recorder.stop(true)));
+    expect(mockEar.recording).toBe(false);
+
+    await start();
+    await act(async () => {
+      void recorder.stop();
+      await jest.advanceTimersByTimeAsync(STOP_TAIL_MS / 2);
+      expect(mockEar.recording).toBe(true);
+      await recorder.stop(true);
+    });
+    expect(mockEar.recording).toBe(false);
+    expect(recorder.status).toBe('idle');
   });
 
   it('nach 5 Minuten endet die Aufnahme von selbst und wird ausgeliefert', async () => {
@@ -243,8 +277,7 @@ describe('Aufnahme auf Android', () => {
 
   it('eine neue Aufnahme löscht die vorige Datei', async () => {
     await start();
-    await act(async () => void (await recorder.stop()));
-    await wait(10);
+    await stop();
     await start();
     expect(mockDeleted).toEqual([mockEar.startRecording.mock.calls[0][0]]);
   });

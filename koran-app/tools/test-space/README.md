@@ -2,7 +2,7 @@
 
 Mit dieser Seite kann man die Koran-Erkennung der App im Browser ausprobieren, ohne die App zu installieren:
 Sure und Vers wählen, Sprachmodell einmal laden, „Aufnahme starten“, rezitieren, „Stopp“. Danach sind die Wörter
-wie in der App im Modus „Üben“ markiert: grün = richtig, rot = falsch („Gehört: … statt …“), blau = „Vokal prüfen“,
+wie in der App im Modus „Üben“ markiert: grün = richtig, rot = falsch („Gehört: … statt …“), blau = „Aussprache prüfen“,
 bernsteinfarben = ausgelassen, gestrichelt ohne Farbe = nicht sicher erkannt (zählt nicht als Fehler).
 
 Modell und Auswertung sind dieselben wie in der App: das Buchstaben-Modell
@@ -16,9 +16,9 @@ Unterschiede zur App: Der Browser rechnet mit WebAssembly, das Tempo sagt also n
 er das Mikrofon und nimmt komprimiert auf (iPhone: AAC); die Seite wandelt die Aufnahme in 16 kHz mono um.
 
 **Zwei Kerne statt einem:** Das erlaubt der Browser nur mit den drei `custom_headers` in `space-card.md`
-(Safari kennt `credentialless` nicht, deshalb `require-corp`). Fremde Dateien brauchen dann CORS; Modell und
-Schriften haben das. Eingebettet auf huggingface.co/spaces/… gilt die Freigabe nicht, dort rechnet ein Kern:
-Testern immer den direkten Link geben. Was gerade gilt, steht unter „Technische Details“ bei „Rechnen“;
+(Safari kennt `credentialless` nicht, deshalb `require-corp`). Fremde Dateien brauchen dann CORS; Modell,
+Schriften und Wort-Audio haben das. Eingebettet auf huggingface.co/spaces/… gilt die Freigabe nicht, dort rechnet ein Kern:
+Testern immer den direkten Link geben. Was gerade gilt, steht unter „Technische Details“ bei „Kerne“;
 `?kerne=1` bis `?kerne=4` zum Vergleichen.
 Gemessen am Rechner (46 s Fatiha): 12 s mit einem Kern, 8 s mit zwei. Sind alle Kerne schon ausgelastet, sind zwei
 langsamer als einer. Auf echten Handys noch nicht gemessen.
@@ -64,7 +64,7 @@ Koran-Text oder am Stückeln genügt dieser eine Befehl.
 |---|---|
 | `logic.ts` | Einstieg fürs Bündel: exportiert nur App-Code aus `src/` |
 | `build.mjs` | bündelt `logic.ts` mit esbuild (`@/` → `src/`) und bettet alles in `dist/index.html` ein; erzeugt zusätzlich `dist/app/logic.cjs` für Node-Werkzeuge (`tools/model`) |
-| `public/` | Seite (`index.html`, `app.js`, `style.css`), `letter-worker.js` (Modell mit ONNX Runtime) und `model-bytes.js` (Download und Zwischenspeicher), `recordings.js` (eigene Aufnahmen auf dem Gerät, standardmäßig aus) |
+| `public/` | Seite (`index.html`, `app.js`, `style.css`), `letter-worker.js` (Modell mit ONNX Runtime) und `model-bytes.js` (Download und Zwischenspeicher), `places.js` (markierte Stellen anhören: „Du“ und „Richtig“), `recordings.js` (eigene Aufnahmen auf dem Gerät, standardmäßig aus) |
 | `space-card.md` | wird zur `README.md` des Spaces |
 | `deploy.py` | Hochladen (statischer Space; die Sichtbarkeit bleibt, wie sie ist) |
 | `serve.mjs`, `e2e.mjs` | Test am Rechner: `node serve.mjs 7862 <ordner-mit-modellen>` und `node e2e.mjs "http://127.0.0.1:7862/?modellquelle=lokal" clip.wav 1 2 [bild.png]` (Chromium mit eingespielter WAV als Mikrofon, am besten 48 kHz; `model_int8.onnx` in den Modell-Ordner legen) |

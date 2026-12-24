@@ -37,8 +37,11 @@ export interface RecitationRecorder {
    * siehe `openAppSettings()`). Andere Probleme → Error mit deutscher Meldung.
    */
   start(): Promise<void>;
-  /** Stoppt die Aufnahme und liefert die WAV-URI (file://…) oder null. */
-  stop(): Promise<string | null>;
+  /**
+   * Stoppt die Aufnahme und liefert die WAV-URI (file://…) oder null. Nimmt vorher noch `STOP_TAIL_MS` lang
+   * auf; `now` lässt das weg, wenn die Aufnahme sowieso verworfen wird (Zurücksetzen, Verlassen).
+   */
+  stop(now?: boolean): Promise<string | null>;
   /** true, wenn die letzte Aufnahme automatisch beendet wurde (5-Minuten-Grenze oder Unterbrechung). */
   autoStopped: boolean;
   /**
@@ -58,6 +61,12 @@ export interface RecitationRecorderOptions {
 
 /** Maximale Aufnahmedauer: danach wird automatisch gestoppt. */
 export const MAX_RECORDING_MS = 5 * 60 * 1000;
+
+/**
+ * Nachlauf nach „Stopp“: Was man kurz vor dem Tippen spricht, steckt noch im Puffer des Mikrofons.
+ * Ohne Nachlauf fehlt das Ende des letzten Worts.
+ */
+export const STOP_TAIL_MS = 400;
 
 export const RECORDER_MESSAGES = {
   startFailed:
@@ -262,6 +271,8 @@ function useNativeRecitationRecorder(options?: RecitationRecorderOptions): Recit
   const wantedRef = useRef(false);
   const startingRef = useRef<Promise<void> | null>(null);
   const finishingRef = useRef<Promise<string | null> | null>(null);
+  /** Beendet einen laufenden Nachlauf sofort. */
+  const cutTailRef = useRef<(() => void) | null>(null);
   const onAutoStop = options?.onAutoStop;
   const onAutoStopRef = useRef(onAutoStop);
   useLayoutEffect(() => {
@@ -304,10 +315,18 @@ function useNativeRecitationRecorder(options?: RecitationRecorderOptions): Recit
   }, [audio]);
 
   const finishNow = useCallback(
-    async (reason: 'manual' | 'auto'): Promise<string | null> => {
+    async (reason: 'manual' | 'auto', tail: boolean): Promise<string | null> => {
       updateStatus('stopping');
       clearTimer();
       if (mountedRef.current) setRecordingUri(null);
+      if (tail) {
+        await new Promise<void>((resolve) => {
+          cutTailRef.current = resolve;
+          timerRef.current = setTimeout(resolve, STOP_TAIL_MS);
+        });
+        cutTailRef.current = null;
+        clearTimer();
+      }
       let uri: string | null = null;
       try {
         await end();
@@ -340,8 +359,8 @@ function useNativeRecitationRecorder(options?: RecitationRecorderOptions): Recit
 
   /** Gemeinsamer Stopp-Pfad für Knopf, 5-Minuten-Grenze und Unterbrechung. */
   const finish = useCallback(
-    (reason: 'manual' | 'auto'): Promise<string | null> => {
-      finishingRef.current ??= finishNow(reason).finally(() => {
+    (reason: 'manual' | 'auto', tail = false): Promise<string | null> => {
+      finishingRef.current ??= finishNow(reason, tail).finally(() => {
         finishingRef.current = null;
       });
       return finishingRef.current;
@@ -394,9 +413,10 @@ function useNativeRecitationRecorder(options?: RecitationRecorderOptions): Recit
     return startingRef.current;
   }, [startNow]);
 
-  const stop = useCallback(async (): Promise<string | null> => {
+  const stop = useCallback(async (now = false): Promise<string | null> => {
     wantedRef.current = false;
-    if (statusRef.current !== 'idle') return finish('manual');
+    if (now) cutTailRef.current?.();
+    if (statusRef.current !== 'idle') return finish('manual', !now);
     // Nach automatischem Stopp: die fertige Aufnahme einmalig ausliefern.
     const pending = pendingUriRef.current;
     pendingUriRef.current = null;
@@ -419,6 +439,7 @@ function useNativeRecitationRecorder(options?: RecitationRecorderOptions): Recit
     return () => {
       mountedRef.current = false;
       wantedRef.current = false;
+      cutTailRef.current?.();
       clearTimer();
       if (statusRef.current === 'recording') {
         statusRef.current = 'idle';

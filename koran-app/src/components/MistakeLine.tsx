@@ -27,7 +27,7 @@ function describe({ kind, verse, expected, heard }: MarkedPlace): string {
     case 'verse':
       return `Vers ${verse} ausgelassen`;
     case 'vowel':
-      return `Vers ${verse}: Vokal prüfen bei ${expected}`;
+      return `Vers ${verse}: Aussprache prüfen bei ${expected}`;
     case 'missing':
       return `Vers ${verse}: ${expected} ausgelassen`;
     case 'unsure':
@@ -44,7 +44,7 @@ export function MistakeLine({ place, onOwn, ownLabel = 'Du', ownPlaying = false,
   const label = describe(place);
   const active = ownPlaying || correctPlaying;
   const color = { wrong: t.colors.wrong, vowel: t.colors.vowel, missing: t.colors.missing, verse: t.colors.missing, unsure: t.colors.inkMuted }[kind];
-  const what = { wrong: 'falsch', vowel: 'Vokal prüfen', missing: 'ausgelassen', verse: 'ausgelassen', unsure: 'nicht sicher' }[kind];
+  const what = { wrong: 'falsch', vowel: 'Aussprache prüfen', missing: 'ausgelassen', verse: 'ausgelassen', unsure: 'nicht sicher' }[kind];
   const arabic = { fontFamily: t.quran.fontFamily, fontSize: 21 };
   const word = <Text style={[arabic, { color: kind === 'unsure' ? t.colors.ink : color }]}>{expected}</Text>;
 

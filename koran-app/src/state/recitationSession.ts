@@ -107,7 +107,7 @@ export function isSessionBusy(state: SessionState): boolean {
 // ---------------------------------------------------------------------------
 
 export interface Mistake {
-  /** 'vowel' = Vokal prüfen, 'verse' = ganzer Vers ausgelassen (`wordIndex` 0, `expected` = erstes Wort) */
+  /** 'vowel' = Aussprache prüfen, 'verse' = ganzer Vers ausgelassen (`wordIndex` 0, `expected` = erstes Wort) */
   kind: 'wrong' | 'vowel' | 'missing' | 'verse';
   verse: number;
   wordIndex: number;

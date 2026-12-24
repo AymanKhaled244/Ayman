@@ -6,6 +6,8 @@
 
 const $ = (sel) => document.querySelector(sel);
 const MAX_LISTED = 8; // wie ResultSummary.tsx
+const MAX_UNSURE = 3;
+const STRICTNESS_KEY = 'koran.strictness';
 const MAX_RECORD_MS = 5 * 60 * 1000;
 
 const state = {
@@ -17,6 +19,7 @@ const state = {
   marks: null, // Map verse → statuses[]
   phase: 'idle',
   status: null,
+  strictness: 'normal', // wie Einstellungen → Genauigkeit in der App
 };
 
 function el(tag, attrs, ...children) {
@@ -331,6 +334,7 @@ function showTemplate(id) {
 
 function renderIdle() {
   state.phase = 'idle';
+  window.KoranPlaces.stop();
   showTemplate('tpl-idle');
   const ready = engine.status === 'ready';
   dock.querySelector('[data-hint]').textContent = ready
@@ -345,7 +349,7 @@ function renderIdle() {
 }
 
 function setControlsDisabled(disabled) {
-  for (const n of document.querySelectorAll('#surah, #verse, #verse-minus, #verse-plus')) n.disabled = disabled;
+  for (const n of document.querySelectorAll('#surah, #verse, #verse-minus, #verse-plus, #strictness input')) n.disabled = disabled;
 }
 
 const ICONS = {
@@ -390,14 +394,6 @@ function backToIdle() {
   renderIdle();
 }
 
-/** wie „Nicht sicher erkannt“ in ResultSummary.tsx */
-function unsureNote(unsure) {
-  const more = unsure.length - 3;
-  return el('p', { class: 'r-note' }, 'Nicht sicher erkannt: ',
-    el('span', { class: 'ar', lang: 'ar', text: unsure.slice(0, 3).map((w) => w.expected).join(' · ') }),
-    `${more > 0 ? ` und ${more} weitere` : ''}. Zählt nicht als Fehler.`);
-}
-
 function renderResult(job) {
   const summary = job.summary;
   const { title, note } = L.headline(summary);
@@ -418,7 +414,6 @@ function renderResult(job) {
       el('h2', { class: 'r-title', text: title }),
       el('p', { class: 'r-note', text: note }),
       summary.unheard ? el('p', { class: 'r-note', text: L.unheardText(summary.unheard) }) : null,
-      summary.unsure.length ? unsureNote(summary.unsure) : null,
       job.debug.lostSeconds >= LOST_WARNING_SECONDS
         ? el('p', { class: 'r-note', text: `Etwa ${Math.round(job.debug.lostSeconds)} Sekunden Ton fehlen in der Aufnahme. Einzelne Wörter können deshalb zu Unrecht markiert sein.` })
         : null),
@@ -444,34 +439,34 @@ function renderResult(job) {
     dock.append(bar);
   }
 
-  const listed = summary.mistakes.slice(0, MAX_LISTED);
-  if (listed.length > 0 && summary.correct > 0) {
+  const soundNote = el('p', { class: 'r-note', 'aria-live': 'polite' });
+  const listening = {
+    scope: 'jetzt',
+    surah: job.surah,
+    load: () => job.samples,
+    say: (text) => (soundNote.textContent = text),
+  };
+  const showList = summary.mistakes.length > 0 && summary.correct > 0;
+  if (showList) dock.append(window.KoranPlaces.list(summary.mistakes, MAX_LISTED, listening));
+  if (summary.unsure.length > 0) {
     dock.append(
-      el('div', { class: 'legend', 'aria-label': 'Legende: Grün heißt richtig, rot unterstrichen heißt falsch, blau gestrichelt heißt Vokal prüfen, gepunktet unterstrichen heißt ausgelassen.' },
+      el('p', { class: 'r-note', text: 'Nicht sicher erkannt, zählt nicht als Fehler:' }),
+      window.KoranPlaces.list(summary.unsure.map((w) => ({ ...w, kind: 'unsure' })), MAX_UNSURE, listening),
+    );
+  }
+  dock.append(soundNote);
+  if (showList) {
+    dock.append(
+      el('div', { class: 'legend', 'aria-label': 'Legende: Grün heißt richtig, rot unterstrichen heißt falsch, blau gestrichelt heißt Aussprache prüfen, gepunktet unterstrichen heißt ausgelassen.' },
         el('span', { class: 'l-correct' }, el('i'), 'richtig'),
         el('span', { class: 'l-wrong' }, el('i'), 'falsch'),
-        summary.mistakes.some((m) => m.kind === 'vowel') ? el('span', { class: 'l-vowel' }, el('i'), 'Vokal prüfen') : null,
+        summary.mistakes.some((m) => m.kind === 'vowel') ? el('span', { class: 'l-vowel' }, el('i'), 'Aussprache prüfen') : null,
         el('span', { class: 'l-missing' }, el('i'), 'ausgelassen')),
     );
-    const list = el('ul', { class: 'mistakes' });
-    for (const m of listed) {
-      if (m.kind === 'verse') {
-        list.append(el('li', null, el('b', { class: 'verse-out', text: `Vers ${m.verse} ausgelassen` })));
-        continue;
-      }
-      const li = el('li', null, el('b', { text: `Vers ${m.verse}: ` }));
-      if (m.kind === 'missing') {
-        li.append(el('span', { class: 'ar missing', lang: 'ar', text: m.expected }), ' ausgelassen');
-      } else if (m.heard) {
-        li.append('Gehört: ', el('span', { class: 'ar', lang: 'ar', text: m.heard }), ' statt ', el('span', { class: `ar ${m.kind}`, lang: 'ar', text: m.expected }), m.kind === 'vowel' ? ' · Vokal prüfen' : '');
-      } else {
-        li.append(el('span', { class: 'ar wrong', lang: 'ar', text: m.expected }), ' nicht richtig');
-      }
-      list.append(li);
-    }
-    const more = summary.mistakes.length - listed.length;
-    if (more > 0) list.append(el('li', { class: 'more-note', text: `… und ${more} ${more === 1 ? 'weitere Stelle' : 'weitere Stellen'} im Text markiert` }));
-    dock.append(list);
+  }
+  if (showList || summary.unsure.length > 0) {
+    dock.append(el('p', { class: 'r-note small', text: '„Du“ spielt deine Aufnahme an dieser Stelle, „Richtig“ die richtige Aussprache.' }));
+    window.KoranPlaces.paint();
   }
 
   const buttons = el('div', { class: 'buttons' });
@@ -498,9 +493,11 @@ function renderTech(job) {
   const add = (k, v, cls) => list.append(el('dt', { text: k }), el('dd', { class: cls, text: v }));
   const d = job.debug;
   add('Modell', 'quran-fastconformer-ctc-ar, int8');
-  add('Erkennung', sec(job.recognitionSeconds));
+  const { threads } = engine;
+  add('Kerne', `${threads} von ${navigator.hardwareConcurrency || '?'}${window.crossOriginIsolated ? '' : ' (mehr gibt der Browser hier nicht frei)'}`);
+  add('Rechenzeit', `${sec(job.recognitionSeconds)} für ${sec(d.audioSeconds)} Ton`);
   add('Gesamt', sec(job.totalSeconds));
-  add('Rechnen', `${engine.threads} ${engine.threads === 1 ? 'Thread' : 'Threads'} · WebAssembly`);
+  add('Genauigkeit', job.strictness === 'strict' ? 'Streng' : 'Normal');
   add('Aufnahme', `${sec(d.audioSeconds)} · ${job.mime} · ${Math.round(job.uploadBytes / 1024)} KB`);
   add('Verlorener Ton', sec(Math.max(0, d.lostSeconds)));
   add('Stücke', d.ahead ? `${d.parts} (${d.ahead}-mal schon während der Aufnahme gehört)` : String(d.parts));
@@ -543,6 +540,8 @@ async function startRecording() {
   }
   state.phase = 'starting';
   setControlsDisabled(true);
+  window.KoranPlaces.stop();
+  window.__lastJob = null; // hält den Ton der letzten Aufnahme
   // AudioContext im Tipp erzeugen (iOS verlangt eine Nutzeraktion).
   const AC = window.AudioContext || window.webkitAudioContext;
   const ctx = AC ? new AC() : null;
@@ -764,7 +763,7 @@ async function recognize(take) {
   ear.ahead = false;
   const t0 = performance.now();
   const seconds = () => (performance.now() - t0) / 1000;
-  const job = { surah: state.surah, verse: state.verse, uploadBytes: blob.size, mime, debug: { parts: 0, gaps: 0, looks: 0 } };
+  const job = { surah: state.surah, verse: state.verse, strictness: state.strictness, uploadBytes: blob.size, mime, debug: { parts: 0, gaps: 0, looks: 0 } };
   let title = 'Wird ausgewertet …';
   let step = '';
   const showStep = () => {
@@ -778,6 +777,7 @@ async function recognize(take) {
       await ensureEngine();
     }
     const samples = await decodeTo16k(blob);
+    job.samples = samples; // für „Du“; mit dem Ergebnis verschwindet auch der Ton
     job.debug.audioSeconds = L.samplesToMs(samples.length) / 1000;
     job.debug.lostSeconds = Math.round((wallSeconds - job.debug.audioSeconds) * 100) / 100;
     job.debug.peakRms = Math.round(L.frameRms(samples).reduce((a, b) => Math.max(a, b), 0));
@@ -789,6 +789,7 @@ async function recognize(take) {
       samples,
       surah: job.surah,
       startVerse: job.verse,
+      strictness: job.strictness,
       letters: async (pcm) => {
         const heard = await ear.letters(pcm);
         const text = greedyText(heard.logProbs, heard.frames);
@@ -834,6 +835,7 @@ async function recognize(take) {
           surah: job.surah,
           title: `${state.surahs[job.surah - 1].nameTransliterated} ab Vers ${first.verse}`,
           detail: `${job.summary.correct} von ${job.summary.recited} richtig`,
+          mistakes: L.savedMistakes(job.summary),
         });
       }
     } else {
@@ -894,6 +896,22 @@ function setupControls() {
   input.addEventListener('change', () => setVerse(Number(input.value)));
   $('#verse-minus').addEventListener('click', () => setVerse(state.verse - 1));
   $('#verse-plus').addEventListener('click', () => setVerse(state.verse + 1));
+  try {
+    if (localStorage.getItem(STRICTNESS_KEY) === 'strict') state.strictness = 'strict';
+  } catch {
+    /* ohne Speicher: Normal */
+  }
+  for (const radio of document.querySelectorAll('#strictness input')) {
+    radio.checked = radio.value === state.strictness;
+    radio.addEventListener('change', () => {
+      state.strictness = radio.value;
+      try {
+        localStorage.setItem(STRICTNESS_KEY, radio.value);
+      } catch {
+        /* gilt dann bis zum Neuladen */
+      }
+    });
+  }
   $('#more').addEventListener('click', () => {
     state.shownUntil = Math.min(state.verses.length, state.shownUntil + 7);
     renderVerses();

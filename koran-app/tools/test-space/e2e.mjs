@@ -94,7 +94,7 @@ await view.click('[data-action="stop"]');
 await view.waitForFunction(() => window.__lastJob, null, { timeout: 15 * 60_000 });
 const job = await view.evaluate(() => {
   const j = window.__lastJob;
-  return { ...j, result: j.result ? { correctCount: j.result.correctCount, recitedCount: j.result.recitedCount, statuses: j.result.words.map((w) => `${w.verse}:${w.wordIndex}=${w.status}${w.heard ? '(' + w.heard + ')' : ''}`).filter((s) => !s.includes('pending')) } : undefined };
+  return { ...j, samples: undefined, result: j.result ? { correctCount: j.result.correctCount, recitedCount: j.result.recitedCount, statuses: j.result.words.map((w) => `${w.verse}:${w.wordIndex}=${w.status}${w.heard ? '(' + w.heard + ')' : ''}`).filter((s) => !s.includes('pending')) } : undefined };
 });
 const title = await view.locator('.r-title, .gate h2').first().textContent().catch(() => null);
 console.log(JSON.stringify({ modelStatus, modelReadySeconds: modelReady, title, job }, null, 2));

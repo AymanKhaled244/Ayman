@@ -78,6 +78,35 @@
     return n;
   };
 
+  /** Zuletzt gebrauchter Ton zum Springen: Eine Aufnahme zu lesen dauert auf Handys einen Moment. */
+  let decoded = { id: null, samples: null };
+  const samplesOf = (entry) => {
+    if (decoded.id !== entry.id) decoded = { id: entry.id, samples: window.decodeTo16k(new Blob([entry.data], { type: entry.type })) };
+    return decoded.samples;
+  };
+
+  const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+
+  /** Markierte Stellen einer Aufnahme. Ältere Einträge haben keine. */
+  function placesOf(entry) {
+    if (!entry.mistakes?.length) return [];
+    const note = node('p', { className: 'keep-note' });
+    note.setAttribute('aria-live', 'polite');
+    const wordOf = (m) => window.KoranLogic.getRefWords(entry.surah, m.verse, m.verse)[m.wordIndex]?.display ?? '';
+    const places = entry.mistakes.map(({ startMs, endMs, ...m }) => ({ ...m, expected: wordOf(m), clip: { startMs, endMs } }));
+    return [
+      node('p', { className: 'keep-note', textContent: 'Tippe auf eine Zeit, um die Stelle zu hören:' }),
+      window.KoranPlaces.list(places, 8, {
+        scope: entry.id,
+        surah: entry.surah,
+        load: () => samplesOf(entry),
+        ownLabel: (place) => clock(place.clip.startMs),
+        say: (text) => (note.textContent = text),
+      }),
+      note,
+    ];
+  }
+
   let urls = [];
   async function render() {
     const list = $('#keep-list');
@@ -97,6 +126,7 @@
       const remove = async () => {
         if (!confirm('Diese Aufnahme endgültig löschen?')) return;
         await done((await store('readwrite')).delete(entry.id));
+        window.KoranPlaces.stop();
         await render();
       };
       list.append(
@@ -105,7 +135,8 @@
           {},
           node('b', { textContent: `${entry.title} · ${when}` }),
           node('span', { textContent: entry.detail }),
-          node('audio', { controls: true, preload: 'metadata', src: url }),
+          node('audio', { controls: true, preload: 'metadata', src: url, onplay: () => window.KoranPlaces.stop() }),
+          ...placesOf(entry),
           node(
             'div',
             { className: 'keep-buttons' },
@@ -115,6 +146,7 @@
         ),
       );
     }
+    window.KoranPlaces.paint();
   }
 
   function init() {
