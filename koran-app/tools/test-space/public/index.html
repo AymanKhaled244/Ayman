@@ -106,23 +106,23 @@
   </template>
 
   <template id="tpl-recording">
-    <p class="hint">Ich höre zu … rezitiere jetzt. Tippe auf Stopp, wenn du fertig bist.</p>
+    <p class="hint" data-hint>Moment, das Mikrofon startet …</p>
     <div class="rec-wrap">
       <span class="level" data-level></span>
       <button type="button" class="rec recording" data-action="stop" aria-label="Stopp">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2.4" fill="currentColor"/></svg>
       </button>
     </div>
-    <p class="rec-label"><span data-time>0:00</span> · Stopp</p>
+    <p class="rec-label" aria-live="off"><span data-time>0:00</span> · Stopp</p>
   </template>
 
   <template id="tpl-busy">
     <div class="busy">
       <span class="spinner" aria-hidden="true"></span>
       <div>
-        <p class="busy-title">Wird ausgewertet …</p>
-        <p class="busy-note">Das dauert meist nur ein paar Sekunden, bei langen Aufnahmen etwas länger.</p>
-        <p class="busy-progress" data-progress></p>
+        <p class="busy-title" data-title>Wird ausgewertet …</p>
+        <p class="busy-note">Je nach Handy und Länge dauert das ein paar Sekunden bis eine halbe Minute.</p>
+        <p class="busy-progress" aria-live="off" data-progress></p>
       </div>
     </div>
   </template>

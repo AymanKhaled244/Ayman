@@ -5,7 +5,7 @@
  * Testseite genau so auswertet wie die App.
  */
 export { getRefWords, getSurahs, getVerses } from '@/quran';
-export { frameRms, isQuiet, msToSamples, planChunks, PCM_SAMPLE_RATE, samplesToMs } from '@/speech/pcm';
+export { CHUNK_MAX_MS, CHUNK_TAIL_MIN_MS, frameRms, isQuiet, msToSamples, planChunks, PCM_SAMPLE_RATE, samplesToMs } from '@/speech/pcm';
 export { hear, MIN_AUDIO_MS, recognizeRecitation, TOO_QUIET_RMS } from '@/recitation/acoustic/recognize';
 export { emptyMessage, headline, nextStartVerse, RESULT_CAVEAT, summarizeResult, unheardText } from '@/state/recitationSession';
 export { verseMarker } from '@/state/format';

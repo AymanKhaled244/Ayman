@@ -104,7 +104,7 @@ select:focus-visible, input:focus-visible, button:focus-visible { outline: 2px s
 
 .stepper { display: flex; align-items: center; background: var(--sunken); border-radius: 14px; min-height: 48px; }
 .stepper input {
-  width: 64px; border: 0; background: transparent; text-align: center; font-weight: 700; font-size: 18px;
+  width: 64px; min-height: 48px; border: 0; background: transparent; text-align: center; font-weight: 700; font-size: 18px;
   -moz-appearance: textfield; appearance: textfield;
 }
 .stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
@@ -243,19 +243,21 @@ select:focus-visible, input:focus-visible, button:focus-visible { outline: 2px s
 .btn.plain { background: transparent; color: var(--accent); box-shadow: none; min-height: 46px; }
 .btn svg { width: 20px; height: 20px; }
 
-.tech { padding: 12px 16px; font-size: 13px; line-height: 18px; color: var(--ink-muted); }
-.tech summary { font-weight: 600; color: var(--ink); cursor: pointer; font-size: 15px; min-height: 28px; }
-.tech dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 8px 0 0; }
+.tech { padding: 4px 16px; font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+.tech summary { font-weight: 600; color: var(--ink); cursor: pointer; font-size: 15px; line-height: 44px; }
+.tech dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 8px; }
 .tech dt { font-weight: 600; white-space: nowrap; }
 .tech dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .tech dd.ar { font-family: var(--quran); font-size: 17px; line-height: 30px; direction: rtl; text-align: right; color: var(--ink); }
 
 .foot { font-size: 12px; line-height: 17px; color: var(--ink-faint); padding: 4px 6px; }
 .foot p { margin: 0 0 6px; }
+/* Links im Fließtext: Tippfläche größer als die Schrift, ohne den Zeilenabstand zu ändern. */
+.foot a { padding: 16px 0; }
 
 .model-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .small-btn {
-  flex: none; min-height: 40px; padding: 0 18px; border: 0; border-radius: 999px;
+  flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px;
   background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 15px;
 }
 .small-btn:disabled { opacity: 0.5; }

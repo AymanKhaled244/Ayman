@@ -27,6 +27,10 @@ http
         'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream',
         'Content-Length': st.size,
         'Cache-Control': 'no-store',
+        // wie custom_headers in space-card.md: erst damit rechnet der Browser mit mehreren Kernen
+        'Cross-Origin-Embedder-Policy': 'require-corp',
+        'Cross-Origin-Opener-Policy': 'same-origin',
+        'Cross-Origin-Resource-Policy': 'cross-origin',
       });
       fs.createReadStream(file).pipe(res);
     });

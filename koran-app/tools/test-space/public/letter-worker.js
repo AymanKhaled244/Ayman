@@ -1,4 +1,5 @@
-/* Web Worker: Buchstaben-Modell (FastConformer-CTC) mit ONNX Runtime (WebAssembly, 1 Thread).
+/* Web Worker: Buchstaben-Modell (FastConformer-CTC) mit ONNX Runtime (WebAssembly).
+ * Mehrere Kerne gehen nur, wenn die Seite „cross-origin isolated“ ist (custom_headers in space-card.md).
  * build.mjs bündelt die Datei und bettet sie samt WebAssembly in index.html ein.
  * Liefert je 40 ms Ton die Log-Wahrscheinlichkeit jedes Buchstabens. Die Aufnahme verlässt das Gerät nicht. */
 import * as ort from 'onnxruntime-web/wasm';
@@ -10,13 +11,24 @@ import { modelBytes } from './model-bytes.js';
 const post = (msg, transfer) => self.postMessage(msg, transfer || []);
 let session = null;
 
-async function load({ model, wasmBinary }) {
-  ort.env.wasm.numThreads = 1;
+/** So lange dürfen die Hilfs-Worker zum Starten brauchen. Ohne Grenze hinge die Seite, wenn einer nie antwortet. */
+const THREADS_TIMEOUT_MS = 15000;
+
+async function load({ model, wasmBinary, threads, bytes }) {
+  ort.env.wasm.numThreads = threads;
   ort.env.wasm.wasmBinary = wasmBinary;
-  const bytes = await modelBytes(model, post);
+  if (threads > 1) ort.env.wasm.initTimeout = THREADS_TIMEOUT_MS;
+  bytes ??= await modelBytes(model, post);
   post({ type: 'progress', phase: 'init' });
-  session = await ort.InferenceSession.create(bytes, { executionProviders: ['wasm'] });
-  post({ type: 'ready' });
+  try {
+    session = await ort.InferenceSession.create(bytes, { executionProviders: ['wasm'] });
+  } catch (e) {
+    if (threads === 1) throw e;
+    // Die Seite startet mit einem Kern neu und bekommt das Modell zurück, damit nichts doppelt geladen wird.
+    post({ type: 'threads-failed', bytes }, [bytes.buffer]);
+    return;
+  }
+  post({ type: 'ready', threads: ort.env.wasm.numThreads });
 }
 
 /** Wie `letters` in modules/quran-ear: Die Stille ist schon gekürzt. */
@@ -37,7 +49,8 @@ async function letters({ id, pcm }) {
   post({ type: 'result', id, frames, logProbs: data }, [data.buffer]);
 }
 
-self.onmessage = async ({ data: msg }) => {
+// ONNX Runtime startet seine Hilfs-Worker mit DIESER Datei. Dort gehört onmessage der Runtime.
+if (!self.name.startsWith('em-pthread')) self.onmessage = async ({ data: msg }) => {
   try {
     if (msg.type === 'load') await load(msg);
     else if (msg.type === 'letters') await letters(msg);

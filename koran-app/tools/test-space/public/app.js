@@ -61,10 +61,27 @@ const MODEL = {
   size: 173847393,
 };
 
+/**
+ * Rechenkerne: zwei, wenn der Browser sie freigibt (Kopfzeilen des Space, siehe space-card.md; im
+ * eingebetteten Fenster auf huggingface.co nie), sonst einer. Zwei wie in der Android-App: mehr warten
+ * aufeinander, sobald auch nur ein Kern langsam oder beschäftigt ist. `?kerne=` nur zum Vergleichen.
+ */
+function threadCount() {
+  if (!window.crossOriginIsolated) return 1;
+  const cores = navigator.hardwareConcurrency || 2;
+  const wanted = Number(new URLSearchParams(location.search).get('kerne'));
+  return Math.min(cores, wanted >= 1 ? Math.floor(wanted) : 2);
+}
+
 const engine = {
   worker: null,
+  threads: 1,
   status: 'none', // none | loading | ready | error
   error: null,
+  /** Nach einem Fehler beim Auswerten: lieber langsam mit einem Kern als noch ein Absturz. */
+  careful: false,
+  /** wartet jemand auf „bereit“ oder „Fehler“ (ensureEngine)? */
+  onSettled: null,
   progress: null,
   pending: new Map(),
   nextId: 1,
@@ -100,10 +117,16 @@ function setEngine(status, error = null) {
   engine.error = error;
   renderModelStatus();
   if (state.phase === 'idle') renderIdle();
+  if (status === 'ready' || status === 'error') engine.onSettled?.();
 }
 
 async function loadModel() {
   if (engine.status === 'loading' || engine.status === 'ready') return;
+  await startEngine(engine.careful ? 1 : threadCount());
+}
+
+/** `bytes`: das schon geladene Modell, falls der Start mit mehreren Kernen gescheitert ist. */
+async function startEngine(threads, bytes) {
   engine.worker?.terminate();
   engine.worker = null;
   engine.progress = null;
@@ -122,7 +145,10 @@ async function loadModel() {
       engine.progress = m;
       renderModelStatus();
     } else if (m.type === 'ready') {
+      engine.threads = m.threads;
       setEngine('ready');
+    } else if (m.type === 'threads-failed') {
+      startEngine(1, m.bytes);
     } else if (m.id) {
       const p = engine.pending.get(m.id);
       engine.pending.delete(m.id);
@@ -138,7 +164,7 @@ async function loadModel() {
     engine.pending.clear();
     setEngine('error', message);
   };
-  worker.postMessage({ type: 'load', model: MODEL, wasmBinary }, [wasmBinary]);
+  worker.postMessage({ type: 'load', model: MODEL, wasmBinary, threads, bytes }, bytes ? [wasmBinary, bytes.buffer] : [wasmBinary]);
 }
 
 /** Buchstaben-Wahrscheinlichkeiten für Ton ohne Stille (Int16, 16 kHz). */
@@ -148,6 +174,53 @@ function letters(pcm) {
     engine.pending.set(id, { resolve, reject });
     engine.worker.postMessage({ type: 'letters', id, pcm });
   });
+}
+
+/** Startet das Modell neu, falls es nicht (mehr) bereit ist, und wartet darauf. */
+async function ensureEngine() {
+  if (engine.status === 'ready') return;
+  if (engine.status === 'error') engine.status = 'none';
+  const settled = new Promise((resolve) => (engine.onSettled = resolve));
+  loadModel();
+  await settled;
+  if (engine.status !== 'ready') throw new Error(engine.error);
+}
+
+function samePcm(a, b) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+/**
+ * Das Gehör für eine Aufnahme: Denselben Ton rechnet es nur einmal. So zählt, was schon während der
+ * Aufnahme gehört wurde (workAhead), und „Nochmal auswerten“ fängt nicht von vorn an. Verglichen wird
+ * jedes Sample, das Ergebnis ist also immer dasselbe wie ohne Vorarbeit.
+ */
+function createEar() {
+  const heard = [];
+  /** `ahead`: Vorarbeit, `reused`: davon in der Auswertung gebraucht */
+  const ear = { ahead: false, reused: 0, letters: null };
+  ear.letters = async (pcm) => {
+    let entry = heard.find((h) => samePcm(h.pcm, pcm));
+    if (!entry) {
+      const copy = pcm.slice();
+      entry = { pcm: copy, ahead: ear.ahead, result: letters(copy) };
+      heard.push(entry);
+    } else if (entry.ahead && !ear.ahead) {
+      entry.ahead = false;
+      ear.reused++;
+    }
+    try {
+      const { frames, logProbs } = await entry.result;
+      return { frames, logProbs: logProbs.slice() }; // der Abgleich schreibt hinein
+    } catch (e) {
+      if (heard.includes(entry)) heard.splice(heard.indexOf(entry), 1);
+      if (e instanceof Error) e.fromModel = true;
+      throw e;
+    }
+  };
+  return ear;
 }
 
 function renderModelStatus() {
@@ -276,6 +349,7 @@ function setControlsDisabled(disabled) {
 }
 
 const ICONS = {
+  mic: '<rect x="9" y="3" width="6" height="11.5" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
   retry: '<path d="M19 12a7 7 0 1 1-2.05-4.95M19 4.5V8h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   forward: '<path d="M5 12h13M13 6.5 18.5 12 13 17.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   ear: '<path d="M7 9.5a5 5 0 0 1 10 0c0 3-2.5 3.8-3 6.2-.4 2-1.6 3.3-3.4 3.3A2.6 2.6 0 0 1 8 16.4M10 10a2 2 0 0 1 4 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
@@ -292,7 +366,7 @@ function button(label, iconName, onClick, plain) {
   return el('button', { type: 'button', class: plain ? 'btn plain' : 'btn', onclick: onClick }, icon(iconName), label);
 }
 
-function gate(iconName, title, text, why, warn) {
+function gate(iconName, title, text, why, warn, retry) {
   dock.className = 'dock result';
   dock.textContent = '';
   dock.append(
@@ -301,9 +375,15 @@ function gate(iconName, title, text, why, warn) {
       el('h2', { text: title }),
       el('p', { text }),
       why ? el('p', { class: 'why', text: why }) : null),
-    el('div', { class: 'buttons' }, button('Nochmal', 'retry', backToIdle)),
+    el('div', { class: 'buttons' },
+      retry
+        ? [button('Nochmal auswerten', 'retry', retry), button('Neu aufnehmen', 'mic', backToIdle, true)]
+        : button('Nochmal', 'retry', backToIdle)),
   );
-  setControlsDisabled(false);
+  // „Nochmal auswerten“ gehört zu genau dieser Sure und diesem Vers.
+  setControlsDisabled(!!retry);
+  // Auf kleinen Handys liegt das Ergebnis-Blatt sonst unterhalb des Bildschirms.
+  dock.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 function backToIdle() {
@@ -420,10 +500,10 @@ function renderTech(job) {
   add('Modell', 'quran-fastconformer-ctc-ar, int8');
   add('Erkennung', sec(job.recognitionSeconds));
   add('Gesamt', sec(job.totalSeconds));
-  add('Rechnen', '1 Thread · WebAssembly');
+  add('Rechnen', `${engine.threads} ${engine.threads === 1 ? 'Thread' : 'Threads'} · WebAssembly`);
   add('Aufnahme', `${sec(d.audioSeconds)} · ${job.mime} · ${Math.round(job.uploadBytes / 1024)} KB`);
-  add('Verlorener Ton', sec(d.lostSeconds));
-  add('Stücke', String(d.parts));
+  add('Verlorener Ton', sec(Math.max(0, d.lostSeconds)));
+  add('Stücke', d.ahead ? `${d.parts} (${d.ahead}-mal schon während der Aufnahme gehört)` : String(d.parts));
   add('Lücken nachgehört', String(d.gaps));
   add('Zweiter Blick', `${d.looks} Ausschnitte`);
   add('Lautstärke', `max. RMS ${d.peakRms} (unter ${L.TOO_QUIET_RMS} = zu leise)`);
@@ -435,6 +515,15 @@ function renderTech(job) {
 // ---------------------------------------------------------------------------
 // Aufnahme (MediaRecorder; iPhone Safari liefert audio/mp4)
 // ---------------------------------------------------------------------------
+
+/**
+ * So lange läuft die Aufnahme nach „Stopp“ weiter. Was man kurz vor dem Tippen spricht, steckt noch im
+ * Mikrofon-Puffer des Handys, und ein angefangenes Ton-Paket (bis 60 ms) wirft der Browser beim Stoppen weg.
+ * Ohne Nachlauf fehlte so das Ende des letzten Worts.
+ */
+const TAIL_MS = 500;
+/** Kommt so lange kein Ton an, fordert die Seite trotzdem zum Rezitieren auf (sehr leises Mikrofon). */
+const FIRST_SOUND_MS = 1000;
 
 let rec = null;
 
@@ -485,19 +574,28 @@ async function startRecording() {
   const chunks = [];
   recorder.addEventListener('dataavailable', (ev) => {
     if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+    if (rec) workAhead(rec);
   });
   // Gleich beim Start: Endet die Aufnahme von selbst (Anruf, Headset weg), ist das Ereignis später schon vorbei.
   const stopped = new Promise((resolve) => recorder.addEventListener('stop', resolve, { once: true }));
   stopped.then(stopRecording);
-  rec = { stopped, recorder, stream, chunks, ctx, mime, startedAt: Date.now(), timer: null, raf: 0 };
+  rec = { stopped, recorder, stream, chunks, ctx, mime, startedAt: Date.now(), timer: null, raf: 0, ear: createEar(), aheadFrom: 0, aheadBusy: false };
   recorder.start(1000);
   state.phase = 'recording';
   showTemplate('tpl-recording');
   dock.querySelector('[data-action="stop"]').addEventListener('click', stopRecording);
   const timeEl = dock.querySelector('[data-time]');
+  const hint = dock.querySelector('[data-hint]');
+  const listening = () => {
+    if (hint.dataset.hint === 'an') return;
+    hint.dataset.hint = 'an';
+    hint.textContent = 'Ich höre zu … rezitiere jetzt. Tippe auf Stopp, wenn du fertig bist.';
+  };
+  if (!ctx) listening();
   rec.timer = setInterval(() => {
     const ms = Date.now() - rec.startedAt;
     timeEl.textContent = formatTime(ms);
+    if (ms >= FIRST_SOUND_MS) listening();
     if (ms >= MAX_RECORD_MS) stopRecording();
   }, 250);
   // Pegelanzeige
@@ -516,6 +614,7 @@ async function startRecording() {
         let sum = 0;
         for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
         const rms = Math.sqrt(sum / buf.length);
+        if (rms > 0) listening();
         level.style.transform = `scale(${1 + Math.min(0.6, rms * 4)})`;
         rec.raf = requestAnimationFrame(tick);
       };
@@ -526,28 +625,84 @@ async function startRecording() {
   }
 }
 
-function stopRecording() {
+async function stopRecording() {
   if (!rec || state.phase !== 'recording') return;
   const r = rec;
   state.phase = 'uploading';
   clearInterval(r.timer);
   cancelAnimationFrame(r.raf);
+  showTemplate('tpl-busy');
+  dock.querySelector('[data-progress]').textContent = 'Aufnahme wird beendet …';
+  // Hat die Aufnahme von selbst geendet, gibt es keinen Nachlauf mehr.
+  if (r.recorder.state !== 'inactive') await Promise.race([r.stopped, new Promise((ok) => setTimeout(ok, TAIL_MS))]);
   const wallSeconds = (Date.now() - r.startedAt) / 1000;
   try {
     r.recorder.stop();
   } catch {
     /* schon gestoppt */
   }
-  r.stopped.then(() => {
-    r.stream.getTracks().forEach((t) => t.stop());
-    r.ctx?.close().catch(() => {});
-    rec = null;
-    const type = r.recorder.mimeType || r.mime || (r.chunks[0] && r.chunks[0].type) || 'application/octet-stream';
-    const blob = new Blob(r.chunks, { type });
-    recognize(blob, type, wallSeconds);
-  });
-  showTemplate('tpl-busy');
-  dock.querySelector('[data-progress]').textContent = 'Aufnahme wird vorbereitet …';
+  await r.stopped;
+  r.stream.getTracks().forEach((t) => t.stop());
+  r.ctx?.close().catch(() => {});
+  rec = null;
+  const { blob, mime } = recordedSoFar(r);
+  recognize({ blob, mime, wallSeconds, ear: r.ear });
+}
+
+function recordedSoFar(r) {
+  const mime = r.recorder.mimeType || r.mime || (r.chunks[0] && r.chunks[0].type) || 'application/octet-stream';
+  return { blob: new Blob(r.chunks, { type: mime }), mime };
+}
+
+/** Das Ende der bisherigen Aufnahme ist noch in Arbeit (angefangenes Paket, Filter): nicht verwenden. */
+const UNSETTLED_SAMPLES = L.msToSamples(1000);
+/** Liegt so viel Ton hinter einem Stückanfang, ändert sich das Stück nicht mehr (planChunks). */
+const SETTLED_SAMPLES = L.msToSamples(L.CHUNK_MAX_MS + L.CHUNK_TAIL_MIN_MS);
+
+/**
+ * Aus, bis es auf echten Handys geprüft ist (`?vorarbeit=1`): Auf einem ausgelasteten Rechner gingen der
+ * Aufnahme dabei bis zu 0,5 s Ton verloren, sonst etwa 0,1 s. Verlorener Ton macht richtige Wörter rot.
+ */
+const WORK_AHEAD = new URLSearchParams(location.search).get('vorarbeit') === '1';
+
+/**
+ * Hört fertige Stücke einer langen Aufnahme schon an, während sie noch läuft. Die Auswertung danach
+ * übernimmt nur, was Sample für Sample gleich ist (createEar). Klappt hier etwas nicht, dauert es nur so
+ * lange wie sonst.
+ */
+async function workAhead(r) {
+  const recording = () => state.phase === 'recording';
+  if (!WORK_AHEAD || r.aheadBusy || !recording()) return;
+  if (L.msToSamples(Date.now() - r.startedAt) < r.aheadFrom + SETTLED_SAMPLES + UNSETTLED_SAMPLES) return;
+  r.aheadBusy = true;
+  try {
+    const all = await decodeTo16k(recordedSoFar(r).blob);
+    const samples = all.subarray(0, Math.max(0, all.length - UNSETTLED_SAMPLES));
+    for (const [from, to] of L.planChunks(samples)) {
+      if (from < r.aheadFrom) continue;
+      if (!recording() || samples.length - from < SETTLED_SAMPLES) break;
+      r.aheadFrom = to;
+      r.ear.ahead = true;
+      let looking = false;
+      await L.recognizeRecitation({
+        samples: samples.subarray(from, to),
+        surah: state.surah,
+        startVerse: state.verse,
+        letters: r.ear.letters,
+        cancelled: () => looking || !recording(),
+        onProgress: (p) => {
+          // Auffällige Wörter erst am Schluss: Dafür braucht der Abgleich die ganze Aufnahme.
+          looking = p.step === 'recheck';
+          if (looking) throw new Error('genug vorgearbeitet');
+        },
+      }).catch((e) => {
+        if (!looking) throw e;
+      });
+    }
+    r.aheadBusy = false;
+  } catch {
+    // aheadBusy bleibt gesetzt: Dieser Browser kann die halbe Aufnahme nicht lesen, kein zweiter Versuch.
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -602,17 +757,26 @@ const NOTHING = {
 /** Ab so viel verlorenem Ton (Handy überlastet) weist die Seite darauf hin. */
 const LOST_WARNING_SECONDS = 1;
 
-async function recognize(blob, mime, wallSeconds) {
+/** `take`: { blob, mime, wallSeconds, ear } */
+async function recognize(take) {
+  const { blob, mime, wallSeconds, ear } = take;
   state.phase = 'transcribing';
+  ear.ahead = false;
   const t0 = performance.now();
   const seconds = () => (performance.now() - t0) / 1000;
   const job = { surah: state.surah, verse: state.verse, uploadBytes: blob.size, mime, debug: { parts: 0, gaps: 0, looks: 0 } };
+  let title = 'Wird ausgewertet …';
   let step = '';
   const showStep = () => {
     dock.querySelector('[data-progress]').textContent = `${step}${Math.round(seconds())} s`;
+    dock.querySelector('[data-title]').textContent = title;
   };
   let tick = null;
   try {
+    if (engine.status !== 'ready') {
+      dock.querySelector('[data-progress]').textContent = 'Sprachmodell wird neu gestartet …';
+      await ensureEngine();
+    }
     const samples = await decodeTo16k(blob);
     job.debug.audioSeconds = L.samplesToMs(samples.length) / 1000;
     job.debug.lostSeconds = Math.round((wallSeconds - job.debug.audioSeconds) * 100) / 100;
@@ -626,7 +790,7 @@ async function recognize(blob, mime, wallSeconds) {
       surah: job.surah,
       startVerse: job.verse,
       letters: async (pcm) => {
-        const heard = await letters(pcm);
+        const heard = await ear.letters(pcm);
         const text = greedyText(heard.logProbs, heard.frames);
         if (raw.length < part) raw.push(text);
         else if (job.debug.looks === 0) {
@@ -642,13 +806,16 @@ async function recognize(blob, mime, wallSeconds) {
           step = p.parts > 1 ? `Teil ${p.part} von ${p.parts} · ` : '';
         } else {
           job.debug.looks = p.look;
-          step = `Auffällige Wörter werden nochmal angehört … (${p.look}) · `;
+          title = 'Höre genau hin …';
+          // Solange der App-Code die Zahl der Wörter nicht nennt, bleibt es bei der Zahl der Ausschnitte.
+          step = p.words ? `Wort ${p.word} von ${p.words} · ` : `Auffällige Wörter, ${p.look}. Ausschnitt · `;
         }
         showStep();
       },
     });
     clearInterval(tick);
     job.debug.rawTranscript = raw.join(' | ');
+    job.debug.ahead = ear.reused;
     if (outcome.kind === 'result') {
       job.result = outcome.result;
       job.toVerse = outcome.toVerse;
@@ -670,14 +837,31 @@ async function recognize(blob, mime, wallSeconds) {
         });
       }
     } else {
-      const { title, text } = L.emptyMessage(outcome.reason, job.verse);
-      gate('ear', title, text, `Nichts erkannt: ${job.reason}`);
+      const empty = L.emptyMessage(outcome.reason, job.verse);
+      gate('ear', empty.title, empty.text, `Nichts erkannt: ${job.reason}`);
     }
   } catch (e) {
     clearInterval(tick);
     const message = e instanceof Error ? e.message : String(e);
+    if (e?.fromModel) {
+      // Nach einem Speicherfehler ist der Rechen-Teil nicht mehr zu gebrauchen: frisch starten.
+      engine.careful = true;
+      engine.worker?.terminate();
+      setEngine('none');
+      loadModel();
+    }
     window.__lastJob = { error: message };
-    gate('warning', 'Das hat nicht geklappt', message || 'Bitte versuch es nochmal.', null, true);
+    gate(
+      'warning',
+      'Das hat nicht geklappt',
+      'Deine Aufnahme ist noch da. Du kannst sie nochmal auswerten, ohne neu zu rezitieren.',
+      message ? `(${message})` : null,
+      true,
+      () => {
+        showTemplate('tpl-busy');
+        recognize(take);
+      },
+    );
   }
 }
 

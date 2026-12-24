@@ -7,6 +7,10 @@ sdk: static
 pinned: false
 license: other
 short_description: Koran-Rezitation testen – gleiche Erkennung wie die App
+custom_headers:
+  cross-origin-embedder-policy: require-corp
+  cross-origin-opener-policy: same-origin
+  cross-origin-resource-policy: cross-origin
 ---
 
 # Koran-App · Testseite

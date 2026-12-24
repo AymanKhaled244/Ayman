@@ -12,8 +12,23 @@ Modell und Auswertung sind dieselben wie in der App: das Buchstaben-Modell
 Die Aufnahme verlässt das Gerät nicht – wie in der App. Nur das Modell wird einmalig von Hugging Face geladen
 und danach im Browser gespeichert. Früher geladene Modelle dieser Seite (Whisper, bis 840 MB) löscht sie dabei.
 
-Unterschiede zur App: Der Browser rechnet mit einem Kern, das Tempo sagt also nichts über die App. Außerdem filtert
+Unterschiede zur App: Der Browser rechnet mit WebAssembly, das Tempo sagt also nichts über die App. Außerdem filtert
 er das Mikrofon und nimmt komprimiert auf (iPhone: AAC); die Seite wandelt die Aufnahme in 16 kHz mono um.
+
+**Zwei Kerne statt einem:** Das erlaubt der Browser nur mit den drei `custom_headers` in `space-card.md`
+(Safari kennt `credentialless` nicht, deshalb `require-corp`). Fremde Dateien brauchen dann CORS; Modell und
+Schriften haben das. Eingebettet auf huggingface.co/spaces/… gilt die Freigabe nicht, dort rechnet ein Kern:
+Testern immer den direkten Link geben. Was gerade gilt, steht unter „Technische Details“ bei „Rechnen“;
+`?kerne=1` bis `?kerne=4` zum Vergleichen.
+Gemessen am Rechner (46 s Fatiha): 12 s mit einem Kern, 8 s mit zwei. Sind alle Kerne schon ausgelastet, sind zwei
+langsamer als einer. Auf echten Handys noch nicht gemessen.
+
+**Vorarbeit (aus):** Mit `?vorarbeit=1` hört die Seite ab etwa 32 s Aufnahme fertige Stücke schon an, während man
+noch rezitiert. Die Auswertung übernimmt davon nur, was Sample für Sample gleich ist. Auf einem ausgelasteten
+Rechner ging der Aufnahme dabei aber Ton verloren (0,1 bis 0,6 s statt 0,1 s). Erst einschalten, wenn „Verlorener Ton“
+auf echten Handys mit und ohne Vorarbeit gleich ist.
+
+**Nachlauf:** Nach „Stopp“ nimmt die Seite noch 0,5 s auf, sonst fehlt das Ende des letzten Worts.
 
 ## Für Ayman: so öffnest du die Seite am iPhone
 
