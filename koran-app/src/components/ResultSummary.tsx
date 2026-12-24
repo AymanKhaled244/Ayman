@@ -1,13 +1,12 @@
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { wordAudioKey } from '@/audio/verseHighlight';
-import { AudioIcon } from '@/components/audio/AudioIcon';
-
-import { headline, RESULT_CAVEAT, unheardText, type Mistake, type ResultSummaryData } from '@/state/recitationSession';
+import { headline, RESULT_CAVEAT, unheardText, type ResultSummaryData } from '@/state/recitationSession';
 import { useTheme } from '@/theme';
-import type { WordStatus } from '@/types';
+import type { TimeSpan, WordStatus } from '@/types';
 import { Button } from './Button';
+import { MistakeLine, MoreLines, type MarkedPlace } from './MistakeLine';
 
 const MAX_LISTED = 8;
 const MAX_UNSURE = 3;
@@ -26,10 +25,15 @@ interface ResultSummaryProps {
   skipToVerse?: number | null;
   /** Status der rezitierten Wörter in Reihenfolge – für den Wort-Balken. */
   statuses?: readonly WordStatus[];
-  /** Richtiges Wort anhören (Fehlerliste antippbar). Fehlt = Liste nur zum Lesen. */
+  /** Richtiges Wort anhören. Fehlt = ohne diesen Knopf. */
   onPlayWord?: (verse: number, wordIndex: number) => void;
   /** "vers:wortIndex" des gerade klingenden Wortes (useWordAudio().playingKey) */
   soundingKey?: string | null;
+  /** Eigene Stelle anhören; `key` wie bei `soundingKey`. Fehlt = Aufnahme nicht da. */
+  onPlayOwn?: (clip: TimeSpan, key: string) => void;
+  onStopOwn?: () => void;
+  /** Stelle der eigenen Aufnahme, die gerade klingt (useOwnAudio().playingKey) */
+  ownKey?: string | null;
 }
 
 /** Ergebnis-Blatt: Der Inhalt scrollt, Hinweis und Knöpfe bleiben auch bei kleinem Bild und großer Schrift sichtbar. */
@@ -61,13 +65,30 @@ export function ResultSummary({
   statuses,
   onPlayWord,
   soundingKey,
+  onPlayOwn,
+  onStopOwn,
+  ownKey,
 }: ResultSummaryProps) {
   const t = useTheme();
   const { title, note } = headline(summary);
-  const listed = summary.mistakes.slice(0, MAX_LISTED);
-  const more = summary.mistakes.length - listed.length;
-  const { unsure, unheard } = summary;
-  const showList = listed.length > 0 && summary.correct > 0;
+  const { mistakes, unsure, unheard } = summary;
+  const showList = mistakes.length > 0 && summary.correct > 0;
+  const canCompare = onPlayOwn !== undefined && [...mistakes, ...unsure].some((m) => m.clip);
+  const line = (place: MarkedPlace) => {
+    const { clip } = place;
+    const key = wordAudioKey(place.verse, place.wordIndex);
+    const ownPlaying = ownKey === key;
+    return (
+      <MistakeLine
+        key={key}
+        place={place}
+        onOwn={onPlayOwn && clip ? () => (ownPlaying ? onStopOwn?.() : onPlayOwn(clip, key)) : undefined}
+        ownPlaying={ownPlaying}
+        onCorrect={onPlayWord && place.kind !== 'verse' ? () => onPlayWord(place.verse, place.wordIndex) : undefined}
+        correctPlaying={soundingKey === key}
+      />
+    );
+  };
 
   const again = `Nochmal ab Vers ${startVerse}`;
   const buttons =
@@ -107,33 +128,19 @@ export function ResultSummary({
 
       {/* Die Fehler zuerst: Auf kleinen Handys ist nur der obere Teil ohne Scrollen zu sehen. */}
       {showList ? (
-        <View style={{ gap: 2 }}>
-          {listed.map((m) => {
-            const key = wordAudioKey(m.verse, m.wordIndex);
-            return (
-              <MistakeLine
-                key={key}
-                mistake={m}
-                sounding={soundingKey === key}
-                onPlay={onPlayWord && m.kind !== 'verse' ? () => onPlayWord(m.verse, m.wordIndex) : undefined}
-              />
-            );
-          })}
-          {more > 0 ? (
-            <Text style={[t.type.footnote, { color: t.colors.inkMuted }]}>
-              … und {more} {more === 1 ? 'weitere Stelle' : 'weitere Stellen'} im Text markiert
-            </Text>
-          ) : null}
-        </View>
+        <MoreLines items={mistakes} limit={MAX_LISTED}>
+          {line}
+        </MoreLines>
       ) : null}
       {unsure.length > 0 ? (
-        <Text style={[t.type.subhead, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.5}>
-          Nicht sicher erkannt:{' '}
-          <Text style={{ fontFamily: t.quran.fontFamily, fontSize: 19, color: t.colors.ink }}>
-            {unsure.slice(0, MAX_UNSURE).map((w) => w.expected).join(' · ')}
+        <View style={{ gap: t.space.xxs }}>
+          <Text style={[t.type.subhead, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.5}>
+            Nicht sicher erkannt, zählt nicht als Fehler:
           </Text>
-          {unsure.length > MAX_UNSURE ? ` und ${unsure.length - MAX_UNSURE} weitere` : ''}. Zählt nicht als Fehler.
-        </Text>
+          <MoreLines items={unsure} limit={MAX_UNSURE}>
+            {(w) => line({ ...w, kind: 'unsure' })}
+          </MoreLines>
+        </View>
       ) : null}
       {unheard > 0 ? (
         <Text style={[t.type.subhead, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.5}>
@@ -141,84 +148,12 @@ export function ResultSummary({
         </Text>
       ) : null}
       {showList ? <Legend vowel={summary.mistakes.some((m) => m.kind === 'vowel')} unsure={unsure.length > 0} /> : null}
-      {showList && onPlayWord ? (
-        <View style={[styles.listenHint, { gap: t.space.xxs + 2 }]}>
-          <AudioIcon name="speaker" size={16} color={t.colors.accent} />
-          <Text style={[t.type.footnote, styles.flex, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.4}>
-            Tippe einen Fehler an, um die richtige Aussprache zu hören.
-          </Text>
-        </View>
+      {(showList || unsure.length > 0) && (canCompare || onPlayWord) ? (
+        <Text style={[t.type.footnote, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.4}>
+          {canCompare ? '„Du“ spielt deine Aufnahme an dieser Stelle, „Richtig“ die richtige Aussprache.' : '„Richtig“ spielt die richtige Aussprache.'}
+        </Text>
       ) : null}
     </SummarySheet>
-  );
-}
-
-function MistakeLine({ mistake, sounding, onPlay }: { mistake: Mistake; sounding?: boolean; onPlay?: () => void }) {
-  const t = useTheme();
-  const arabic = { fontFamily: t.quran.fontFamily, fontSize: 21, color: t.colors.ink };
-  const label =
-    mistake.kind === 'verse'
-      ? `Vers ${mistake.verse} ausgelassen`
-      : mistake.kind === 'vowel'
-      ? `Vers ${mistake.verse}: Vokal prüfen bei ${mistake.expected}`
-      : mistake.kind === 'missing'
-      ? `Vers ${mistake.verse}: ${mistake.expected} ausgelassen`
-      : mistake.heard
-        ? `Vers ${mistake.verse}: statt ${mistake.expected} wurde ${mistake.heard} gehört`
-        : `Vers ${mistake.verse}: ${mistake.expected} nicht richtig`;
-  const line = mistake.kind === 'verse' ? (
-    <Text style={[t.type.callout, styles.line, { color: t.colors.missing, fontFamily: t.fonts.semibold }]} maxFontSizeMultiplier={1.3}>
-      {label}
-    </Text>
-  ) : (
-    <Text
-      style={[t.type.callout, styles.line, onPlay ? styles.flex : undefined, { color: t.colors.inkMuted }]}
-      accessibilityLabel={onPlay ? undefined : label}
-      maxFontSizeMultiplier={1.3}>
-      <Text style={{ color: t.colors.ink, fontFamily: t.fonts.semibold }}>Vers {mistake.verse}: </Text>
-      {mistake.kind === 'missing' ? (
-        <>
-          <Text style={[arabic, { color: t.colors.missing }]}>{mistake.expected}</Text>
-          {' ausgelassen'}
-        </>
-      ) : mistake.heard ? (
-        <>
-          {'Gehört: '}
-          <Text style={arabic}>{mistake.heard}</Text>
-          {' statt '}
-          <Text style={[arabic, { color: mistake.kind === 'vowel' ? t.colors.vowel : t.colors.wrong }]}>{mistake.expected}</Text>
-          {mistake.kind === 'vowel' ? ' · Vokal prüfen' : null}
-        </>
-      ) : (
-        <>
-          <Text style={[arabic, { color: t.colors.wrong }]}>{mistake.expected}</Text>
-          {' nicht richtig'}
-        </>
-      )}
-    </Text>
-  );
-  if (!onPlay) return line;
-  // Ganze Zeile antippbar (große Fläche) – spielt das richtige Wort.
-  return (
-    <Pressable
-      onPress={onPlay}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityHint="Spielt die richtige Aussprache ab"
-      style={({ pressed }) => [
-        styles.mistakeRow,
-        {
-          backgroundColor: sounding ? t.colors.accentSoft : pressed ? t.colors.sunken : 'transparent',
-          borderRadius: t.radius.md,
-          paddingHorizontal: t.space.xs,
-          gap: t.space.xs,
-        },
-      ]}>
-      {line}
-      <View style={[styles.speaker, { backgroundColor: sounding ? t.colors.accent : t.colors.accentSoft }]}>
-        <AudioIcon name="speaker" size={16} color={sounding ? t.colors.onAccent : t.colors.accent} />
-      </View>
-    </Pressable>
   );
 }
 
@@ -389,26 +324,6 @@ const styles = StyleSheet.create({
   scroll: {
     flexGrow: 0,
     flexShrink: 1,
-  },
-  listenHint: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  mistakeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 48,
-  },
-  speaker: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  line: {
-    lineHeight: 38,
-    overflow: 'visible',
   },
   legend: {
     flexDirection: 'row',

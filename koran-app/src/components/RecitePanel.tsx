@@ -21,8 +21,8 @@ interface RecitePanelProps {
   /** Live-Zwischenstände während der Aufnahme (nur mit „Live-Rückmeldung“). */
   onLive?: (update: LiveFeedbackUpdate | null, startVerse: number) => void;
   onBusyChange: (busy: boolean) => void;
-  /** Inhalt nach der Auswertung; `again` setzt auf „bereit“ zurück. */
-  renderResult: (result: AlignmentResult, startVerse: number, again: () => void) => ReactNode;
+  /** Inhalt nach der Auswertung; `again` setzt auf „bereit“ zurück, `recordingUri` ist die Aufnahme zum Anhören. */
+  renderResult: (result: AlignmentResult, startVerse: number, again: () => void, recordingUri: string | null) => ReactNode;
   /** Text über dem Knopf, solange nicht aufgenommen wird. */
   idleHint: string;
   /** Text während der Aufnahme. */
@@ -61,6 +61,7 @@ export function RecitePanel({
     live: settings.liveFeedback,
     cues,
     keep: settings.saveRecordings,
+    strictness: settings.strictness,
   });
   const { state, busy, reset, start, stop } = session;
 
@@ -99,7 +100,7 @@ export function RecitePanel({
               Die Aufnahme hat von selbst geendet (höchstens 5 Minuten am Stück).
             </Text>
           ) : null}
-          {renderResult(state.result, state.startVerse, reset)}
+          {renderResult(state.result, state.startVerse, reset, session.resultUri)}
         </View>
       );
     case 'empty':
