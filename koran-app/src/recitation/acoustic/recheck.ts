@@ -13,6 +13,7 @@ import { isMuqattaat, softenMuqattaat } from '../muqattaat';
 
 import { alignAcoustic, alignWithoutSwallowing, concatFrames, type AcousticFrames, type AcousticResult, type FrameSpan } from './alignAcoustic';
 import { breathe } from './pace';
+import { freeSound } from './readings';
 import { checkWord, nearestSpace, ownVowel, withVowel, type WordCheck, type WordIssue } from './wordCheck';
 import { lookAtSounds, type HearChain } from './soundLook';
 import { SAMPLES_PER_FRAME, wordClasses } from './vocab';
@@ -89,6 +90,12 @@ function isSuspicious(issue: WordIssue, own: string | null, firstWord: boolean):
     case 'vowel':
       return isClearPair(issue, own) ? issue.heard >= 0.12 && issue.expected <= 0.8 : issue.heard >= 0.4 && issue.expected <= 0.3;
   }
+}
+
+/** Hier sind zwei Aussprachen richtig. */
+function isFree(issue: WordIssue, word: RefWord): boolean {
+  const free = freeSound(word);
+  return free?.at === issue.at && (free.kind === 'vowel' ? issue.kind === 'vowel' : issue.kind === 'other' || issue.kind === 'missing');
 }
 
 /** Dieselbe Abweichung im neuen Ausschnitt? */
@@ -260,7 +267,7 @@ export async function alignStrict(
 
   const suspicious = (i: number, check: WordCheck): WordIssue[] =>
     // Vokale prüft der dritte Blick genauer.
-    check.issues.filter((x) => !(sounds && x.kind === 'vowel') && isSuspicious(x, ownVowel(reference[i].display, x.at), i === firstSpoken));
+    check.issues.filter((x) => !(sounds && x.kind === 'vowel') && !isFree(x, reference[i]) && isSuspicious(x, ownVowel(reference[i].display, x.at), i === firstSpoken));
 
   /**
    * Hört die Wörter `start` bis `stop` in den Ausschnitten neu an: je Ausschnitt eine Prüfung pro Wort.

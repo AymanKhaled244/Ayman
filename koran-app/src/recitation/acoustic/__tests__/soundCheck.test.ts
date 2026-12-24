@@ -1,11 +1,12 @@
 import { getRefWords } from '@/quran';
 
-import { scoreChanges, soundChanges } from '../soundCheck';
+import { scoreChanges, soundChanges, type SoundContext } from '../soundCheck';
+import { freeSound } from '../readings';
 import { alignOutputs, modelOutputs, sequenceScore } from '../soundScore';
 import { CTC_BLANK, CTC_CHARS, CTC_VOCAB_SIZE } from '../vocab';
 
 const word = (surah: number, verse: number, i: number): string => getRefWords(surah, verse, verse)[i].display;
-const changes = (display: string, kind: string, context: { stopped?: boolean; next?: string | null } = {}): string[] =>
+const changes = (display: string, kind: string, context: Partial<SoundContext> = {}): string[] =>
   soundChanges(display, { stopped: false, next: null, ...context })
     .filter((c) => c.kind === kind)
     .map((c) => c.word);
@@ -112,6 +113,68 @@ describe('soundChanges', () => {
     expect(qad).toContain('\u0643\u064e\u062f');
     expect(qad.every((w) => w.endsWith('\u062f'))).toBe(true);
     expect(changes('\u0639\u064e\u0628\u064e\u062f\u062a\u0651\u064f\u0645\u0652', 'letter').some((w) => !w.includes('\u062f'))).toBe(false);
+  });
+
+  it('Tanwin geht vor den meisten Buchstaben in diesen auf: der Kurzvokal klingt dort genauso', () => {
+    // 2:182 musin janafan, 5:28 bibasitin yadiya, 2:218 ghafurun rahim
+    for (const [s, v, i] of [[2, 182, 3], [5, 28, 7], [2, 218, 14]]) {
+      const own = word(s, v, i);
+      expect(own).toMatch(/[\u064b-\u064d]$/);
+      const found = changes(own, 'ending', { next: word(s, v, i + 1) });
+      expect(found.length).toBeGreaterThan(0);
+      expect(found.every((w) => /[\u064b-\u064d]$/.test(w))).toBe(true);
+    }
+    // vor einem Kehllaut bleibt das -n hörbar (samiʿun ʿalim, 2:181)
+    const sami = '\u0633\u064e\u0645\u0650\u064a\u0639\u064c';
+    expect(changes(sami, 'ending', { next: '\u0639\u064e\u0644\u0650\u064a\u0645\u064c' })).toContain(sami.replace('\u064c', '\u064f'));
+  });
+
+  it('umgekehrt klingt ein Kurzvokal vor r l m n w y wie Tanwin', () => {
+    const own = word(1, 5, 1); // naʿbudu wa-iyyaka
+    const before = (next: string): string[] => changes(own, 'ending', { next });
+    expect(before(word(1, 5, 2)).some((w) => /[\u064b-\u064d]/.test(w))).toBe(false);
+    expect(before(word(1, 5, 2))).toHaveLength(2);
+    expect(before('\u0642\u064e\u0627\u0644\u064e')).toContain(own.replace(/\u064f$/, '\u064c'));
+  });
+
+  it('sad mit kleinem sin: beide Aussprachen sind richtig', () => {
+    for (const [s, v, i] of [[2, 245, 13], [7, 69, 21], [52, 37, 6], [88, 22, 2]]) {
+      const [ref] = getRefWords(s, v, v).slice(i);
+      expect(ref.display).toContain('\u0635');
+      expect(changes(ref.display, 'letter').some((w) => !w.includes('\u0635'))).toBe(true);
+      const found = changes(ref.display, 'letter', { free: freeSound(ref) });
+      expect(found.every((w) => w.includes('\u0635'))).toBe(true);
+      expect(changes(ref.display, 'vowel', { free: freeSound(ref) }).length).toBeGreaterThan(0);
+    }
+  });
+
+  it('daʿf/duʿf in 30:54: a und u sind richtig, der Vokal zählt dort nicht; anderswo schon', () => {
+    const at = (s: number, v: number, i: number): string[] => {
+      const ref = getRefWords(s, v, v)[i];
+      return changes(ref.display, 'vowel', { free: freeSound(ref) }).filter((w) => !/^\u0636\u064e/.test(w));
+    };
+    for (const i of [4, 9, 16]) expect(at(30, 54, i)).toEqual([]);
+    const daf = getRefWords(8, 66, 66).findIndex((w) => /^\u0636\u064e\u0639\u0652\u0641/.test(w.display));
+    expect(at(8, 66, daf)).toHaveLength(2);
+  });
+
+  it('-iya am Wortende: i und y verschmelzen, „-ya“ ist kein eigener Fehler (yadiya)', () => {
+    const own = word(5, 28, 8);
+    expect(own).toBe('\u064a\u064e\u062f\u0650\u0649\u064e');
+    expect(changes(own, 'vowel').some((w) => w.includes('\u062f\u0652'))).toBe(false);
+    expect(changes(own, 'vowel')).toContain(own.replace('\u0650', '\u064f'));
+  });
+
+  it('Hamza und kleines Ya auf dem Verbindungsstrich bleiben erhalten', () => {
+    // shayʾan, ibrahim (2:124), al-akhira (2:4)
+    const shay = '\u0634\u064e\u064a\u0652\u0640\u0654\u064b\u0627';
+    expect(changes(shay, 'ending')).toContain('\u0634\u064e\u064a\u0652\u0640\u0654\u064c');
+    expect(changes(shay, 'vowel')).toContain('\u0634\u064f\u064a\u0652\u0640\u0654\u064b\u0627');
+    const ibrahim = '\u0625\u0650\u0628\u0652\u0631\u064e\u0670\u0647\u0650\u0640\u06e7\u0645\u064e';
+    const all = soundChanges(ibrahim, { stopped: false, next: null }).map((c) => c.word);
+    expect(all.every((w) => w.includes('\u0640\u06e7'))).toBe(true);
+    // das lange i wird wie bei fihi nicht geprüft
+    expect(all.every((w) => /[\u0647\u062d\u062e]\u0650\u0640/.test(w))).toBe(true);
   });
 });
 

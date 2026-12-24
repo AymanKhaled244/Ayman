@@ -24,7 +24,9 @@ const GROUPS: readonly number[][] = [
   [0x636], [0x637], [0x638], [0x639], [0x63a], [0x641], [0x642], [0x643], [0x644], [0x645], [0x646], [0x648],
   [0x649, 0x64a], // ى ي
 ];
-export const CLASS_COUNT = GROUPS.length + 1;
+/** Eigene Klasse „ص oder س“ für die wenigen Wörter, in denen beides richtig ist; kein Zeichen des Modells gehört zu ihr. */
+export const SAD_OR_SIN_CLASS = GROUPS.length + 1;
+export const CLASS_COUNT = GROUPS.length + 2;
 /** Klasse 0: Leerlauf, Vokalzeichen, Leerzeichen. */
 export const FREE_CLASS = 0;
 

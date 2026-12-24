@@ -4,6 +4,7 @@
  * (ihad statt ahad), ähnlicher Buchstabe (kul statt qul). Entschieden wird in `soundLook.ts`.
  */
 import type { FrameSpan } from './alignAcoustic';
+import type { FreeSound } from './readings';
 import { alignOutputs, modelOutputs, sequenceScore } from './soundScore';
 import { SPACE } from './wordCheck';
 
@@ -37,6 +38,11 @@ const LETTER = /[\u0621-\u063a\u0641-\u064a\u0671]/;
 const PAUSE_SIGN = /[\u06d6-\u06db]/g;
 /** kleines Waw/Ya nach -hu/-hi: gehört zum Vokal davor */
 const SMALL_VOWEL = /[\u06e5\u06e6]/g;
+const LONG_SIGN = /[\u06e5-\u06e7]/;
+/** Vor diesen Anfangsbuchstaben bleibt das -n des Tanwin hörbar; sonst geht es ganz oder halb im nächsten auf. */
+const KEEPS_NUN = /^[\u0621-\u0626\u0647\u0639\u062d\u063a\u062e]/;
+/** In diesen Anfangsbuchstaben geht es ganz auf (r l m n w y): Ein Kurzvokal davor klingt genauso. */
+const TAKES_NUN = /^[\u0631\u0644\u0645\u0646\u0648\u064a]/;
 
 /**
  * Buchstaben, die Lernende verwechseln: gleiche oder benachbarte Artikulationsstelle, dazu س/ف aus einer Rückmeldung.
@@ -69,8 +75,9 @@ interface Part {
 function split(word: string): Part[] {
   const parts: Part[] = [];
   for (const ch of word) {
-    if (LETTER.test(ch)) parts.push({ letter: ch, marks: '' });
-    else if (ch !== TATWEEL && parts.length > 0) parts[parts.length - 1].marks += ch;
+    // Auf dem Verbindungsstrich sitzen Hamza (shayʾan) und kleines Ya (ibrahim).
+    if (LETTER.test(ch) || ch === TATWEEL) parts.push({ letter: ch, marks: '' });
+    else if (parts.length > 0) parts[parts.length - 1].marks += ch;
   }
   return parts;
 }
@@ -89,6 +96,7 @@ function isLong(vowel: string, own: Part, next: Part | undefined): boolean {
   if (own.marks.includes(DAGGER_ALIF)) return true;
   if (!next || [...VOWELS, ...TANWINS, SHADDA, SUKUN].some((m) => next.marks.includes(m))) return false;
   if (next.letter === ALIF || next.letter === ALIF_MAQSURA) return true;
+  if (next.letter === TATWEEL) return LONG_SIGN.test(next.marks);
   return (next.letter === WAW && vowel === DAMMA) || (next.letter === YA && vowel === KASRA);
 }
 
@@ -97,10 +105,21 @@ export interface SoundContext {
   stopped: boolean;
   /** nächstes Soll-Wort */
   next: string | null;
+  /** Laut, der hier zwei richtige Aussprachen hat */
+  free?: FreeSound | null;
+}
+
+/** Endungen, die an dieser Stelle anders klingen als die eigene. */
+function otherEndings(display: string, tanwin: boolean, next: string | null): readonly string[] {
+  // Mit Artikel gibt es kein Tanwin; vor Hamzat al-Wasl klingt „-i l-“ fast wie „-in“.
+  if (display.startsWith(ALIF_WASL) || next?.startsWith(ALIF_WASL)) return VOWELS;
+  if (tanwin && next !== null && !KEEPS_NUN.test(next)) return TANWINS;
+  if (!tanwin && next !== null && TAKES_NUN.test(next)) return VOWELS;
+  return [...VOWELS, ...TANWINS];
 }
 
 /** Alle naheliegenden Abweichungen eines Soll-Wortes. */
-export function soundChanges(display: string, { stopped, next }: SoundContext): SoundChange[] {
+export function soundChanges(display: string, { stopped, next, free }: SoundContext): SoundChange[] {
   const parts = split(display.replace(PAUSE_SIGN, ''));
   const out: SoundChange[] = [];
   const add = (kind: SoundKind, i: number, own: Part, dropAfter = false): void => {
@@ -119,18 +138,18 @@ export function soundChanges(display: string, { stopped, next }: SoundContext): 
       if (last) {
         // Tanwin vor Hamzat al-Wasl bekommt einen Hilfsvokal (ahaduni llah): nicht prüfen.
         if (!stopped && !(tanwin && next?.startsWith(ALIF_WASL))) {
-          // Mit Artikel gibt es kein Tanwin; vor Hamzat al-Wasl klingt „-i l-“ fast wie „-in“.
-          const others = display.startsWith(ALIF_WASL) || next?.startsWith(ALIF_WASL) ? VOWELS : [...VOWELS, ...TANWINS];
-          for (const other of others) if (other !== mark) add('ending', i, replaced(other), silentAlif);
+          for (const other of otherEndings(display, tanwin, next)) if (other !== mark) add('ending', i, replaced(other), silentAlif);
         }
-      } else if (!isLong(mark, part, following)) {
+      } else if (!isLong(mark, part, following) && !(free?.kind === 'vowel' && free.at === i)) {
         for (const other of VOWELS) if (other !== mark) add('vowel', i, replaced(other));
         // Verschluckter Vokal (kufwan statt kufuwan); beim ersten Buchstaben und nach Schadda nicht sprechbar.
-        if (i > 0 && !marks.includes(SHADDA)) add('vowel', i, replaced(SUKUN));
+        // In „-iya“ am Ende verschmelzen i und y (yadiya): Das i ist kaum einzeln zu hören.
+        const iya = mark === KASRA && i === parts.length - 2 && (following.letter === ALIF_MAQSURA || following.letter === YA);
+        if (i > 0 && !marks.includes(SHADDA) && !iya) add('vowel', i, replaced(SUKUN));
       }
     }
     // Ohne Zeichen geht der Buchstabe im nächsten auf, auch über die Wortgrenze (qat tabayyana) oder ist stumm.
-    if (marks === '') return;
+    if (marks === '' || (free?.kind === 'letter' && free.at === i)) return;
     // Nach ع rutscht ه von selbst Richtung ح (yasmaʿha).
     const slurred = letter === '\u0647' && parts[i - 1]?.letter === '\u0639';
     for (const other of slurred ? [] : (OTHERS.get(letter) ?? [])) add('letter', i, { letter: other, marks });
@@ -152,6 +171,8 @@ export function scoreChanges(
   words: readonly string[],
   at: number,
   changes: readonly SoundChange[],
+  /** kleinste Wahrscheinlichkeit je Rahmen, siehe `sequenceScore` */
+  least?: number,
 ): number[] | null {
   const outputs: number[] = [];
   let start = 0;
@@ -179,10 +200,10 @@ export function scoreChanges(
     const key = `${first}-${last}`;
     let expected = base.get(key);
     if (expected === undefined) {
-      expected = sequenceScore(logProbs, outputs.slice(first, last), from, to);
+      expected = sequenceScore(logProbs, outputs.slice(first, last), from, to, least);
       base.set(key, expected);
     }
     const other = [...outputs.slice(first, start + head), ...said.slice(head, said.length - tail), ...outputs.slice(end - tail, last)];
-    return sequenceScore(logProbs, other, from, to) - expected;
+    return sequenceScore(logProbs, other, from, to, least) - expected;
   });
 }

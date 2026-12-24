@@ -23,19 +23,20 @@ function speak(words: readonly string[], pauses: readonly number[]): { outputs: 
   return { outputs, quiet };
 }
 
-function logProbsOf(outputs: readonly number[]): Float32Array {
-  const p = new Float32Array(outputs.length * CTC_VOCAB_SIZE).fill(Math.log(1e-4));
+function logProbsOf(outputs: readonly number[], others = 1e-4): Float32Array {
+  const p = new Float32Array(outputs.length * CTC_VOCAB_SIZE).fill(Math.log(others));
   outputs.forEach((v, t) => (p[t * CTC_VOCAB_SIZE + v] = Math.log(0.99)));
   return p;
 }
 
 /**
  * Das Modell „erinnert“ sich im ganzen Stück an den Soll-Text und hört erst in den Ketten, was wirklich gesagt wurde.
+ * Ganz sicher ist es sich dabei nicht (`doubt` = Wahrscheinlichkeit jedes anderen Zeichens).
  * Jeder Rahmen des Tons trägt seine Nummer, damit die Kette weiß, welche Stelle gefragt ist.
  */
-async function recite(verses: [surah: number, from: number, to: number], change: Record<number, string>, options: { pauses?: number[]; strictness?: Strictness } = {}) {
+async function recite(verses: [surah: number, from: number, to: number], change: Record<number, string>, options: { pauses?: number[]; strictness?: Strictness; noise?: number; doubt?: number } = {}) {
   const ref = getRefWords(...verses);
-  const { pauses = [ref.length - 1], strictness = 'normal' } = options;
+  const { pauses = [ref.length - 1], strictness = 'normal', noise = 0, doubt = 1e-3 } = options;
   const text = ref.map((w) => w.display);
   const said = speak(text.map((w, i) => change[i] ?? w), pauses);
   const remembered = speak(text, pauses);
@@ -43,8 +44,8 @@ async function recite(verses: [surah: number, from: number, to: number], change:
   expect(said.outputs).toHaveLength(remembered.outputs.length);
   const frames = said.outputs.length;
   const pcm = new Int16Array(frames * SAMPLES_PER_FRAME);
-  for (let t = 0; t < frames; t++) if (!said.quiet.has(t)) pcm.fill(LEVEL + t, t * SAMPLES_PER_FRAME, (t + 1) * SAMPLES_PER_FRAME);
-  const audio = foldPosteriors(logProbsOf(remembered.outputs), frames);
+  for (let t = 0; t < frames; t++) pcm.fill(said.quiet.has(t) ? LEVEL * noise : LEVEL + t, t * SAMPLES_PER_FRAME, (t + 1) * SAMPLES_PER_FRAME);
+  const audio = foldPosteriors(logProbsOf(remembered.outputs, doubt), frames);
   const chains: number[][] = [];
   const hear = async (chain: Int16Array) => {
     const at = Array.from({ length: chain.length / SAMPLES_PER_FRAME }, (_, t) => chain[t * SAMPLES_PER_FRAME + 1] - LEVEL);
@@ -77,9 +78,37 @@ describe('lookAtSounds: falsche Laute, die das Modell im ganzen Vers aus dem Ged
     expect(marks).toEqual([`${ref[i].verse}:${ref[i].wordIndex} vowel ${withEnd(i, vowel)}`]);
   });
 
+  it('was schon im ganzen Vers völlig klar ist, wird nicht einzeln gehört', async () => {
+    expect((await recite([1, 1, 7], {}, { doubt: 1e-7 })).chains).toEqual([]);
+  });
+
+  it('lange Aufnahmen: höchstens 90 s Wort-Ketten', async () => {
+    const { chains, ref } = await recite([2, 1, 40], {});
+    const seconds = chains.reduce((n, c) => n + c.length, 0) * 0.04;
+    expect(ref.length).toBeGreaterThan(400);
+    expect(seconds).toBeGreaterThan(80);
+    expect(seconds).toBeLessThan(93);
+  });
+
   it('beim Anhalten nach dem Wort zählt der Endvokal nicht', async () => {
     const i = at(3, 0);
     expect((await recite([1, 1, 7], { [i]: withEnd(i, '\u064f') }, { pauses: [i, 28] })).marks).toEqual([]);
+  });
+
+  it('Rauschen: die Pause ist am gleichmäßigen Grundpegel zu erkennen', async () => {
+    const i = at(3, 0);
+    expect((await recite([1, 1, 7], { [i]: withEnd(i, '\u064f') }, { pauses: [i, 28], noise: 0.06 })).marks).toEqual([]);
+  });
+
+  it('Hall in der Pause: am Pausenzeichen zählt auch der Abstand zum nächsten Wort', async () => {
+    // 49:12 wattaqu llaha ۚ inna: angehalten klingt der Endvokal nach nichts, verbunden gelesen ist er falsch.
+    const verse = getRefWords(49, 12, 12);
+    const i = 26;
+    expect(verse[i].display).toMatch(/\u064e \u06da$/);
+    const change = { [i]: verse[i].display.replace('\u064e \u06da', '\u0650 \u06da') };
+    const end = verse.length - 1;
+    expect((await recite([49, 12, 12], change, { pauses: [i, end], noise: 0.12 })).marks).toEqual([]);
+    expect((await recite([49, 12, 12], change, { pauses: [end], noise: 0.12 })).marks).toHaveLength(1);
   });
 
   it('Vokal im Wort: ihad statt ahad', async () => {

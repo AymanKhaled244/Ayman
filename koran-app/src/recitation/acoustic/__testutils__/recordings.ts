@@ -18,8 +18,8 @@ export interface Recording {
   looks: Record<string, string>;
   /** Ketten aus einzelnen Wörtern (soundLook.ts), in der Reihenfolge der Anfragen; `samples` = Länge */
   chains: { samples: number; heard: string }[];
-  /** stille Rahmen des Modells je Stück: dort klingt der Ersatz-Ton leise (eine Pause beim Lesen) */
-  quiet: number[][];
+  /** Lautstärke je Rahmen des Modells (255 = lauteste Stelle), je Stück base64: für Pausen und Satzgrenzen */
+  levels: string[];
 }
 
 /** Luqman 1–11: ohne Absicht falsch · mit absichtlichen Fehlern · dieselbe über das Mikrofon der Testseite */
@@ -37,8 +37,8 @@ export function readFrames(base64: string): { frames: number; logProbs: Float32A
 /** So viele Rahmen Stille lässt `cutSilence` an jedem Rand stehen. */
 const KEPT = 5;
 const LEVEL = 5000;
-/** leiser als eine Lesepause, aber lauter als Stille, die gekürzt wird */
-const QUIET = 150;
+/** leiser als eine Lesepause, aber lauter als Stille, die gekürzt wird (2 % der lautesten Stelle) */
+const QUIETEST = 0.022;
 /** So viele Samples ohne Ton stehen am Anfang jeder Kette, sonst nirgends. */
 const CHAIN_LEAD = 3200;
 
@@ -57,14 +57,14 @@ export function play(recording: Recording): { samples: Int16Array; letters: Lett
   let at = pause;
   let heardBefore = 0; // Samples ohne Pausen
   for (const [i, part] of recording.parts.entries()) {
-    const quiet = new Set(recording.quiet[i]);
+    const levels = Array.from(atob(recording.levels[i]), (c) => c.charCodeAt(0));
     partAt.set(heardBefore, part.heard);
     const frames = Math.ceil(part.samples / FRAME_SAMPLES);
     for (let f = KEPT; f < frames - KEPT; f++) {
       const number = heardBefore / FRAME_SAMPLES + f;
       const start = at + f * FRAME_SAMPLES;
-      const soft = quiet.has(Math.floor((f * FRAME_SAMPLES) / SAMPLES_PER_FRAME));
-      samples.fill(soft ? QUIET : LEVEL, start, start + FRAME_SAMPLES);
+      const level = levels[Math.floor((f * FRAME_SAMPLES) / SAMPLES_PER_FRAME)] ?? 255;
+      samples.fill(LEVEL * Math.max(QUIETEST, level / 255), start, start + FRAME_SAMPLES);
       samples[start] += number % 200;
       samples[start + 1] += Math.floor(number / 200);
     }
