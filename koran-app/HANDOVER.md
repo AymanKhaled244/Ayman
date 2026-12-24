@@ -60,7 +60,7 @@ Eine App zum Koran-Lernen: Man rezitiert, die App hört zu und zeigt Wort für W
 - Whisper („Genau“/„Schnell“) ist seit 22.12.2026 entfernt; alter Stand: Commit `617c429`.
 - Audio-Quellen und Pflicht-Nennung: `docs/audio-sources.md`. Zeitdaten höchstens 7 Tage speichern und nie ins Repo legen.
 
-**Prüfen** (in `koran-app/`): `npm install`, `npx tsc --noEmit -p .`, `npx jest` (365 Tests; weniger als früher, weil die Whisper-Tests weg sind), `npx eslint src modules tools` (0 Fehler), `npx expo-doctor`.
+**Prüfen** (in `koran-app/`): `npm install`, `npx tsc --noEmit -p .`, `npx jest --testTimeout=20000` (453 Tests), `npx eslint src modules tools` (0 Fehler), `npx expo-doctor`.
 
 **Zugänge und Stolpersteine:**
 - Hugging Face und Expo sind über die Umgebung „Ayman“ angemeldet; der Schlüssel wird unterwegs eingesetzt. Programme brauchen nur einen Platzhalter, z. B. `EXPO_TOKEN=proxy-injected`. Echte Schlüssel nie in Chat oder Repo (**das Repo ist öffentlich**).
@@ -77,15 +77,50 @@ In der Ausgabe steht `https://c-….on.expo.app`. Ayman bekommt denselben Link m
 ## 5. Woran gerade gearbeitet wird
 
 <!-- STAND-ANFANG -->
-**Testseite** (`tools/test-space/README.md`): seit 22.12.2026 **öffentlich** (Aymans Entscheidung), https://koranapp-koran-test.static.hf.space, ohne Anmeldung. Gleiches Modell und gleiche Auswertung wie die App, rechnet im Browser. Aufnahme am iPad hat geklappt, iPhone noch unbestätigt. Nach Änderungen an `src/recitation`: `npm run deploy`, danach mit `e2e.mjs` prüfen.
+**Testseite** (`tools/test-space/README.md`): seit 22.12.2026 **öffentlich** (Aymans Entscheidung), https://koranapp-koran-test.static.hf.space, ohne Anmeldung. Gleiches Modell und gleiche Auswertung wie die App, rechnet im Browser. Läuft bei Testern auf iPhone, iPad und Android. Nach Änderungen an `src/recitation`: `npm run deploy`, danach mit `e2e.mjs` prüfen.
 
 **Erkennung.** Laien-Aufnahmen: rund 1 % der richtigen Wörter werden rot (Whisper: 12 %). Aymans Luqman-Aufnahmen: 114 von 115 richtig (7:13 ist ein echter Versprecher); in der Fehler-Aufnahme werden alle absichtlichen Fehler gefunden, die Schwellen wurden aber **an genau dieser Aufnahme eingestellt**. Ähnlich klingende Verwechslungen: 22 von 29. Stufen `vowel` („Aussprache prüfen“) und `unsure` (Muqatta'at). Dehnung (Madd) ist bewusst nicht gebaut. Live werden nur grobe Fehler sofort gemeldet, feine erst nach dem Stopp. Zahlen und Vorbehalte: `tools/model/acoustic-test/README.md`.
 
 **Beobachtet:** Ist der Rechner überlastet, geht Ton verloren (1,2 s von 122 s), und ein richtiges Wort wird „ausgelassen“. Auf langsamen Handys prüfen.
 
-**Android-App:** APK aus 94876d2 gebaut (`docs/android-bauen.md`), Ayman hat sie im Chat bekommen. Im Emulator ohne Absturz: Modell laden, Aufnahme, Ergebnis, Moduswechsel. Nie auf einem echten Handy. Signiert mit dem **öffentlichen** Debug-Schlüssel der Expo-Vorlage: nur für wenige Bekannte, vor breiter Verteilung eigener Schlüssel (dann Neuinstallation, Lernstand weg). Der Rechenaufwand steigt mit den Fehlern: 13 s Rezitation mit zwei Fehlern brauchten 7 Modellaufrufe. Kurze Wörter, die nur teilweise verschluckt sind, können als richtig durchgehen.
+**Android-App:** zuletzt am 24.12.2026 mit der neuen Erkennung gebaut (`docs/android-bauen.md`), Ayman hat sie im Chat bekommen. Im Emulator ohne Absturz: Modell laden, Aufnahme, Ergebnis, Moduswechsel. Nie auf einem echten Handy. Signiert mit dem **öffentlichen** Debug-Schlüssel der Expo-Vorlage: nur für wenige Bekannte, vor breiter Verteilung eigener Schlüssel (dann Neuinstallation, Lernstand weg). Der Rechenaufwand steigt mit den Fehlern: 13 s Rezitation mit zwei Fehlern brauchten 7 Modellaufrufe. Kurze Wörter, die nur teilweise verschluckt sind, können als richtig durchgehen.
 **Eigene Aufnahmen** (`src/recordings`, `tools/test-space/public/recordings.js`): nur auf dem Gerät, App an, Webseite aus (Tester sollen nichts hinterlassen). Kein Konto, kein Server. iPhone nur über die Webseite, weil das Apple-Konto fehlt.
-**Hör dich an** (24.12.2026, nur App, nie auf einem echten Handy): Im Ergebnis hat jede markierte Stelle „Du“ (eigene Aufnahme mit rund einem Wort davor und danach) und „Richtig“. `originalTime.ts` rechnet Rahmen in Zeiten der Aufnahme um (`result.times`), `src/state/ownClips.ts` wählt den Ausschnitt, `summarizeResult` hängt ihn als `clip` an, `src/audio/useOwnAudio.ts` spielt ihn. „Meine Aufnahmen“ merkt sich die Stellen (`mistakes`, fehlt bei alten Einträgen). Ohne Speichern bleibt die Datei bis zum Verlassen des Ergebnisses im Cache; Reste räumt der nächste App-Start weg.
+**Hör dich an** (24.12.2026, App und Testseite, nie als App auf einem echten Handy): Im Ergebnis hat jede markierte Stelle „Du“ (eigene Aufnahme mit rund einem Wort davor und danach) und „Richtig“. `originalTime.ts` rechnet Rahmen in Zeiten der Aufnahme um (`result.times`), `src/state/ownClips.ts` wählt den Ausschnitt, `useOwnAudio.ts` (App) und `places.js` (Testseite) spielen ihn. Ohne Speichern bleibt die Datei bis zum Verlassen des Ergebnisses im Cache; Reste räumt der nächste App-Start weg.
+
+**Rückmeldungen der ersten Tester** (24.12.2026). Am häufigsten: falsche Endvokale blieben grün. Ursache: Niemand prüfte sie, und das Modell schreibt im ganzen Vers den bekannten Text hin. Lösung, der „dritte Blick“ (`soundLook.ts`, `soundCheck.ts`): Jedes grüne Wort wird ohne Nachbarn gehört, Verdächtige zusammen mit dem nächsten Wort. Fast alles davon ist nur ein Hinweis (blau, „Aussprache prüfen“). Dazu:
+- `repair.ts`: In langen Stücken zerfällt das Modell manchmal zu Buchstabensalat (Tester: Basmala rot, obwohl richtig). Solche Stellen werden satzweise neu gehört, ohne Blick auf den Soll-Text.
+- `readings.ts`: Stellen mit zwei richtigen Lesungen (30:54, ص mit kleinem س).
+- Nicht geprüft: Endvokal vor einer Pause, Tanwin gegen Kurzvokal, wo er im nächsten Buchstaben aufgeht. Ab etwa 2 Minuten Ton bleiben die unverdächtigsten Wörter ohne dritten Blick.
+- Testseite: zwei Kerne, wenn der Browser sie freigibt; nach einem Absturz eine Woche lang einer. `?kerne=1` zum Vergleichen, Rechenzeit unter „Technische Details“.
+
+**Abschlussmessung** an 1.493 zurückgehaltenen Clips, ein einziger Lauf (Stand c0fd5c1, vorher e9fb0e8). Danach nicht mehr eingestellt; wer an diesen Clips Schwellen dreht, verbraucht den Test.
+
+| Gefunden (rot oder blau) | vorher | Normal | Streng |
+|---|---|---|---|
+| Endvokal, Profi-Schnitt (74) | 0 | 70 | 70 |
+| Endvokal, ganze kurze Suren (18) | 0 | 13 | 13 |
+| Endvokal, Laien, Soll-Text geändert (117) | 1 | 73 | 82 |
+| Vokal innen, Profi-Schnitt (49) | 18 | 44 | 45 |
+| Vokal innen, Laien, Soll-Text geändert (124) | 48 | 86 | 97 |
+| Vokal innen, echte Fehler in Sure 112 (7) | 0 | 2 | 3 |
+| kufwan statt kufuwan, echt (40) | 0 | 25 | 30 |
+| ähnlicher Buchstabe, Profi-Schnitt (44) | 17 | 30 | 36 |
+| ähnlicher Buchstabe, synthetische Stimmen (114) | 9 | 24 | 32 |
+| vom Prüfer markierte echte Fehler (7) | 0 | 0 | 0 |
+
+| Richtiges zu Unrecht markiert | vorher | Normal | Streng |
+|---|---|---|---|
+| Laien, RetaSy (965) | 10 | **44 (4,6 %)** | 76 (7,9 %) |
+| Laien, Sure 112 (443) | 3 | 10 (2,3 %) | 13 (2,9 %) |
+| Laien, 5:109 (608) | 0 | 3 (0,5 %) | 4 (0,7 %) |
+| Laien, sobolev (194) | 0 | 4 (2 %) | 7 (4 %) |
+| Profis (765) | 0 | 1 (0,1 %) | 1 (0,1 %) |
+
+**Ziel verfehlt:** Normal sollte bei Laien höchstens 1,5 % markieren, Streng 4 %. Fast alles Zusätzliche ist blau, rot blieb gleich (RetaSy 11 statt 10). Ob RetaSy-Sprecher dort teils wirklich ungenau lasen, ist ungeklärt. Gerechneter Ton 2,30 statt 1,75 × Aufnahmelänge. Vor einem Start im Store müssen die Fehlalarme bei Laien runter; dafür braucht es neue Laien-Aufnahmen zum Einstellen, nicht diese Clips.
+
+**Kandidat für die nächste Runde:** Wortprüfer von Tilawa (MIT, v5 2,3 MB, v6 13,7 MB). Zusammen mit dem dritten Blick fand er an Profi-Schnitten mehr (Endvokal 93 statt 82 %, Buchstaben 84 statt 43 %), v6 hatte bei Laien die wenigsten Fehlalarme. Noch nicht eingebaut: Der Vorteil war bei gleichem Fehlalarm nicht eindeutig, und er braucht ein zweites Modell in App und Testseite. Eigenes Nachtrainieren ist für 0 € nicht realistisch.
+
+**Zu klären:** Die Wort-Aussprache von quran.com zu 1:6 (Wort 2 und 3) klingt für das Modell am Ende nach -i statt -a. Jemand mit Koran-Wissen muss hineinhören. Datensatz QuranMB (1.642 Clips mit echten Fehlern): Etiketten erst nach Annahme von Bedingungen auf Hugging Face, entscheidet Ayman.
 
 **Offen aus der Abschlussprüfung** (an 94876d2, nichts davon schwer):
 - Sehr bekannte kurze Suren: Das Modell ergänzt aus dem Gedächtnis. 14 von 72 ersetzten Wörtern blieben grün, 12 davon in Sure 112 (künstlich geschnittener Profi-Ton).
@@ -94,7 +129,6 @@ In der Ausgabe steht `https://c-….on.expo.app`. Ayman bekommt denselben Link m
 - `alignWithoutSwallowing`: ein Fall, in dem ein ausgelassenes Wort dadurch grün wird (6:0, wenn 6:0 und 6:1 fehlen).
 - Wiederholen einer Stelle: 3 von 24 zusammengeschnittenen Aufnahmen haben ein falsches rotes Wort, live kommen vereinzelt Fehl-Töne (6:4, 9:4 bis 9:7).
 - Ohne Test: `s.to > from` in `forgiveCuts()` und `MIN_GAP_LETTERS` in `recognize.ts`.
-- Testseite: Scheitert die Auswertung, ist die Aufnahme weg (die App behält sie).
 <!-- STAND-ENDE -->
 
 ## 6. Nächste Schritte

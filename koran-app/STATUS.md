@@ -1,6 +1,6 @@
 # STATUS – Koran-App
 
-**Zuletzt aktualisiert:** 22.12.2026 (Weihnachtsferien)
+**Zuletzt aktualisiert:** 24.12.2026 (Weihnachtsferien)
 **Code:** GitHub-Repo `AymanKhaled244/Ayman`, Branch `claude/koran-app-start`, Ordner `koran-app/`
 
 ## Wo wir stehen
@@ -16,14 +16,15 @@
   - Risiko: Schnittstelle für Mitlese-Zeiten ist „veraltet“ – fällt sie weg, laufen Audio + Wort antippen weiter, nur das Aufleuchten nicht
 - ✅ Sprachmodell nicht im iCloud-Backup (Apple-Regel 2.23)
 - ✅ Neue Erkennung in App und Testseite: bei Laien-Stimmen 1 % statt 12 % der richtigen Wörter zu Unrecht rot, 104 von 113 absichtlichen Fehlern erkannt – Details `tools/model/acoustic-test/README.md`
-- ✅ Testseite öffentlich, ohne Anmeldung: https://koranapp-koran-test.static.hf.space (iPhone noch ungetestet)
+- ✅ Testseite öffentlich, ohne Anmeldung: https://koranapp-koran-test.static.hf.space (am iPhone und auf Android-Handys von ersten Testern benutzt)
 - ✅ Android-App (APK, 99 MB, kostenlos ohne Store) gebaut und im simulierten Handy ohne Absturz getestet; **auf einem echten Handy noch nie gelaufen**. Anleitung: `docs/android-bauen.md`
 - ✅ Unabhängige Kontrolle der Erkennung abgeschlossen: kein schwerer Fehler offen, kleinere Punkte in `HANDOVER.md`
 - ✅ Kleine Fehler im Wort: falsche Konsonanten, Vorsilben und Endungen werden rot, falsche Kurzvokale „Aussprache prüfen“; الٓمٓ usw. nie mehr falsch; ausgelassener Vers als eine Zeile
 - ✅ Fehler behoben: In 2719 von 6236 Versen saßen Markierung und Wort-Ton auf dem falschen Wort; ein Test prüft jetzt alle Verse
 - ✅ Eigene Aufnahmen speichern und später anhören: in der App (Einstellungen → „Meine Aufnahmen“, an) und auf der Testseite (Schalter, aus). Nur auf dem Gerät. Auf echten Handys noch ungetestet
-- ✅ Eigene Fehler anhören: im Ergebnis „Du“ und „Richtig“ neben jeder markierten Stelle, in „Meine Aufnahmen“ direkt zum Fehler springen (nur App, auf echten Handys noch ungetestet)
-- ✅ 365 automatische Tests grün, darunter beide Luqman-Aufnahmen (ohne Ton)
+- ✅ Eigene Fehler anhören: im Ergebnis „Du“ und „Richtig“ neben jeder markierten Stelle, in „Meine Aufnahmen“ direkt zum Fehler springen (App und Testseite, auf echten Handys noch ungetestet)
+- ✅ Rückmeldungen der ersten Tester umgesetzt: falsche Endvokale, Vokale im Wort und ähnliche Buchstaben werden gefunden, Genauigkeit „Normal“ oder „Streng“, Testseite rechnet mit zwei Kernen. Haken: Bei einer Laien-Gruppe sind 4,6 % der richtigen Wörter blau oder rot, Ziel war 1,5 %. Messung: Tabelle in `HANDOVER.md`, Abschnitt 5
+- ✅ 453 automatische Tests grün, darunter beide Luqman-Aufnahmen (ohne Ton)
 - 📄 Für einen neuen Chat: `HANDOVER.md`
 
 ## Entscheidungen von Ayman
@@ -37,7 +38,7 @@
 1. ~~Design~~ ✅ B  2. ~~Fehler-Ton~~ ✅ 1
 3. ~~Hugging-Face-Konto~~ ✅ (KoranApp)
 4. ~~Expo-Konto~~ ✅
-5. **Als Nächstes:** Testseite am iPhone in Safari öffnen, eine andere Sure als Luqman mit fünf aufgeschriebenen Fehlern rezitieren; Screenshot, Liste und Sekunden nach „Stopp“ schicken
+5. **Als Nächstes:** Tester bitten, die neue Testseite zu probieren und je zwei Aufnahmen zu schicken (eine richtig, eine mit aufgeschriebenen Fehlern). Echte Fehler von Laien fehlen am meisten
 6. Android-Handy ausleihen (ca. 1 GB frei), `koran-app.apk` aus dem Chat installieren, Al-Fatiha rezitieren, Sekunden bis zum Ergebnis stoppen, Modell nennen
 7. **Erst wenn das überzeugt:** Apple-Developer-Konto (99 €/Jahr)
 
@@ -69,7 +70,7 @@
 **Notieren:** Was war falsch markiert, obwohl richtig? (Wichtigster Fehler!) Screenshot + Sure/Vers aufschreiben.
 
 ## Nächste Schritte (Claude)
-- Kleinere Funde der Abschlussprüfung beheben (Liste in `HANDOVER.md`), zusammen mit dem, was Aymans Tests zeigen
+- Zweite Runde Rückmeldungen auswerten; danach entscheiden, ob ein kleiner Wortprüfer dazukommt (`HANDOVER.md`, Abschnitt 5)
 - Aymans Test auf einem echten Android-Handy auswerten
 - Aymans Test mit einer anderen Sure auswerten
 - Danach: Web-Version der App mit Erkennung (vorgeschlagen), Impressum und Datenschutzerklärung vorbereiten
