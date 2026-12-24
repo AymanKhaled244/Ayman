@@ -47,7 +47,7 @@ async function letters(pcm: Int16Array): Promise<quranEar.Letters> {
 export async function recognizeRecording(
   wavUri: string,
   modelPath: string,
-  options: Pick<RecognizeInput, 'surah' | 'startVerse' | 'cancelled' | 'onProgress'>,
+  options: Pick<RecognizeInput, 'surah' | 'startVerse' | 'strictness' | 'cancelled' | 'onProgress'>,
 ): Promise<RecognizeOutcome> {
   await enqueue(() => load(modelPath));
   let samples: Int16Array;

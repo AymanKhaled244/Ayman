@@ -11,6 +11,7 @@ import {
   verseNeedsScroll,
   verseOutOfView,
 } from '@/audio';
+import { useOwnAudio } from '@/audio/useOwnAudio';
 import { useRecitationPlayer } from '@/audio/useRecitationPlayer';
 import { useWordAudio } from '@/audio/useWordAudio';
 import { AudioNotice } from '@/components/audio/AudioNotice';
@@ -136,9 +137,12 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
 
   // ----- Hören: Wort antippen, ganze Sure vom Scheich, Mitlesen ----------------
   const wordAudio = useWordAudio();
+  /** Eigene Aufnahme zum letzten Ergebnis, eine Stelle nach der anderen. */
+  const ownAudio = useOwnAudio();
   const recitation = useRecitationPlayer({ surah, reciterId: settings.reciterId });
   const { stop: stopRecitation, seekToVerse } = recitation;
   const { playWord, stop: stopWord } = wordAudio;
+  const { play: playOwn, stop: stopOwn } = ownAudio;
   const recitationActive = recitation.phase !== 'idle';
 
   // Während Aufnahme/Auswertung nichts abspielen (stoppt laufende Wiedergabe sofort).
@@ -231,6 +235,7 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
       // Moduswechsel beendet jedes Abspielen.
       stopRecitation();
       stopWord();
+      stopOwn();
       setMode(next);
       setPracticeResult(null);
       setLiveResult(null);
@@ -240,7 +245,7 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
         requestAnimationFrame(() => scrollToVerse(startVerse));
       }
     },
-    [busy, resetMemorize, scrollToVerse, startVerse, stopRecitation, stopWord],
+    [busy, resetMemorize, scrollToVerse, startVerse, stopOwn, stopRecitation, stopWord],
   );
 
   // ----- Vers antippen ---------------------------------------------------------
@@ -337,7 +342,14 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
   const shownResult = liveResult ?? practiceResult;
   const statusMap = useMemo(() => (shownResult ? statusesByVerse(shownResult) : null), [shownResult]);
 
-  const onPracticeResult = useCallback((result: AlignmentResult | null) => setPracticeResult(result), []);
+  const onPracticeResult = useCallback(
+    (result: AlignmentResult | null) => {
+      setPracticeResult(result);
+      // Ergebnis verlassen: Die Aufnahme dazu ist dann vielleicht schon gelöscht.
+      if (!result) stopOwn();
+    },
+    [stopOwn],
+  );
   const onPracticeLive = useCallback(
     (update: LiveFeedbackUpdate | null, from: number) => {
       setLiveResult(update ? update.display : null);
@@ -606,7 +618,7 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
             onBusyChange={setBusy}
             idleHint={`Rezitiere ab Vers ${startVerse}. Tippe einen anderen Vers an, um dort zu beginnen.`}
             recordingHint={`Ich höre zu … rezitiere ab Vers ${startVerse}.`}
-            renderResult={(result, from, again) => (
+            renderResult={(result, from, again, recordingUri) => (
               <ResultSummary
                 summary={summarizeResult(result)}
                 statuses={result.words.map((w) => w.status)}
@@ -621,6 +633,9 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
                 onRestart={() => continueFrom(1)}
                 onPlayWord={playMistake}
                 soundingKey={playingKey}
+                onPlayOwn={recordingUri ? (clip, key) => playOwn(recordingUri, key, clip) : undefined}
+                onStopOwn={stopOwn}
+                ownKey={ownAudio.playingKey}
               />
             )}
           />
@@ -786,7 +801,10 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
             },
           ]}>
           <View style={styles.notice}>
-            <AudioNotice message={wordAudio.error} onDismiss={wordAudio.clearError} />
+            <AudioNotice
+              message={ownAudio.error ?? wordAudio.error}
+              onDismiss={ownAudio.error ? ownAudio.clearError : wordAudio.clearError}
+            />
           </View>
           {panel}
         </View>

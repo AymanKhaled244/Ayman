@@ -16,7 +16,7 @@ import { getVerseWords } from '@/quran';
 import { useSettings } from '@/state/settings';
 import { FONT_SCALE_MAX, FONT_SCALE_MIN, FONT_SCALE_STEP } from '@/state/settingsLogic';
 import { quranMetrics, useTheme } from '@/theme';
-import type { MistakeSound, ThemePreference } from '@/types';
+import type { MistakeSound, Strictness, ThemePreference } from '@/types';
 
 const THEME_OPTIONS: readonly SegmentOption<ThemePreference>[] = [
   { value: 'light', label: 'Hell' },
@@ -28,6 +28,11 @@ const SOUND_OPTIONS: readonly SegmentOption<`${MistakeSound}`>[] = [
   { value: '1', label: 'Holz', accessibilityHint: 'Weiches, tiefes Tok' },
   { value: '2', label: 'Blopp', accessibilityHint: 'Tiefes, gedämpftes Blopp' },
   { value: '3', label: 'Dumpf', accessibilityHint: 'Sanftes Doppel-Dumpf' },
+];
+
+const STRICTNESS_OPTIONS: readonly SegmentOption<Strictness>[] = [
+  { value: 'normal', label: 'Normal' },
+  { value: 'strict', label: 'Streng' },
 ];
 
 export default function SettingsScreen() {
@@ -123,6 +128,17 @@ export default function SettingsScreen() {
       </Section>
 
       <Section
+        title="Genauigkeit"
+        footer="Streng meldet auch unsichere Stellen. Dafür ist öfter etwas markiert, das richtig war.">
+        <SegmentedControl
+          options={STRICTNESS_OPTIONS}
+          value={settings.strictness}
+          onChange={(strictness) => update({ strictness })}
+          accessibilityLabel="Genauigkeit wählen"
+        />
+      </Section>
+
+      <Section
         title="Beim Rezitieren"
         footer="Ein Fehler wird erst markiert, wenn du danach schon weiterrezitiert hast – so wird nichts zu früh rot.">
         <View style={{ gap: t.space.md }}>
@@ -166,7 +182,7 @@ export default function SettingsScreen() {
         <View style={{ gap: t.space.md }}>
           <SettingSwitch
             label="Aufnahmen speichern"
-            detail="Jede ausgewertete Rezitation behalten, um sie später nochmal anzuhören."
+            detail="Jede ausgewertete Rezitation behalten, um sie und deine Fehler später nochmal anzuhören."
             value={settings.saveRecordings}
             onChange={(saveRecordings) => update({ saveRecordings })}
           />

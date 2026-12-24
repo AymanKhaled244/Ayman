@@ -4,10 +4,11 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { summarizeResult } from '@/state/recitationSession';
 import type { AlignmentResult } from '@/types';
 
 import { excludeFromBackup } from '../../modules/recording-haptics';
-import { addRecording, parseRecordings, RECORDINGS_KEY, removeRecording, type Recording } from './logic';
+import { addRecording, parseRecordings, RECORDINGS_KEY, removeRecording, savedMistakes, type Recording } from './logic';
 
 type FileSystemModule = typeof import('expo-file-system');
 
@@ -41,10 +42,13 @@ function change(fn: (list: Recording[]) => Recording[]): Promise<void> {
   return run;
 }
 
-/** Verschiebt die ausgewertete Aufnahme aus dem Zwischenspeicher in den Aufnahmen-Ordner. */
-export async function saveRecording(uri: string, surah: number, result: AlignmentResult): Promise<void> {
+/**
+ * Verschiebt die ausgewertete Aufnahme aus dem Zwischenspeicher in den Aufnahmen-Ordner und liefert ihren neuen Ort.
+ * `null` = es gab nichts zu behalten, die Datei liegt noch am alten Ort. Ebenso, wenn es scheitert (wirft).
+ */
+export async function saveRecording(uri: string, surah: number, result: AlignmentResult): Promise<string | null> {
   const spoken = result.words.filter((w) => w.status !== 'pending');
-  if (spoken.length === 0) return;
+  if (spoken.length === 0) return null;
   const { File } = fileSystem();
   const dir = folder();
   dir.create({ idempotent: true, intermediates: true });
@@ -55,19 +59,26 @@ export async function saveRecording(uri: string, surah: number, result: Alignmen
   const seconds = Math.max(0, (source.size ?? 0) - WAV_HEADER) / BYTES_PER_SECOND;
   const target = new File(dir, `${id}.wav`);
   await source.move(target);
-  await change((list) =>
-    addRecording(list, {
-      id,
-      createdAt,
-      surah,
-      fromVerse: spoken[0].verse,
-      toVerse: spoken[spoken.length - 1].verse,
-      seconds,
-      correct: result.correctCount,
-      recited: result.recitedCount,
-      file: `${id}.wav`,
-    }),
-  );
+  const entry: Recording = {
+    id,
+    createdAt,
+    surah,
+    fromVerse: spoken[0].verse,
+    toVerse: spoken[spoken.length - 1].verse,
+    seconds,
+    correct: result.correctCount,
+    recited: result.recitedCount,
+    file: `${id}.wav`,
+    mistakes: savedMistakes(summarizeResult(result)),
+  };
+  try {
+    await change((list) => addRecording(list, entry));
+  } catch (error) {
+    // Ohne Eintrag in der Liste könnte niemand die Datei je wieder löschen.
+    await source.move(new File(uri));
+    throw error;
+  }
+  return target.uri;
 }
 
 export async function deleteSavedRecording(entry: Recording): Promise<void> {

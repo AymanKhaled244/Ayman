@@ -1,5 +1,5 @@
 import { DEFAULT_RECITER_ID, isReciterId } from '@/audio/reciters';
-import type { MistakeSound, Settings, ThemePreference } from '@/types';
+import type { MistakeSound, Settings, Strictness, ThemePreference } from '@/types';
 
 /** AsyncStorage-Schlüssel für die Einstellungen. */
 export const SETTINGS_KEY = 'settings.v1';
@@ -12,6 +12,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fontScale: 1.0,
   theme: 'light', // Ayman: Hell ist Standard, Dunkel/System wählbar
   liveFeedback: true,
+  strictness: 'normal',
   sounds: true,
   haptics: true,
   mistakeSound: 1,
@@ -23,6 +24,10 @@ export const MISTAKE_SOUNDS: readonly MistakeSound[] = [1, 2, 3];
 
 export function isMistakeSound(value: unknown): value is MistakeSound {
   return typeof value === 'number' && (MISTAKE_SOUNDS as readonly number[]).includes(value);
+}
+
+function isStrictness(value: unknown): value is Strictness {
+  return value === 'normal' || value === 'strict';
 }
 
 function bool(value: unknown, fallback: boolean): boolean {
@@ -55,6 +60,7 @@ export function parseSettings(raw: string | null | undefined): Settings {
       theme: isThemePreference(obj.theme) ? obj.theme : DEFAULT_SETTINGS.theme,
       // Ältere gespeicherte Einstellungen (nur fontScale/theme) → Standardwerte.
       liveFeedback: bool(obj.liveFeedback, DEFAULT_SETTINGS.liveFeedback),
+      strictness: isStrictness(obj.strictness) ? obj.strictness : DEFAULT_SETTINGS.strictness,
       sounds: bool(obj.sounds, DEFAULT_SETTINGS.sounds),
       haptics: bool(obj.haptics, DEFAULT_SETTINGS.haptics),
       mistakeSound: isMistakeSound(obj.mistakeSound) ? obj.mistakeSound : DEFAULT_SETTINGS.mistakeSound,
@@ -73,6 +79,7 @@ export function mergeSettings(current: Settings, patch: Partial<Settings>): Sett
   if (patch.fontScale !== undefined) next.fontScale = clampFontScale(patch.fontScale);
   if (patch.theme !== undefined && isThemePreference(patch.theme)) next.theme = patch.theme;
   if (typeof patch.liveFeedback === 'boolean') next.liveFeedback = patch.liveFeedback;
+  if (isStrictness(patch.strictness)) next.strictness = patch.strictness;
   if (typeof patch.sounds === 'boolean') next.sounds = patch.sounds;
   if (typeof patch.haptics === 'boolean') next.haptics = patch.haptics;
   if (isMistakeSound(patch.mistakeSound)) next.mistakeSound = patch.mistakeSound;
@@ -87,6 +94,7 @@ export function sameSettings(a: Settings, b: Settings): boolean {
     a.fontScale === b.fontScale &&
     a.theme === b.theme &&
     a.liveFeedback === b.liveFeedback &&
+    a.strictness === b.strictness &&
     a.sounds === b.sounds &&
     a.haptics === b.haptics &&
     a.mistakeSound === b.mistakeSound &&
@@ -100,6 +108,7 @@ export function serializeSettings(settings: Settings): string {
     fontScale: settings.fontScale,
     theme: settings.theme,
     liveFeedback: settings.liveFeedback,
+    strictness: settings.strictness,
     sounds: settings.sounds,
     haptics: settings.haptics,
     mistakeSound: settings.mistakeSound,

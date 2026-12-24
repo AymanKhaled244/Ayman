@@ -3,12 +3,12 @@
  *
  * - Während einer Aufnahme (Üben/Auswendig) wird nichts abgespielt. Der Bildschirm meldet das
  *   mit `setRecordingActive(true)`; laufende Wiedergabe wird dabei sofort angehalten.
- * - Rezitation und Wort-Audio schließen sich gegenseitig aus: wer startet, stoppt den anderen.
+ * - Rezitation, Wort-Audio und die eigene Aufnahme schließen sich gegenseitig aus: wer startet, stoppt den anderen.
  *
  * Die sanften Fehler-Töne (src/feedback/cues.ts) laufen bewusst außerhalb davon.
  */
 
-export type AudioOwner = 'recitation' | 'word';
+export type AudioOwner = 'recitation' | 'word' | 'own';
 
 interface Holder {
   owner: AudioOwner;

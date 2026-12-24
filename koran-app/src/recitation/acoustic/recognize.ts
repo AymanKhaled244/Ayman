@@ -7,11 +7,13 @@
  */
 import { getRefWords, getVerses } from '@/quran';
 import { FRAME_SAMPLES, frameRms, isQuiet, msToSamples, PCM_SAMPLE_RATE, planChunks } from '@/speech/pcm';
+import type { Strictness } from '@/types';
 
 import { DROPOUT_FRAMES, foldPosteriors, pickVerseWindowByLetters, type AcousticFrames, type AcousticResult } from './alignAcoustic';
+import { originalTimes } from './originalTime';
 import { breathe } from './pace';
 import { alignStrict, SAMPLES_PER_FRAME, type HeardPart } from './recheck';
-import { cutSilence } from './silence';
+import { cutSilenceKeeping } from './silence';
 import { CTC_VOCAB_SIZE } from './vocab';
 
 /** Lauter als das (Int16-RMS je 20 ms) wird es nie → „nichts verstanden“. Sprache liegt meist über 1000. */
@@ -23,10 +25,10 @@ export const MIN_AUDIO_MS = 600;
 export type Letters = (pcm: Int16Array) => Promise<{ frames: number; logProbs: Float32Array }>;
 
 /** Hört ein Stück Ton an: Stille kürzen, Modell, Lautklassen. */
-export async function hear(letters: Letters, samples: Int16Array): Promise<HeardPart & { pcm: Int16Array }> {
-  const pcm = cutSilence(samples);
+export async function hear(letters: Letters, samples: Int16Array): Promise<HeardPart & { pcm: Int16Array; kept: Uint8Array }> {
+  const { pcm, kept } = cutSilenceKeeping(samples);
   const { frames, logProbs } = await letters(pcm);
-  return { audio: foldPosteriors(logProbs, frames), samples: pcm.length, pcm };
+  return { audio: foldPosteriors(logProbs, frames), samples: pcm.length, pcm, kept };
 }
 
 /** So viel Ton vor einer Lücke hört das Modell mit. Ton danach lässt es wieder aussetzen (gemessen). */
@@ -71,6 +73,8 @@ export interface RecognizeInput {
   surah: number;
   startVerse: number;
   letters: Letters;
+  /** Wie genau geprüft wird (Einstellung „Genauigkeit“), Standard 'normal'. */
+  strictness?: Strictness;
   /** Liefert das `true`, endet die Auswertung beim nächsten Schritt mit `cancelled`. */
   cancelled?: () => boolean;
   onProgress?: (progress: RecognizeProgress) => void;
@@ -102,7 +106,7 @@ async function run({ samples, surah, startVerse, letters, cancelled, onProgress 
   const rms = await pacedRms(samples);
   if (isQuiet(rms, TOO_QUIET_RMS)) return { kind: 'nothing', reason: 'quiet' };
 
-  const parts: (HeardPart & { pcm: Int16Array })[] = [];
+  const parts: (HeardPart & { pcm: Int16Array; kept: Uint8Array; start: number })[] = [];
   const chunks = planChunks(samples, rms);
   for (const [i, [start, end]] of chunks.entries()) {
     if (end - start < msToSamples(MIN_AUDIO_MS)) continue;
@@ -110,7 +114,7 @@ async function run({ samples, surah, startVerse, letters, cancelled, onProgress 
     const part = await hear(letters, samples.subarray(start, end));
     check();
     await fillGaps(letters, part, check);
-    parts.push(part);
+    parts.push({ ...part, start });
   }
 
   let heardLetters = 0;
@@ -131,7 +135,7 @@ async function run({ samples, surah, startVerse, letters, cancelled, onProgress 
   };
   const result = await alignStrict(getRefWords(surah, startVerse, toVerse), parts, listen);
   check();
-  return result.correctCount === 0 ? { kind: 'nothing', reason: 'noMatch' } : { kind: 'result', result, toVerse };
+  return result.correctCount === 0 ? { kind: 'nothing', reason: 'noMatch' } : { kind: 'result', result: { ...result, times: originalTimes(result.spans, parts) }, toVerse };
 }
 
 /** Lautstärke je Rahmen, sekundenweise mit Pausen: 5 Minuten sind fast 5 Millionen Samples. */

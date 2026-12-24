@@ -20,6 +20,7 @@ const mockAudio = {
   modes: [] as boolean[],
 };
 const mockDeleted: string[] = [];
+const mockCache: Record<string, string[]> = {};
 const mockAwake = { on: 0, off: 0 };
 
 jest.mock('react-native', () => ({ Platform: { OS: 'android' }, Linking: { openSettings: jest.fn() } }));
@@ -50,11 +51,27 @@ jest.mock('expo-audio', () => {
 });
 jest.mock('expo-file-system', () => ({
   Paths: { cache: 'file:///cache' },
+  Directory: class {
+    path: string;
+    constructor(...parts: string[]) {
+      this.path = parts.join('/');
+    }
+    get exists() {
+      return this.path in mockCache;
+    }
+    list() {
+      const { File } = jest.requireMock('expo-file-system');
+      return mockCache[this.path].map((name) => new File(this.path, name));
+    }
+  },
   File: class {
     uri: string;
     exists = true;
     constructor(...parts: string[]) {
       this.uri = parts.join('/');
+    }
+    get name() {
+      return this.uri.split('/').pop();
     }
     delete() {
       mockDeleted.push(this.uri);
@@ -62,7 +79,7 @@ jest.mock('expo-file-system', () => ({
   },
 }));
 
-import { MAX_RECORDING_MS, RECORDER_MESSAGES, useRecitationRecorder } from '../recorder';
+import { deleteStrayRecordings, MAX_RECORDING_MS, RECORDER_MESSAGES, useRecitationRecorder } from '../recorder';
 
 let root: Root;
 let recorder: RecitationRecorder;
@@ -230,5 +247,21 @@ describe('Aufnahme auf Android', () => {
     await wait(10);
     await start();
     expect(mockDeleted).toEqual([mockEar.startRecording.mock.calls[0][0]]);
+  });
+});
+
+describe('Aufräumen beim Start der App', () => {
+  it('löscht liegen gebliebene Aufnahmen im Cache und sonst nichts', () => {
+    mockCache['file:///cache'] = ['rezitation-1700000000000.wav', 'bild.png', 'rezitation-notiz.txt'];
+    mockCache['file:///cache/ExpoAudio'] = ['recording-0A1B.wav'];
+    deleteStrayRecordings();
+    expect(mockDeleted).toEqual(['file:///cache/rezitation-1700000000000.wav', 'file:///cache/ExpoAudio/recording-0A1B.wav']);
+  });
+
+  it('ohne Unterordner (Android) geht es auch', () => {
+    delete mockCache['file:///cache/ExpoAudio'];
+    mockCache['file:///cache'] = ['rezitation-1.wav'];
+    deleteStrayRecordings();
+    expect(mockDeleted).toEqual(['file:///cache/rezitation-1.wav']);
   });
 });

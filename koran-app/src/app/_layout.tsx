@@ -15,6 +15,7 @@ import { Appearance, Platform, View } from 'react-native';
 
 import { defaultTimingDeps, pruneTimingCache } from '@/audio';
 import { HeaderButton } from '@/components/HeaderButton';
+import { deleteStrayRecordings } from '@/speech';
 import { ProgressProvider, useProgress } from '@/state/progress';
 import { SettingsProvider, useSettings } from '@/state/settings';
 import { useTheme } from '@/theme';
@@ -39,6 +40,7 @@ export default function RootLayout() {
   useEffect(() => {
     pruneTimingCache(defaultTimingDeps()).catch(() => undefined);
   }, []);
+  useEffect(() => deleteStrayRecordings(), []);
   return (
     <SettingsProvider>
       <ProgressProvider>
