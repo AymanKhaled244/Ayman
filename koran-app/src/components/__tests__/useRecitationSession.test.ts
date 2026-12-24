@@ -13,11 +13,12 @@ import type { AlignmentResult } from '@/types';
 
 import { LIVE_STEP_MS, useRecitationSession, type RecitationSession } from '../useRecitationSession';
 
-const WORD_MS = 500;
+/** Länger als echt, damit jedes Wort mit allen Zeichen in seine Rahmen (je 40 ms) passt. */
+const WORD_MS = 2000;
 const LEVEL = 3000;
 const text = getRefWords(112, 1, 4).map((w) => w.display);
 
-/** Was gesprochen wurde: je Wort 500 ms Ton, die Wortnummer steckt in der Lautstärke. */
+/** Was gesprochen wurde: je Wort 2 s Ton, die Wortnummer steckt in der Lautstärke. */
 const mockSpoken: number[] = [];
 /** Wort, das falsch ausgesprochen wird (Buchstaben vertauscht) */
 let mockWrong = -1;
@@ -30,14 +31,25 @@ const mockWav = (): Uint8Array => {
 };
 const mockLetters = async (pcm: Int16Array) => {
   const outputs: number[] = [];
-  for (let at = 0; at < pcm.length; at += (WORD_MS * 16000) / 1000) {
+  // Ein Wort nach dem anderen; die eingefügte Stille zwischen einzeln angehörten Wörtern ist „nichts“.
+  for (let at = 0; at < pcm.length; ) {
+    let end = at;
+    while (end < pcm.length && pcm[end] === pcm[at]) end++;
     const word = (pcm[at] - LEVEL) / 100;
     const spoken = word === mockWrong ? '\u0634\u064f\u0634\u064f\u0634\u064f' : text[word];
-    for (const ch of spoken) {
-      const v = CTC_CHARS.indexOf(ch);
-      if (v > 0) outputs.push(v, v, CTC_BLANK);
+    // Von einem Nachbarwort ist beim Herausschneiden nur ein kurzer Rest dabei: kein ganzes Wort daraus machen.
+    const rest = end - at < (WORD_MS * 16000) / 1000 / 2;
+    if (!spoken || rest) for (let t = at; t < end; t += 640) outputs.push(CTC_BLANK);
+    else {
+      for (const ch of spoken) {
+        const v = CTC_CHARS.indexOf(ch);
+        if (v > 0) outputs.push(v, v, CTC_BLANK);
+      }
+      outputs.push(0, CTC_BLANK);
     }
-    outputs.push(0, CTC_BLANK);
+    // Rahmen und Ton müssen zusammenpassen: Die Erkennung schneidet Wörter wieder aus dem Ton heraus.
+    while (outputs.length < end / 640) outputs.push(CTC_BLANK);
+    at = end;
   }
   const logProbs = new Float32Array(outputs.length * CTC_VOCAB_SIZE).fill(Math.log(1e-5));
   outputs.forEach((v, t) => (logProbs[t * CTC_VOCAB_SIZE + v] = 0));

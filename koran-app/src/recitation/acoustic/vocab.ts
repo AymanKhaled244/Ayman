@@ -46,3 +46,6 @@ export function wordClasses(word: string): number[] {
   }
   return out;
 }
+
+/** Ein Rahmen des Modells = 40 ms = 640 Samples. */
+export const SAMPLES_PER_FRAME = 640;

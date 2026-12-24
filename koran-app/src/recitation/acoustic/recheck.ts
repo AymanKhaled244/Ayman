@@ -6,7 +6,7 @@
  *
  * Schwellen gemessen an echten Aufnahmen, siehe tools/model/acoustic-test/README.md.
  */
-import type { RefWord, WordResult } from '@/types';
+import type { RefWord, Strictness, WordResult } from '@/types';
 
 import { countWords } from '../countWords';
 import { isMuqattaat, softenMuqattaat } from '../muqattaat';
@@ -14,7 +14,8 @@ import { isMuqattaat, softenMuqattaat } from '../muqattaat';
 import { alignAcoustic, alignWithoutSwallowing, concatFrames, type AcousticFrames, type AcousticResult, type FrameSpan } from './alignAcoustic';
 import { breathe } from './pace';
 import { checkWord, nearestSpace, ownVowel, withVowel, type WordCheck, type WordIssue } from './wordCheck';
-import { wordClasses } from './vocab';
+import { lookAtSounds, type HearChain } from './soundLook';
+import { SAMPLES_PER_FRAME, wordClasses } from './vocab';
 
 /** Ein Stück der Aufnahme: was das Modell gehört hat und wie lang der Ton NACH `cutSilence` war. */
 export interface HeardPart {
@@ -22,11 +23,20 @@ export interface HeardPart {
   samples: number;
 }
 
-/** Hört einen Ausschnitt neu an; `from`/`to` in Samples der aneinandergehängten Stücke (nach `cutSilence`). */
-export type Listen = (from: number, to: number) => Promise<AcousticFrames>;
+/**
+ * Hört einen Ausschnitt neu an; `from`/`to` in Samples der aneinandergehängten Stücke (nach `cutSilence`),
+ * `word` von `words` = welche der auffälligen Stellen gerade dran ist.
+ */
+export type Listen = (from: number, to: number, word: number, words: number) => Promise<AcousticFrames>;
 
-/** Ein Rahmen des Modells = 40 ms = 640 Samples. */
-export const SAMPLES_PER_FRAME = 640;
+export { SAMPLES_PER_FRAME };
+
+/** Für den dritten Blick auf einzelne Laute (soundLook.ts): Ton ohne Stille, wie die Stücke aneinandergehängt. */
+export interface SoundOptions {
+  pcm: Int16Array;
+  hear: HearChain;
+  strictness: Strictness;
+}
 
 /**
  * Ausschnitte: so viele Wörter davor und danach. Mit weniger Umgebung schreibt das Modell Unsinn,
@@ -50,6 +60,9 @@ const MIN_SHARE = 0.75;
 const MIN_CLEAN = 2;
 /** Gibt es zu wenig Umgebung für einen zweiten Blick, muss der erste fast sicher sein. */
 const CERTAIN = 0.99;
+
+/** Alif-Lam-Mim dauert mit allen Dehnungen höchstens etwa 6 s. */
+const MAX_MUQATTAAT_FRAMES = 150;
 
 /** Längere rote Stellen bleiben, wie sie sind (z. B. ein ganzer Vers ausgelassen). */
 const MAX_RED_WORDS = 6;
@@ -158,20 +171,24 @@ function softenAfterBasmala(words: readonly WordResult[]): WordResult[] {
 /** So viele Buchstaben müssen nach dem letzten erkannten Wort noch kommen, gemessen am nächsten Soll-Wort. */
 const MIN_TAIL_SHARE = 0.5;
 const MIN_TAIL_LETTERS = 3;
+/** Ab so vielen Buchstaben lohnt es sich, das Ende nochmal allein anzuhören. */
+const MIN_TAIL_TO_LISTEN = 2;
+/** So viele Wörter davor kommen dabei mit; in so vielen Ausschnitten muss das letzte Wort sauber klingen. */
+const TAIL_WINDOWS: readonly number[] = [0, 1, 2];
+const MIN_CLEAN_TAILS = 2;
 
 /**
  * Bricht die Aufnahme mitten im Vers ab und kommt nach dem letzten erkannten Wort noch etwas, war das wohl das
- * nächste Wort, nur anders. Was danach käme, fehlt zum Vergleich: also „nicht sicher erkannt“ statt „offen“.
+ * nächste Wort. `null`, wenn dort nichts mehr zu hören ist oder das letzte Wort den Vers schon abschließt.
  */
-function markUnclearEnd(words: readonly WordResult[], result: AcousticResult, audio: AcousticFrames): WordResult[] {
-  const out = [...words];
+function unclearEnd(words: readonly WordResult[], result: AcousticResult, audio: AcousticFrames): { word: number; from: number; letters: number } | null {
   const last = words.findLastIndex((w) => w.status !== 'pending');
   const next = words[last + 1];
-  if (last < 0 || !next || next.verse !== words[last].verse) return out;
-  const end = Math.max(0, ...result.spans.map((s) => s?.to ?? 0));
-  const tail = audio.onsets.subarray(end).reduce((a, b) => a + b, 0);
-  if (tail >= Math.max(MIN_TAIL_LETTERS, MIN_TAIL_SHARE * wordClasses(next.display).length)) out[last + 1] = { ...next, status: 'unsure' };
-  return out;
+  if (last < 0 || !next || next.verse !== words[last].verse) return null;
+  const from = Math.max(0, ...result.spans.map((s) => s?.to ?? 0));
+  const letters = audio.onsets.subarray(from).reduce((a, b) => a + b, 0);
+  const share = letters / Math.max(1, wordClasses(next.display).length);
+  return letters >= MIN_TAIL_TO_LISTEN && share >= MIN_TAIL_SHARE ? { word: last + 1, from, letters } : null;
 }
 
 /** Ausschnitte rund um die Wörter `start` bis `stop`, jeder anders als die ganze Aufnahme. */
@@ -213,11 +230,12 @@ function windowsAround(result: AcousticResult, audio: AcousticFrames, logProbs: 
   return out;
 }
 
-/** Abgleich mit genauer Wortprüfung. `parts` = Stücke der Aufnahme in Reihenfolge. */
+/** Abgleich mit genauer Wortprüfung. `parts` = Stücke der Aufnahme in Reihenfolge, ohne `sounds` nur zwei Blicke. */
 export async function alignStrict(
   reference: readonly RefWord[],
   parts: readonly HeardPart[],
   listen: Listen,
+  sounds?: SoundOptions,
 ): Promise<AcousticResult> {
   const audio = concatFrames(parts.map((p) => p.audio));
   const result = await alignWithoutSwallowing(reference, audio);
@@ -226,6 +244,8 @@ export async function alignStrict(
   const words: WordResult[] = [...result.words];
   const firstSpoken = result.spans.findIndex((s) => s !== null);
   let budget = MAX_LOOKS;
+  let place = 0;
+  let places = 0;
 
   const sampleAt = (frame: number): number => {
     let samples = 0;
@@ -239,7 +259,8 @@ export async function alignStrict(
   };
 
   const suspicious = (i: number, check: WordCheck): WordIssue[] =>
-    check.issues.filter((x) => isSuspicious(x, ownVowel(reference[i].display, x.at), i === firstSpoken));
+    // Vokale prüft der dritte Blick genauer.
+    check.issues.filter((x) => !(sounds && x.kind === 'vowel') && isSuspicious(x, ownVowel(reference[i].display, x.at), i === firstSpoken));
 
   /**
    * Hört die Wörter `start` bis `stop` in den Ausschnitten neu an: je Ausschnitt eine Prüfung pro Wort.
@@ -250,11 +271,12 @@ export async function alignStrict(
     stop: number,
     agrees: (check: WordCheck | null, k: number) => boolean,
   ): Promise<{ looks: (WordCheck | null)[][]; possible: number }> => {
+    place++;
     const windows = windowsAround(result, audio, logProbs, start, stop);
     const looks: (WordCheck | null)[][] = [];
     for (const w of windows) {
       if (budget-- <= 0) return { looks: [], possible: MIN_HITS };
-      const again = await listen(sampleAt(w.from), sampleAt(w.to));
+      const again = await listen(sampleAt(w.from), sampleAt(w.to), place, places);
       const aligned = alignAcoustic(reference.slice(w.first, w.last + 1), again, undefined, true);
       const section = reference.slice(w.first, w.last + 2);
       looks.push(range(start, stop).map((i) => checkAt(section, aligned, again, i - w.first)));
@@ -265,12 +287,30 @@ export async function alignStrict(
   };
 
   // Grüne Wörter: Bleibt eine Abweichung bestehen, sind sie falsch.
+  const doubtful: { i: number; check: WordCheck; suspects: WordIssue[] }[] = [];
   for (let i = 0; i < reference.length; i++) {
     if (isMuqattaat(reference[i].display)) continue;
     await breathe();
     const check = checkAt(reference, result, audio, i);
     const suspects = check ? suspicious(i, check) : [];
-    if (!check || suspects.length === 0) continue;
+    if (check && suspects.length > 0) doubtful.push({ i, check, suspects });
+  }
+  // Rote Stellen: Klingen sie im zweiten Blick sauber, waren sie ein Hörfehler des Modells.
+  const isRed = (i: number): boolean => {
+    const w = result.words[i];
+    return w !== undefined && (w.status === 'wrong' || w.status === 'missing') && !isMuqattaat(w.display);
+  };
+  const red: number[][] = [];
+  for (let start = 0; start < reference.length; start++) {
+    if (!isRed(start)) continue;
+    let stop = start;
+    while (isRed(stop + 1)) stop++;
+    if (stop - start < MAX_RED_WORDS) red.push(range(start, stop));
+    start = stop;
+  }
+  places = doubtful.length + red.length;
+
+  for (const { i, check, suspects } of doubtful) {
     const { looks, possible } = await listenAgain(i, i, (c) => c !== null && suspects.some((x) => isHeardAgain(x, ownVowel(reference[i].display, x.at), c)));
     const checks = looks.map((l) => l[0]).filter((c) => c !== null);
     const confirmed = suspects.filter((x) => isConfirmed(x, ownVowel(reference[i].display, x.at), checks, possible));
@@ -278,27 +318,45 @@ export async function alignStrict(
     if (confirmed.some((x) => x.kind !== 'vowel')) words[i] = { ...words[i], status: 'wrong', heard: check.text || undefined };
     else if (vowel?.vowel) words[i] = { ...words[i], status: 'vowel', heard: withVowel(reference[i].display, vowel.at, vowel.vowel) };
   }
-
-  // Rote Stellen: Klingen sie im zweiten Blick sauber, waren sie ein Hörfehler des Modells.
-  const isRed = (i: number): boolean => {
-    const w = result.words[i];
-    return w !== undefined && (w.status === 'wrong' || w.status === 'missing') && !isMuqattaat(w.display);
-  };
-  for (let start = 0; start < reference.length; start++) {
-    if (!isRed(start)) continue;
-    let stop = start;
-    while (isRed(stop + 1)) stop++;
-    const group = range(start, stop);
-    if (group.length <= MAX_RED_WORDS) {
-      const isClean = (c: WordCheck | null, k: number): boolean => c !== null && suspicious(start + k, c).length === 0;
-      const { looks } = await listenAgain(start, stop, isClean);
-      group.forEach((i, k) => {
-        const clean = looks.filter((l) => isClean(l[k], k)).length;
-        if (clean >= MIN_CLEAN) words[i] = { ...words[i], status: clean > looks.length / 2 ? 'correct' : 'unsure' };
-      });
-    }
-    start = stop;
+  for (const group of red) {
+    const isClean = (c: WordCheck | null, k: number): boolean => c !== null && suspicious(group[k], c).length === 0;
+    const { looks } = await listenAgain(group[0], group[group.length - 1], isClean);
+    group.forEach((i, k) => {
+      const clean = looks.filter((l) => isClean(l[k], k)).length;
+      if (clean >= MIN_CLEAN) words[i] = { ...words[i], status: clean > looks.length / 2 ? 'correct' : 'unsure' };
+    });
   }
-  const final = markUnclearEnd(softenAfterBasmala(softenMuqattaat(words)), result, audio);
-  return { ...result, words: final, ...countWords(final) };
+
+  // Letztes Wort undeutlich (oft wad-dallin mit langer Dehnung): das Ende nochmal allein und mit wenig Umgebung anhören.
+  const spans = [...result.spans];
+  const end = unclearEnd(words, result, audio);
+  if (end) {
+    let clean = 0;
+    for (const left of TAIL_WINDOWS) {
+      const first = end.word - left;
+      const from = left === 0 ? end.from : spans[first]?.from;
+      if (from === undefined || from > end.from) break;
+      const again = await listen(sampleAt(from), sampleAt(audio.frames), places + 1, places + 1);
+      const section = reference.slice(first, end.word + 1);
+      const check = checkAt(section, alignAcoustic(section, again, undefined, true), again, left);
+      if (check && suspicious(end.word, check).length === 0) clean++;
+    }
+    if (clean >= MIN_CLEAN_TAILS) {
+      words[end.word] = { ...words[end.word], status: 'correct' };
+      spans[end.word] = { from: end.from, to: audio.frames };
+    } else if (end.letters >= MIN_TAIL_LETTERS) words[end.word] = { ...words[end.word], status: 'unsure' };
+  }
+
+  // Falsche Laute in Wörtern, die sonst stimmen.
+  if (sounds) {
+    const green = spans.map((s, i) => (words[i].status === 'correct' && !isMuqattaat(words[i].display) ? s : null));
+    const findings = await lookAtSounds({ ...sounds, reference, spans: green, logProbs, frames: audio.frames, sampleAt });
+    for (const [i, finding] of findings) words[i] = { ...words[i], status: finding.sure ? 'wrong' : 'vowel', heard: finding.change.word };
+  }
+  // Die Buchstaben am Suren-Anfang schlucken im Abgleich oft die Basmala davor: nur das Ende davon gehört zu ihnen.
+  spans.forEach((span, i) => {
+    if (span && isMuqattaat(words[i].display)) spans[i] = { from: Math.max(span.from, span.to - MAX_MUQATTAAT_FRAMES), to: span.to };
+  });
+  const final = softenAfterBasmala(softenMuqattaat(words));
+  return { ...result, spans, words: final, ...countWords(final) };
 }
