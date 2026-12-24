@@ -24,7 +24,8 @@
 - ✅ Eigene Aufnahmen speichern und später anhören: in der App (Einstellungen → „Meine Aufnahmen“, an) und auf der Testseite (Schalter, aus). Nur auf dem Gerät. Auf echten Handys noch ungetestet
 - ✅ Eigene Fehler anhören: im Ergebnis „Du“ und „Richtig“ neben jeder markierten Stelle, in „Meine Aufnahmen“ direkt zum Fehler springen (App und Testseite, auf echten Handys noch ungetestet)
 - ✅ Rückmeldungen der ersten Tester umgesetzt: falsche Endvokale, Vokale im Wort und ähnliche Buchstaben werden gefunden, Genauigkeit „Normal“ oder „Streng“, Testseite rechnet mit zwei Kernen. Haken: Bei einer Laien-Gruppe sind 4,6 % der richtigen Wörter blau oder rot, Ziel war 1,5 %. Messung: Tabelle in `HANDOVER.md`, Abschnitt 5
-- ✅ 453 automatische Tests grün, darunter beide Luqman-Aufnahmen (ohne Ton)
+- ✅ Übersprungener Vers wird beim Rezitieren gemeldet (Ton und Text „Vers 3 ausgelassen“), meist nach etwa 4 Sekunden; vorher oft gar nicht. Messung in `HANDOVER.md`, Abschnitt 5
+- ✅ 456 automatische Tests grün, darunter beide Luqman-Aufnahmen (ohne Ton)
 - 📄 Für einen neuen Chat: `HANDOVER.md`
 
 ## Entscheidungen von Ayman
