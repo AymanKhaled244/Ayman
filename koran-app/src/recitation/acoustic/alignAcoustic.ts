@@ -11,7 +11,8 @@
 import type { AlignmentResult, RefWord, WordStatus } from '@/types';
 
 import { breathe } from './pace';
-import { CLASS_COUNT, CLASS_OF_OUTPUT, CTC_VOCAB_SIZE, FREE_CLASS, wordClasses } from './vocab';
+import { freeSound } from './readings';
+import { CLASS_COUNT, CLASS_OF_OUTPUT, CTC_VOCAB_SIZE, FREE_CLASS, SAD_OR_SIN_CLASS, wordClasses } from './vocab';
 
 export interface AcousticFrames {
   /** [frames][CLASS_COUNT] log-Werte, je Rahmen ist der beste 0 */
@@ -54,6 +55,16 @@ export const DEFAULT_ACOUSTIC_COSTS: AcousticCosts = {
   repeat: 3,
 };
 
+const [SAD, SIN] = wordClasses('\u0635\u0633');
+
+/** Buchstaben eines Soll-Wortes; wo ص und س richtig sind, zählt beides. */
+function expectedLetters(word: RefWord): number[] {
+  const letters = wordClasses(word.display);
+  const free = freeSound(word);
+  if (free?.kind === 'letter') letters[free.at] = SAD_OR_SIN_CLASS;
+  return letters;
+}
+
 /** Log-Wahrscheinlichkeiten des Modells ([frames][63]) → Lautklassen. */
 export function foldPosteriors(logProbs: Float32Array, frames: number): AcousticFrames {
   const scores = new Float32Array(frames * CLASS_COUNT);
@@ -65,6 +76,7 @@ export function foldPosteriors(logProbs: Float32Array, frames: number): Acoustic
     for (let v = 0; v < CTC_VOCAB_SIZE; v++) sum[CLASS_OF_OUTPUT[v]] += Math.exp(logProbs[t * CTC_VOCAB_SIZE + v]);
     let best = 0;
     for (let c = 1; c < CLASS_COUNT; c++) if (sum[c] > sum[best]) best = c;
+    sum[SAD_OR_SIN_CLASS] = sum[SAD] + sum[SIN];
     const top = Math.log(Math.max(sum[best], 1e-6));
     for (let c = 0; c < CLASS_COUNT; c++) scores[t * CLASS_COUNT + c] = Math.log(Math.max(sum[c], 1e-6)) - top;
     if (best !== FREE_CLASS && best !== previous) onsets[t] = 1;
@@ -453,8 +465,8 @@ function prepare(reference: readonly RefWord[], audio: AcousticFrames, costs: Ac
   const intro = basmalaIsText ? ISTIADHA : [...ISTIADHA, ...BASMALA];
   const letters: number[] = [];
   const starts = [0];
-  for (const word of [...intro, ...reference.map((r) => r.display)]) {
-    letters.push(...wordClasses(word));
+  for (const word of [...intro.map(wordClasses), ...reference.map(expectedLetters)]) {
+    letters.push(...word);
     starts.push(letters.length);
   }
   const k = intro.length;
@@ -479,8 +491,8 @@ const TAIL_COSTS: AcousticCosts = { substitute: 6, insert: 2, omit: 6, omitNext:
  * „falsches Wort“ über diese ganze Strecke ist dann der billigste Weg, auch wenn das Wort am Ende richtig kommt.
  * Liefert, wo es dort steht; `null`, wenn es wirklich fehlt.
  */
-function findAtEnd(word: string, audio: AcousticFrames, span: FrameSpan): FrameSpan | null {
-  const letters = wordClasses(word);
+function findAtEnd(word: RefWord, audio: AcousticFrames, span: FrameSpan): FrameSpan | null {
+  const letters = expectedLetters(word);
   const onsets = audio.onsets.subarray(span.from, span.to);
   const count = (from: number): number => onsets.subarray(from).reduce((a, b) => a + b, 0);
   const part = { scores: audio.scores.subarray(span.from * CLASS_COUNT, span.to * CLASS_COUNT), onsets, frames: onsets.length };
@@ -515,7 +527,7 @@ function finish(reference: readonly RefWord[], audio: AcousticFrames, trace: Tra
     const span = spans[i];
     if (status[i] !== S.Wrong || !span || !isTooLong(r.display, audio, span)) return;
     // Schon richtig gesagt, dann kam viel anderes: kein Fehler.
-    const found = findAtEnd(r.display, audio, span) ?? earlier[i];
+    const found = findAtEnd(r, audio, span) ?? earlier[i];
     if (!found) return;
     status[i] = S.Correct;
     spans[i] = found;

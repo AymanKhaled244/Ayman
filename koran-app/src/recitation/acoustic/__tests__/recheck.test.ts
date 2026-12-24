@@ -52,6 +52,28 @@ const replaced = (verse: number, wordIndex: number, change: (word: string) => st
   return words;
 };
 
+describe('alignStrict: zwei richtige Lesarten', () => {
+  it.each([
+    [2, 245, 13],
+    [7, 69, 21],
+    [52, 37, 6],
+    [88, 22, 2],
+  ])('sad mit kleinem sin als s gelesen (%i:%i)', async (surah, verse, i) => {
+    const verses = getRefWords(surah, verse, verse);
+    const words = verses.map((w) => w.display);
+    words[i] = words[i].replace('\u0635', '\u0633');
+    expect(words[i]).not.toBe(verses[i].display);
+    expect((await recite(verses, words)).marks).toEqual([]);
+  });
+
+  it('duʿf in 30:54', async () => {
+    const verses = getRefWords(30, 54, 54);
+    const words = verses.map((w) => w.display.replace(/^\u0636\u064e\u0639/, '\u0636\u064f\u0639'));
+    expect(words.filter((w, k) => w !== verses[k].display)).toHaveLength(3);
+    expect((await recite(verses, words)).marks).toEqual([]);
+  });
+});
+
 describe('alignStrict: Fehler, die der Abgleich früher durchließ', () => {
   it.each<[string, number, number, (w: string) => string, string]>([
     ['Kurzvokal: tulka statt tilka', 2, 0, (w) => w.replace('\u0650', '\u064f'), 'vowel'],

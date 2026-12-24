@@ -12,6 +12,7 @@ import type { RefWord, Strictness } from '@/types';
 
 import type { FrameSpan } from './alignAcoustic';
 import { breathe } from './pace';
+import { freeSound } from './readings';
 import { ALIF_WASL, scoreChanges, soundChanges, type SoundChange } from './soundCheck';
 import { alignOutputs, modelOutputs } from './soundScore';
 import { SAMPLES_PER_FRAME } from './vocab';
@@ -33,9 +34,38 @@ const TAIL_FRAMES = 5;
 /** So weit reicht der Ton um ein Wort höchstens, wenn daneben nichts erkannt wurde. */
 const REACH_FRAMES = 8;
 
+/**
+ * Lange Dehnungen (bis zu 3 s) machen die Ketten teuer und sagen über die Laute daneben nichts: Von einer Strecke ohne
+ * neues Zeichen bleiben nur so viele Rahmen am Anfang und am Ende.
+ */
+const HOLD_FRAMES = 6;
+/** So viele Samples weich überblenden, damit die Naht nicht knackt. */
+const SEAM_SAMPLES = 160;
+
+/**
+ * Das Gedächtnis des Modells überdeckt einen falschen Laut im ganzen Stück, aber selten völlig: Ist jede Abweichung dort
+ * so aussichtslos (log), wird das Wort nicht einzeln gehört. Gemessen: Das spart ein Drittel der Wörter, von 177
+ * gefundenen echten Fehlern bleiben 174.
+ */
+const CLEARLY_RIGHT = -18;
+/** Dafür zählen auch winzige Wahrscheinlichkeiten. */
+const FAINT = 1e-12;
+/** So viele Rahmen (90 s) werden je Aufnahme höchstens einzeln gehört, in langen Aufnahmen die verdächtigsten Wörter. */
+const MAX_CHAIN_FRAMES = 2250;
+
 /** Pause = so viele Rahmen am Stück leiser als dieser Anteil der lautesten Stelle: Dann entfällt der Endvokal (Waqf). */
 const PAUSE_FRAMES = 3;
 const PAUSE_LEVEL = 0.04;
+/** Bei Rauschen wird es nie so leise: Dann zählt der leiseste Moment der Aufnahme und etwas darüber, bis zu dieser Grenze. */
+const ABOVE_NOISE = 1.3;
+const MAX_NOISE_LEVEL = 0.08;
+/**
+ * An einem Pausenzeichen wird meist angehalten, und Hall füllt die Pause. Verbunden gelesen folgt das nächste Wort dort
+ * nach höchstens 7 Rahmen, angehalten nach mindestens 9 (gemessen an 4 Rezitatoren) und mit einer leiseren Stelle.
+ */
+const SIGN_PAUSE_FRAMES = 9;
+const SIGN_PAUSE_LEVEL = 0.15;
+const PAUSE_SIGN = /[\u06d6-\u06db]/;
 
 export interface SoundFinding {
   change: SoundChange;
@@ -66,6 +96,8 @@ interface Place {
   next: number;
   /** Das nächste Wort schließt ohne Pause an. */
   joined: boolean;
+  /** Wie gut die beste Abweichung schon im ganzen Stück passt (log). */
+  suspicion: number;
 }
 
 function loudness(pcm: Int16Array, from: number, to: number): number {
@@ -74,24 +106,36 @@ function loudness(pcm: Int16Array, from: number, to: number): number {
   return Math.sqrt(sum / Math.max(1, to - from));
 }
 
-/** Rahmen, in denen es (fast) still ist. Exportiert für record-fixture.mjs. */
-export function quietFrames(pcm: Int16Array, frames: number, sampleAt: (frame: number) => number): Uint8Array {
+/** Lautstärke je Rahmen, 1 = lauteste Stelle. Exportiert für record-fixture.mjs. */
+export function frameLevels(pcm: Int16Array, frames: number, sampleAt: (frame: number) => number): Float32Array {
   const levels = Float32Array.from({ length: frames }, (_, t) => loudness(pcm, sampleAt(t), sampleAt(t + 1)));
-  const quiet = PAUSE_LEVEL * levels.reduce((a, b) => Math.max(a, b), 0);
-  return Uint8Array.from(levels, (x) => (x < quiet ? 1 : 0));
+  const loudest = levels.reduce((a, b) => Math.max(a, b), 0);
+  return loudest > 0 ? levels.map((x) => x / loudest) : levels;
+}
+
+/** Leiseste Stelle in [from, to], über `PAUSE_FRAMES` Rahmen gehalten (1 = so laut wie die lauteste Stelle). */
+function quietest(levels: Float32Array, from: number, to: number): number {
+  let least = 1;
+  for (let t = Math.max(0, from); t + PAUSE_FRAMES - 1 <= to && t + PAUSE_FRAMES <= levels.length; t++) {
+    let loudest = 0;
+    for (let k = t; k < t + PAUSE_FRAMES; k++) loudest = Math.max(loudest, levels[k]);
+    least = Math.min(least, loudest);
+  }
+  return least;
 }
 
 /** Findet jedes Wort auf das Zeichen genau und sammelt seine möglichen Abweichungen. */
-async function findPlaces({ reference, spans, logProbs, frames, pcm, sampleAt }: SoundInput): Promise<Place[]> {
-  const quiet = quietFrames(pcm, frames, sampleAt);
-  const hasPause = (from: number, to: number): boolean => {
-    for (let t = Math.max(0, from), run = 0; t <= to && t < frames; t++) {
-      run = quiet[t] ? run + 1 : 0;
-      if (run >= PAUSE_FRAMES) return true;
-    }
-    return false;
+async function findPlaces({ reference, spans, logProbs, frames, pcm, sampleAt }: SoundInput): Promise<{ places: Place[]; holds: FrameSpan[]; ends: Map<number, number> }> {
+  const levels = frameLevels(pcm, frames, sampleAt);
+  const pauseLevel = Math.max(PAUSE_LEVEL, Math.min(MAX_NOISE_LEVEL, ABOVE_NOISE * quietest(levels, 0, frames - 1)));
+  /** Wird zwischen dem letzten Zeichen (bis `to`) und dem nächsten Wort angehalten? */
+  const hasPause = (word: string, to: number, next: number): boolean => {
+    const level = quietest(levels, to - 4, next);
+    return level < pauseLevel || (PAUSE_SIGN.test(word) && next - to >= SIGN_PAUSE_FRAMES && level < SIGN_PAUSE_LEVEL);
   };
   const places: Place[] = [];
+  const holds: FrameSpan[] = [];
+  const ends = new Map<number, number>(); // Ende jedes Wortes mit etwas Ton danach
   for (let i = 0; i < reference.length; i++) {
     const span = spans[i];
     if (!span) continue;
@@ -110,17 +154,51 @@ async function findPlaces({ reference, spans, logProbs, frames, pcm, sampleAt }:
     if (!signs) continue;
     const from = signs[start].from;
     const to = signs[start + length - 1].to;
+    for (let k = start + 1; k < start + length; k++) {
+      const hold = { from: signs[k - 1].to + HOLD_FRAMES, to: signs[k].from - HOLD_FRAMES };
+      if (hold.from < hold.to) holds.push(hold);
+    }
     const next = hasRight ? signs[start + length + 1].from : Math.min(frames, to + REACH_FRAMES);
-    const joined = hasRight && !hasPause(to - 4, next);
+    ends.set(i, Math.min(next, to + TAIL_FRAMES));
+    const joined = hasRight && !hasPause(words[at], to, next);
     const following = reference[i + 1];
     // Am Versende halten fast alle an. Beginnt der nächste Vers mit Hamzat al-Wasl, klingt dessen erster Vokal
     // sonst wie eine falsche Endung (nastaʿin | ihdina).
     const stopped = !joined || (following.verse !== reference[i].verse && following.display.startsWith(ALIF_WASL));
-    const changes = soundChanges(words[at], { stopped, next: following?.display ?? null });
+    const changes = soundChanges(words[at], { stopped, next: following?.display ?? null, free: freeSound(reference[i]) });
     if (changes.length === 0) continue;
-    places.push({ index: i, changes, from, to, before: hasLeft ? signs[start - 2].to : Math.max(0, from - REACH_FRAMES), next, joined });
+    const first = joined
+      ? scoreChanges(logProbs, { from: Math.max(0, from - 1), to: right.to }, [words[at], words[at + 1]], 0, changes, FAINT)
+      : scoreChanges(logProbs, { from: Math.max(0, from - 1), to: next }, [words[at]], 0, changes, FAINT);
+    const suspicion = Math.max(...(first ?? [0]));
+    if (suspicion < CLEARLY_RIGHT) continue;
+    places.push({ index: i, changes, suspicion, from, to, before: hasLeft ? signs[start - 2].to : Math.max(0, from - REACH_FRAMES), next, joined });
   }
-  return places;
+  return { places, holds: holds.sort((a, b) => a.from - b.from), ends };
+}
+
+/** Ton der Rahmen [from, to) ohne die Mitte langer Dehnungen. */
+function cutOut(pcm: Int16Array, sampleAt: (frame: number) => number, holds: readonly FrameSpan[], from: number, to: number): Int16Array {
+  const pieces: { start: number; end: number }[] = [];
+  let at = from;
+  for (const hold of holds) {
+    if (hold.from <= at || hold.to >= to) continue;
+    pieces.push({ start: sampleAt(at), end: sampleAt(hold.from) });
+    at = hold.to;
+  }
+  pieces.push({ start: sampleAt(at), end: sampleAt(to) });
+  const out = new Int16Array(pieces.reduce((n, p) => n + p.end - p.start, 0));
+  let length = 0;
+  pieces.forEach(({ start, end }, i) => {
+    out.set(pcm.subarray(start, end), length);
+    // An der Naht klingt der Ton davor kurz weiter und geht in das nächste Stück über.
+    for (let k = 0; i > 0 && k < SEAM_SAMPLES && k < end - start; k++) {
+      const share = k / SEAM_SAMPLES;
+      out[length + k] = Math.round(out[length + k] * share + pcm[pieces[i - 1].end + k] * (1 - share));
+    }
+    length += end - start;
+  });
+  return out;
 }
 
 const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
@@ -130,6 +208,18 @@ export function scattered(n: number): number[] {
   let step = Math.max(1, n - 1);
   if (n > 3) for (step = Math.max(2, Math.floor(n / 2.6)); gcd(step, n) !== 1; ) step++;
   return Array.from({ length: n }, (_, i) => ((i + 1) * step) % n);
+}
+
+/** Die verdächtigsten Wörter, die zusammen in `MAX_CHAIN_FRAMES` passen, in Textfolge. */
+function withinBudget(places: readonly Place[], length: (p: Place) => number): Place[] {
+  const chosen = new Set<Place>();
+  let used = 0;
+  for (const p of [...places].sort((a, b) => b.suspicion - a.suspicion)) {
+    used += length(p);
+    if (used > MAX_CHAIN_FRAMES) break;
+    chosen.add(p);
+  }
+  return places.filter((p) => chosen.has(p));
 }
 
 /** Hängt Ausschnitte mit Stille dazwischen aneinander und hört sie in einem Aufruf an. */
@@ -203,21 +293,19 @@ function combine(sort: Sort, alone: number, pair: number | undefined): number {
 /** Sucht in allen richtig gefundenen Wörtern nach falschen Lauten. Schlüssel: Stelle in `reference`. */
 export async function lookAtSounds(input: SoundInput): Promise<Map<number, SoundFinding>> {
   const { reference, spans, pcm, sampleAt, hear, strictness } = input;
-  const places = await findPlaces(input);
-  const byIndex = new Map(places.map((p) => [p.index, p]));
-  const cut = (p: Place, to: number): Int16Array => pcm.subarray(sampleAt(Math.max(0, p.before - 1, p.from - LEAD_FRAMES)), sampleAt(to));
-  const pairEnd = (p: Place): number => {
-    const next = byIndex.get(p.index + 1);
-    return next ? Math.min(next.next, next.to + TAIL_FRAMES) : (spans[p.index + 1] as FrameSpan).to;
-  };
-  const order = scattered(places.length).map((k) => places[k]);
+  const { places, holds, ends } = await findPlaces(input);
+  const cut = (p: Place, to: number): Int16Array => cutOut(pcm, sampleAt, holds, Math.max(0, p.before - 1, p.from - LEAD_FRAMES), to);
+  const pairEnd = (p: Place): number => ends.get(p.index + 1) ?? (spans[p.index + 1] as FrameSpan).to;
+  const clips = new Map(places.map((p) => [p.index, cut(p, Math.min(p.next - BEFORE_NEXT_FRAMES, p.to + TAIL_FRAMES))]));
+  const chosen = withinBudget(places, (p) => (clips.get(p.index) as Int16Array).length / SAMPLES_PER_FRAME + GAP_FRAMES);
+  const order = scattered(chosen.length).map((k) => chosen[k]);
 
   const alone = new Map<number, number[]>();
   for (let k = 0; k < order.length; ) {
     // Ein letztes Wort allein hätte zu wenig Ton um sich: lieber eine Kette länger machen.
     const size = order.length - k === WORDS_PER_CHAIN + 1 ? WORDS_PER_CHAIN + 1 : WORDS_PER_CHAIN;
     const group = order.slice(k, (k += size));
-    const heard = await hearChain(group.map((p) => cut(p, Math.min(p.next - BEFORE_NEXT_FRAMES, p.to + TAIL_FRAMES))), hear);
+    const heard = await hearChain(group.map((p) => clips.get(p.index) as Int16Array), hear);
     group.forEach((p, j) => {
       const scores = scoreChanges(heard.logProbs, heard.spans[j], [reference[p.index].display], 0, p.changes);
       if (scores) alone.set(p.index, scores);
@@ -225,7 +313,7 @@ export async function lookAtSounds(input: SoundInput): Promise<Map<number, Sound
   }
 
   const limits = LIMITS[strictness];
-  const sorts = new Map(places.map((p) => [p.index, p.changes.map((c) => sortOf(reference[p.index].display, c))]));
+  const sorts = new Map(chosen.map((p) => [p.index, p.changes.map((c) => sortOf(reference[p.index].display, c))]));
   const sortsOf = (p: Place): Sort[] => sorts.get(p.index) ?? [];
   const isDoubtful = (p: Place): boolean =>
     p.joined && sortsOf(p).some((sort, k) => (alone.get(p.index)?.[k] ?? -Infinity) > (needsNext(sort) ? ENDING_WORTH_PAIR : limits[sort]));
@@ -242,7 +330,7 @@ export async function lookAtSounds(input: SoundInput): Promise<Map<number, Sound
   }
 
   const findings = new Map<number, SoundFinding>();
-  for (const p of places) {
+  for (const p of chosen) {
     const single = alone.get(p.index);
     if (!single) continue;
     let best = 0;

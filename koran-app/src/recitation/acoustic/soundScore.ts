@@ -31,7 +31,7 @@ export function modelOutputs(word: string): number[] {
 const FLOOR = 1e-5;
 
 /** log P(Zeichenfolge | Rahmen from..to), Summe über alle Zeitverläufe. */
-export function sequenceScore(logProbs: Float32Array, outputs: readonly number[], from: number, to: number): number {
+export function sequenceScore(logProbs: Float32Array, outputs: readonly number[], from: number, to: number, least = FLOOR): number {
   const states = 2 * outputs.length + 1;
   if (to <= from || to - from < outputs.length) return -Infinity;
   let cur = new Float64Array(states);
@@ -39,7 +39,7 @@ export function sequenceScore(logProbs: Float32Array, outputs: readonly number[]
   let total = 0;
   for (let t = from; t < to; t++) {
     const row = t * CTC_VOCAB_SIZE;
-    const blank = Math.max(FLOOR, Math.exp(logProbs[row + CTC_BLANK]));
+    const blank = Math.max(least, Math.exp(logProbs[row + CTC_BLANK]));
     let sum = 0;
     for (let s = 0; s < states; s++) {
       let value: number;
@@ -49,7 +49,7 @@ export function sequenceScore(logProbs: Float32Array, outputs: readonly number[]
         if (s > 0) value += cur[s - 1];
         if (s > 1 && s % 2 === 1 && outputs[s >> 1] !== outputs[(s >> 1) - 1]) value += cur[s - 2];
       }
-      if (value > 0) value *= s % 2 === 1 ? Math.max(FLOOR, Math.exp(logProbs[row + outputs[s >> 1]])) : blank;
+      if (value > 0) value *= s % 2 === 1 ? Math.max(least, Math.exp(logProbs[row + outputs[s >> 1]])) : blank;
       next[s] = value;
       sum += value;
     }

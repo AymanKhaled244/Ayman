@@ -103,7 +103,7 @@ interface Token {
 }
 
 /** Freie Mitschrift: je Rahmen das wahrscheinlichste Zeichen, Wiederholungen zusammengefasst. */
-function transcribe(logProbs: Float32Array, from: number, to: number): Token[] {
+export function transcribe(logProbs: Float32Array, from: number, to: number): Token[] {
   const tokens: Token[] = [];
   let previous = CTC_BLANK;
   for (let t = from; t < to; t++) {

@@ -85,29 +85,42 @@ gehörten Wort; nur ein sehr deutlich anderer Buchstabe wird `wrong`.
 
 - Nicht geprüft: Endvokal vor einer Pause (Waqf), Versende vor Hamzat al-Wasl, Tanwin vor Hamzat al-Wasl, Vokal vor einer Dehnung,
   Buchstaben ohne Zeichen (gehen im nächsten auf), ه nach ع, Muqatta'at.
+- Angehalten wird nicht nur bei Stille: An einem Pausenzeichen reicht ein Abstand ab 9 Rahmen mit einer leiseren Stelle (Hall), sonst zählt
+  das Grundrauschen der Aufnahme mit.
+- Was gleich klingt, wird nicht verglichen: Tanwin und Kurzvokal, wenn das -n im nächsten Buchstaben aufgeht. Wo Hafs zwei Aussprachen
+  erlaubt (`readings.ts`), wird der Laut nicht geprüft.
+- Rechenzeit: Wörter, deren Abweichungen schon im ganzen Stück aussichtslos sind, kommen nicht in die Ketten; lange Dehnungen werden darin
+  gekürzt; höchstens 90 s Ketten je Aufnahme (die verdächtigsten Wörter zuerst). Die Grenze greift ab etwa 2 Minuten Ton.
 - `strictness: 'strict'` senkt nur die Grenzen (`LIMITS`), die Aufrufe bleiben fast gleich.
 
 | Rot oder blau am richtigen Wort | vorher | Normal | Streng |
 |---|---|---|---|
-| Endvokal, falscher Laut in Profi-Ton eingesetzt (92) | 0 % | **89 %** | 91 % |
-| Endvokal, Laien-Ton, Soll-Text geändert (54) | 0 % | 59 % | 74 % |
-| Vokal im Wort, eingesetzt (46) | 61 % | 98 % | 100 % |
-| Vokal im Wort, Laien-Ton, Soll-Text geändert (57) | 37 % | 70 % | 82 % |
-| Ähnlicher Buchstabe, eingesetzt (53) | 17 % | 75 % | 81 % |
-| Ähnlicher Buchstabe, Laien-Ton, Soll-Text geändert (57) | 68 % | 72 % | 81 % |
-| Sure 112, wirklich falsch gelesen: Vokal im Wort (10) / kufwan statt kufuwan (40) | 0 / 0 % | 70 / 35 % | 70 / 45 % |
+| Endvokal, falscher Laut in Profi-Ton eingesetzt (92) | 0 % | **92 %** | 96 % |
+| Endvokal, Laien-Ton, Soll-Text geändert (54) | 0 % | 63 % | 69 % |
+| Vokal im Wort, eingesetzt (46) | 61 % | 93 % | 93 % |
+| Vokal im Wort, Laien-Ton, Soll-Text geändert (57) | 37 % | 70 % | 79 % |
+| Ähnlicher Buchstabe, eingesetzt (53) | 17 % | 74 % | 91 % |
+| Ähnlicher Buchstabe, Laien-Ton, Soll-Text geändert (57) | 68 % | 72 % | 82 % |
+| Sure 112, wirklich falsch gelesen: Vokal im Wort (10) / kufwan statt kufuwan (40) | 0 / 0 % | 70 / 45 % | 70 / 58 % |
 
 | Fehlalarme (alle nur blau, kein neues Rot) | vorher | Normal | Streng |
 |---|---|---|---|
-| Laien, drei Quellen zusammen (1461 Wörter) | 0 % | **0,8 %** | 2,3 % |
-| davon RetaSy (213) / Sure 112 (617) / 5:109 (631) | 0 % | 1,9 / 1,3 / 0 % | 5,6 / 2,3 / 1,3 % |
+| Laien, drei Quellen zusammen (1461 Wörter) | 0 % | **0,8 %** | 2,1 % |
+| davon RetaSy (213) / Sure 112 (617) / 5:109 (631) | 0 % | 1,4 / 1,5 / 0 % | 6,1 / 2,6 / 0,2 % |
 | Profis (930) | 0 % | 0 % | 0,1 % |
 
-Fatiha (4 Aufnahmen, 184 s): Modell-Aufrufe 34 → 55, gerechneter Ton 348 → 493 s (+42 %). Dieselben 4 Aufnahmen mit 8 verschiedenen
-Anfängen und Enden: nicht erkannte Wörter 20 → 0 von 928.
+Gegenprobe mit richtig gelesenen Profi-Versen, die besonders viele Pausenzeichen, Tanwin und Sonderfälle haben (176 Clips, 62 min): 2 statt vorher
+27 Markierungen. 14 Clips mit leisem Rauschen: 3 statt 12.
+
+**Zerfallene Stellen** (`repair.ts`): Eine Tester-Fatiha wurde richtig gelesen, Basmala und Vers 2 galten aber als ausgelassen. In langen
+Stücken schreibt das Modell dort manchmal nur noch Wiederholungen und ist sich bei keinem Zeichen sicher (Mittel unter 0,7, sonst über 0,75). Allein
+und bis zur Atempause geschnitten versteht es denselben Ton fast sicher. Übernommen wird nur, was beim zweiten Mal sicher ist; der Soll-Text zählt
+dabei nicht. Wirklich ausgelassene Verse bleiben ausgelassen oder offen (30 Versuche). Lücken ohne Zeichen werden nur noch nachgehört, wo ein Wort fehlt.
+
+Gerechneter Ton im Verhältnis zur Aufnahme: kurze Suren 1,96 → 1,55, Prüfstand 2,82 → 2,33 (viele Clips von wenigen Sekunden), 7 Minuten am Stück 1,31.
 
 **Vorbehalte:** Die Grenzen wurden an denselben Laien-Clips und an Teilen der eingesetzten Fehler eingestellt, die Zahlen sind also eher zu gut.
-Bei synthetischen Stimmen (73 Endvokale) sind es nur 47 %; ob diese den Fehler wirklich sprechen, ist ungeprüft. In 35 Fällen, die ein Prüfer nur als
+Bei synthetischen Stimmen (73 Endvokale) sind es nur 44 %; ob diese den Fehler wirklich sprechen, ist ungeprüft. In 35 Fällen, die ein Prüfer nur als
 „Buchstabe falsch“ markiert hat, meldet Normal nichts: Feine Unterschiede in der Artikulation hört das Modell nicht. Ein d am Versende ohne Qalqala
 klingt für das Modell oft wie t. `kufwan` ist eine andere Lesart, deshalb höchstens blau. Auf dem Handy ungemessen.
 

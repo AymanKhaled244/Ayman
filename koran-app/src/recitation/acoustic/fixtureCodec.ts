@@ -3,13 +3,14 @@
  * Enthält keinen Ton, daraus lässt sich keine Stimme herstellen. Nur für Tests und
  * tools/model/acoustic-test/record-fixture.mjs.
  *
- * Aufbau je Rahmen: Anzahl, dann je Eintrag Zeichen-Index und −log(p) in Schritten von 0,04.
+ * Aufbau je Rahmen: Anzahl, dann je Eintrag Zeichen-Index und −log(p) in Schritten von 0,055.
  */
 import { CTC_VOCAB_SIZE } from './vocab';
 
-const STEP = 0.04;
-/** Alles unter p ≈ 0,0001 wird weggelassen und beim Lesen auf diesen Wert gesetzt. */
-const FLOOR = 9.2;
+const STEP = 0.055;
+/** Unwahrscheinlicheres (p unter etwa einem Millionstel) wird weggelassen und beim Lesen auf `OMITTED` gesetzt. */
+const FLOOR = 14;
+const OMITTED = 20;
 
 export function encodeFrames(logProbs: Float32Array): Uint8Array {
   const out: number[] = [];
@@ -28,7 +29,7 @@ export function encodeFrames(logProbs: Float32Array): Uint8Array {
 export function decodeFrames(bytes: Uint8Array): Float32Array {
   const rows: Float32Array[] = [];
   for (let at = 0; at < bytes.length; ) {
-    const row = new Float32Array(CTC_VOCAB_SIZE).fill(-FLOOR);
+    const row = new Float32Array(CTC_VOCAB_SIZE).fill(-OMITTED);
     const count = bytes[at++];
     for (let k = 0; k < count; k++, at += 2) row[bytes[at]] = -bytes[at + 1] * STEP;
     rows.push(row);
