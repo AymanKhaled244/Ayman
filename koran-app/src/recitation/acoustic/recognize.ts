@@ -33,7 +33,7 @@ export async function hear(letters: Letters, samples: Int16Array): Promise<Heard
 }
 
 /** So viel Ton vor einer Lücke hört das Modell mit. Ton danach lässt es wieder aussetzen (gemessen). */
-const GAP_LEAD_FRAMES = 100;
+const GAP_LEAD_FRAMES = 50;
 /** Weniger neue Buchstaben sind nur ein Rest vom Rand, z. B. bei einer langen Dehnung. */
 const MIN_GAP_LETTERS = 4;
 /**

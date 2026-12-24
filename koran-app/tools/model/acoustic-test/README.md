@@ -26,7 +26,8 @@ Ein Buchstaben-Modell liefert alle 40 ms, wie wahrscheinlich jeder Buchstabe ist
   `recognize.ts`). Ohne Ton danach, denn der ließ es wieder aussetzen. Hört es auch dann nichts, bleiben die Wörter neutral.
   Anlass: Die Basmala der Fatiha fehlte bei 2 von 3 Profis. Je bis 3 Minuten aus 21 Profi-Aufnahmen (1532 Wörter):
   rot 6 → 0, offen 12 → 2. Laien und Fehler-Test unverändert. Kostet dort etwa die Hälfte mehr Modell-Anfragen (164 → 242).
-- Buchstaben und Kurzvokale im Wort prüft der „zweite Blick“ (nächster Abschnitt). Dehnung (Madd) und Tadschwid werden **nicht** geprüft.
+  Einzelne verirrte Buchstaben teilten solche Lücken früher in kurze Stücke, dann fehlten Wörter. Jetzt zählen die Stücke zusammen (`findGaps`).
+- Buchstaben prüft der „zweite Blick“, Vokale und ähnliche Buchstaben der „dritte“ (nächste Abschnitte). Dehnung (Madd) und Tadschwid werden **nicht** geprüft.
 
 ## Zweiter Blick: kleine Fehler im Wort (22.12.2026)
 
@@ -39,14 +40,15 @@ in langen Stücken manchmal zum bekannten Koran-Text.
 **Lösung:** `wordCheck.ts` vergleicht jedes grüne Wort Zeichen für Zeichen. `recheck.ts` hört verdächtige und rote Wörter in
 3 bis 6 kurzen Ausschnitten nochmal an. Nur was dort bestehen bleibt, zählt.
 
-- Konsonant, Vorsilbe oder Endung anders → `wrong`; Kurzvokal im Wort anders → `vowel` („Vokal prüfen“).
+- Konsonant, Vorsilbe oder Endung anders → `wrong`; Kurzvokal im Wort anders → `vowel` (seit dem dritten Blick dort geprüft).
 - Kein Fehler: Schreibvarianten, Pausenformen, Angleichung von Nun, Wiederholungen.
 - Muqatta'at (30 Stellen) werden nie `wrong`, höchstens `unsure` („nicht sicher erkannt“).
 - Auch ausgelassene Wörter werden nochmal angehört (bis 6 am Stück).
 - Fatiha ohne Basmala begonnen: Das Modell schreibt „bismi“ in „al-hamdu lillah“ hinein. Fehlt direkt danach etwas in
   Vers 2, ist es `unsure`. 14 aus Laien-Clips zusammengesetzte Fälle: Vers 2 zu Unrecht rot 5 → 1.
 - Letztes Wort der Aufnahme: Angehängte Buchstaben zählen auch ohne Wortgrenze danach (4 von 4 Schnitten nach 7:13 rot,
-  vorher 0). Kommt mitten im Vers zum Schluss etwas ganz anderes, ist das nächste Wort `unsure` statt offen. Ein falsches
+  vorher 0). Kommt mitten im Vers zum Schluss noch etwas, wird das Ende nochmal allein und mit
+  1 bis 2 Wörtern davor angehört: 2 von 3 Mal sauber → richtig, sonst `unsure`. Ein falsches
   letztes Wort wird trotzdem nicht immer erkannt, weil der Ton danach fehlt.
 
 | Prüfung | vorher | nachher |
@@ -65,8 +67,49 @@ u/i 0/15 → 15/15, a/i 0/47 → 43/47, Fehlalarme in 1590 unveränderten Wörte
 Für تُلْكَ und يُونِنُونَ mussten sie nachgezogen werden, weil der Rauschfilter des Browsers den Ton verändert (deshalb gibt es
 die Aufnahme auch als Test „Browser“). Der zweite Blick kostet Zeit: im Container 6 bis 33 Ausschnitte, je etwa 1 s; iPad ungemessen.
 
-**Automatischer Test aus einer Aufnahme:** `record-fixture.mjs` (Aufruf steht in der Datei) speichert nur Buchstaben-Wahrscheinlichkeiten,
-keinen Ton. Aufnahmen selbst nie ins Repo. Ändern sich Ausschnitte oder Modell, Fixtures neu erzeugen und Ergebnis prüfen.
+**Automatischer Test aus einer Aufnahme:** `record-fixture.mjs` (Aufruf steht in der Datei) speichert nur Buchstaben-Wahrscheinlichkeiten
+und stille Stellen, keinen Ton. Aufnahmen selbst nie ins Repo. Ändern sich Ausschnitte oder Modell, Fixtures neu erzeugen und Ergebnis prüfen.
+
+## Dritter Blick: falsche Endvokale, Vokale, ähnliche Buchstaben (24.12.2026)
+
+Anlass: Tester lasen absichtlich falsch (al-hamda, ar-rahmanu, ihad, kul statt qul), und alles wurde grün.
+
+**Ursache:** 1. Den letzten Vokal eines Wortes prüfte niemand. 2. Das Modell kennt den Koran auswendig. Im ganzen Vers schreibt es
+den bekannten Vokal hin, auch wenn ein anderer zu hören ist. Je mehr Nachbarwörter, desto stärker.
+
+**Lösung:** `soundLook.ts` schneidet jedes grüne Wort einzeln aus und hängt je 6 mit 0,2 s Stille dazwischen in gemischter
+Reihenfolge aneinander: ein Modell-Aufruf für 6 Wörter ohne Nachbarn. Verdächtige Wörter werden noch zusammen mit dem nächsten Wort
+gehört, je 4 pro Aufruf. `soundCheck.ts` zählt die naheliegenden Abweichungen auf (anderer Vokal, Tanwin, verschluckter Vokal, 11 Gruppen ähnlicher
+Buchstaben), `soundScore.ts` rechnet aus, ob eine davon besser zum Ton passt als der Soll-Text. Ergebnis ist `vowel` (blau) mit dem
+gehörten Wort; nur ein sehr deutlich anderer Buchstabe wird `wrong`.
+
+- Nicht geprüft: Endvokal vor einer Pause (Waqf), Versende vor Hamzat al-Wasl, Tanwin vor Hamzat al-Wasl, Vokal vor einer Dehnung,
+  Buchstaben ohne Zeichen (gehen im nächsten auf), ه nach ع, Muqatta'at.
+- `strictness: 'strict'` senkt nur die Grenzen (`LIMITS`), die Aufrufe bleiben fast gleich.
+
+| Rot oder blau am richtigen Wort | vorher | Normal | Streng |
+|---|---|---|---|
+| Endvokal, falscher Laut in Profi-Ton eingesetzt (92) | 0 % | **89 %** | 91 % |
+| Endvokal, Laien-Ton, Soll-Text geändert (54) | 0 % | 59 % | 74 % |
+| Vokal im Wort, eingesetzt (46) | 61 % | 98 % | 100 % |
+| Vokal im Wort, Laien-Ton, Soll-Text geändert (57) | 37 % | 70 % | 82 % |
+| Ähnlicher Buchstabe, eingesetzt (53) | 17 % | 75 % | 81 % |
+| Ähnlicher Buchstabe, Laien-Ton, Soll-Text geändert (57) | 68 % | 72 % | 81 % |
+| Sure 112, wirklich falsch gelesen: Vokal im Wort (10) / kufwan statt kufuwan (40) | 0 / 0 % | 70 / 35 % | 70 / 45 % |
+
+| Fehlalarme (alle nur blau, kein neues Rot) | vorher | Normal | Streng |
+|---|---|---|---|
+| Laien, drei Quellen zusammen (1461 Wörter) | 0 % | **0,8 %** | 2,3 % |
+| davon RetaSy (213) / Sure 112 (617) / 5:109 (631) | 0 % | 1,9 / 1,3 / 0 % | 5,6 / 2,3 / 1,3 % |
+| Profis (930) | 0 % | 0 % | 0,1 % |
+
+Fatiha (4 Aufnahmen, 184 s): Modell-Aufrufe 34 → 55, gerechneter Ton 348 → 493 s (+42 %). Dieselben 4 Aufnahmen mit 8 verschiedenen
+Anfängen und Enden: nicht erkannte Wörter 20 → 0 von 928.
+
+**Vorbehalte:** Die Grenzen wurden an denselben Laien-Clips und an Teilen der eingesetzten Fehler eingestellt, die Zahlen sind also eher zu gut.
+Bei synthetischen Stimmen (73 Endvokale) sind es nur 47 %; ob diese den Fehler wirklich sprechen, ist ungeprüft. In 35 Fällen, die ein Prüfer nur als
+„Buchstabe falsch“ markiert hat, meldet Normal nichts: Feine Unterschiede in der Artikulation hört das Modell nicht. Ein d am Versende ohne Qalqala
+klingt für das Modell oft wie t. `kufwan` ist eine andere Lesart, deshalb höchstens blau. Auf dem Handy ungemessen.
 
 Modell: [mrmuminov/quran-fastconformer-ctc-ar](https://huggingface.co/mrmuminov/quran-fastconformer-ctc-ar),
 Version `8610bef`, `onnx/model_int8.onnx` (174 MB), CC BY 4.0, aufbauend auf NVIDIA
