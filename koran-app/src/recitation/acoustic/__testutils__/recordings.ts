@@ -6,7 +6,7 @@ import { FRAME_SAMPLES, msToSamples } from '@/speech/pcm';
 
 import { decodeFrames } from '../fixtureCodec';
 import type { Letters } from '../recognize';
-import { CTC_VOCAB_SIZE } from '../vocab';
+import { CTC_VOCAB_SIZE, SAMPLES_PER_FRAME } from '../vocab';
 
 export interface Recording {
   surah: number;
@@ -16,6 +16,10 @@ export interface Recording {
   /** Lücken, die einzeln nochmal angehört wurden, und Ausschnitte des zweiten Blicks: "von-bis" in Samples */
   gaps: Record<string, string>;
   looks: Record<string, string>;
+  /** Ketten aus einzelnen Wörtern (soundLook.ts), in der Reihenfolge der Anfragen; `samples` = Länge */
+  chains: { samples: number; heard: string }[];
+  /** stille Rahmen des Modells je Stück: dort klingt der Ersatz-Ton leise (eine Pause beim Lesen) */
+  quiet: number[][];
 }
 
 /** Luqman 1–11: ohne Absicht falsch · mit absichtlichen Fehlern · dieselbe über das Mikrofon der Testseite */
@@ -33,6 +37,13 @@ export function readFrames(base64: string): { frames: number; logProbs: Float32A
 /** So viele Rahmen Stille lässt `cutSilence` an jedem Rand stehen. */
 const KEPT = 5;
 const LEVEL = 5000;
+/** leiser als eine Lesepause, aber lauter als Stille, die gekürzt wird */
+const QUIET = 150;
+/** So viele Samples ohne Ton stehen am Anfang jeder Kette, sonst nirgends. */
+const CHAIN_LEAD = 3200;
+
+/** Nummer des 20-ms-Rahmens, der bei `at` beginnt (ohne Pausen gezählt); Aufbau siehe `play`. */
+export const frameNumber = (samples: Int16Array, at: number): number => samples[at] - samples[at + 2] + 200 * (samples[at + 1] - samples[at + 2]);
 
 /**
  * Den Ton gibt es nicht im Repo. Ersatz: gleich lange Stücke mit Pausen dazwischen, in denen jeder
@@ -45,22 +56,30 @@ export function play(recording: Recording): { samples: Int16Array; letters: Lett
   const partAt = new Map<number, string>();
   let at = pause;
   let heardBefore = 0; // Samples ohne Pausen
-  for (const part of recording.parts) {
+  for (const [i, part] of recording.parts.entries()) {
+    const quiet = new Set(recording.quiet[i]);
     partAt.set(heardBefore, part.heard);
     const frames = Math.ceil(part.samples / FRAME_SAMPLES);
     for (let f = KEPT; f < frames - KEPT; f++) {
       const number = heardBefore / FRAME_SAMPLES + f;
       const start = at + f * FRAME_SAMPLES;
-      samples.fill(LEVEL, start, start + FRAME_SAMPLES);
+      const soft = quiet.has(Math.floor((f * FRAME_SAMPLES) / SAMPLES_PER_FRAME));
+      samples.fill(soft ? QUIET : LEVEL, start, start + FRAME_SAMPLES);
       samples[start] += number % 200;
       samples[start + 1] += Math.floor(number / 200);
     }
     at += part.samples + pause;
     heardBefore += part.samples;
   }
+  const chains = recording.chains.values();
   const letters: Letters = async (pcm) => {
+    if (pcm.subarray(0, CHAIN_LEAD).every((x) => x === 0)) {
+      const chain = chains.next().value;
+      if (chain?.samples !== pcm.length) throw new Error('Kette fehlt: mit record-fixture.mjs neu aufnehmen');
+      return readFrames(chain.heard);
+    }
     const loud = pcm.findIndex((x) => x > 0);
-    const from = (pcm[loud] - LEVEL + 200 * (pcm[loud + 1] - LEVEL)) * FRAME_SAMPLES - loud;
+    const from = frameNumber(pcm, loud) * FRAME_SAMPLES - loud;
     const part = partAt.get(from);
     const same = recording.parts.some((p) => p.samples === pcm.length);
     if (part !== undefined && same) return readFrames(part);

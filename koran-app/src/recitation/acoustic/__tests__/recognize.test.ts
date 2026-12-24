@@ -1,12 +1,14 @@
 import { getRefWords } from '@/quran';
 import { msToSamples } from '@/speech/pcm';
 
-import { play, RECORDINGS } from '../__testutils__/recordings';
+import { frameNumber, play, RECORDINGS } from '../__testutils__/recordings';
 import { SAMPLES_PER_FRAME } from '../recheck';
 import { recognizeRecitation, type Letters, type RecognizeProgress } from '../recognize';
+import { modelOutputs } from '../soundScore';
 import { CTC_BLANK, CTC_CHARS, CTC_VOCAB_SIZE } from '../vocab';
 
 const LEVEL = 5000;
+const STRAY = CTC_CHARS.indexOf('\u0646');
 
 const never: Letters = async () => {
   throw new Error('Das Modell darf hier nicht gefragt werden');
@@ -19,12 +21,13 @@ describe('recognizeRecitation', () => {
     const recording = RECORDINGS.correct;
     await recognizeRecitation({ ...play(recording), surah: 31, startVerse: 1, onProgress: (p) => seen.push(p) });
     const parts = recording.parts.length;
+    const looks = Object.keys(recording.looks).length;
     expect(seen.slice(0, parts)).toEqual(recording.parts.map((_, i) => ({ step: 'listen', part: i + 1, parts })));
     expect(seen.slice(parts)).toEqual(
       Object.keys(recording.looks).map((key, i) => {
         const [from, to] = key.split('-').map(Number);
-        return { step: 'recheck', look: i + 1, from, to };
-      }),
+        return expect.objectContaining({ step: 'recheck', look: i + 1, from, to });
+      }).concat(recording.chains.map((_, i) => ({ step: 'recheck', look: looks + i + 1 }))),
     );
   });
 
@@ -42,7 +45,7 @@ describe('recognizeRecitation', () => {
     spans.forEach((span, i) => {
       const at = (times[i]?.startMs ?? 0) * 16;
       if (!span || samples[at] === 0) return;
-      const number = samples[at] - LEVEL + 200 * (samples[at + 1] - LEVEL);
+      const number = frameNumber(samples, at);
       expect(Math.abs(number - span.from * 2)).toBeLessThanOrEqual(loose);
       checked++;
     });
@@ -83,24 +86,22 @@ describe('recognizeRecitation', () => {
     await expect(recognizeRecitation({ samples, surah: 31, startVerse: 1, letters: never })).rejects.toThrow('Modell');
   });
 
-  it('hört eine Stelle nochmal an, an der das Modell ausgesetzt hat (Basmala zu Beginn der Fatiha)', async () => {
+  // Verirrte Buchstaben teilen die Lücke: Früher wurde dann nur das letzte Stück nochmal angehört.
+  it.each([
+    ['ganz still', []],
+    ['mit zwei verirrten Buchstaben', [30, 62]],
+  ])('hört eine Stelle nochmal an, an der das Modell ausgesetzt hat (Basmala der Fatiha, %s)', async (_name, stray) => {
     // Je Buchstabe 2 Rahmen, dann 2 Rahmen Leerlauf; beim ersten Mal fehlt die ganze Basmala.
     const outputs: number[] = [];
     let basmalaEnd = 0;
     for (const { verse, display } of getRefWords(1, 1, 3)) {
-      for (const ch of display) {
-        const v = CTC_CHARS.indexOf(ch);
-        if (v > 0) outputs.push(v, v, CTC_BLANK, CTC_BLANK);
-      }
+      for (const v of modelOutputs(display)) outputs.push(v, v, CTC_BLANK, CTC_BLANK);
       outputs.push(0, CTC_BLANK);
       if (verse === 1) basmalaEnd = outputs.length;
     }
-    const hear = (from: number, to: number, dropout: boolean) => {
-      const logProbs = new Float32Array((to - from) * CTC_VOCAB_SIZE).fill(Math.log(1e-5));
-      for (let t = from; t < to; t++) logProbs[(t - from) * CTC_VOCAB_SIZE + (dropout && t < basmalaEnd ? CTC_BLANK : outputs[t])] = 0;
-      return { frames: to - from, logProbs };
-    };
-    const samples = new Int16Array(outputs.length * SAMPLES_PER_FRAME).fill(LEVEL);
+    // Jeder Rahmen des Tons trägt seine Nummer, so weiß das nachgestellte Modell, was gefragt ist.
+    const samples = new Int16Array(outputs.length * SAMPLES_PER_FRAME);
+    for (let t = 0; t < outputs.length; t++) samples.fill(LEVEL + t, t * SAMPLES_PER_FRAME, (t + 1) * SAMPLES_PER_FRAME);
     const asked: number[] = [];
     const recite = (again: boolean) =>
       recognizeRecitation({
@@ -110,7 +111,14 @@ describe('recognizeRecitation', () => {
         letters: async (pcm) => {
           const frames = pcm.length / SAMPLES_PER_FRAME;
           asked.push(frames);
-          return hear(0, frames, frames === outputs.length || !again);
+          const dropout = frames === outputs.length || !again;
+          const logProbs = new Float32Array(frames * CTC_VOCAB_SIZE).fill(Math.log(1e-5));
+          for (let k = 0; k < frames; k++) {
+            const t = pcm[k * SAMPLES_PER_FRAME] - LEVEL;
+            const heard = dropout && t < basmalaEnd ? (stray.includes(t) ? STRAY : CTC_BLANK) : (outputs[t] ?? CTC_BLANK);
+            logProbs[k * CTC_VOCAB_SIZE + heard] = 0;
+          }
+          return { frames, logProbs };
         },
       });
     const good = await recite(true);
@@ -120,6 +128,7 @@ describe('recognizeRecitation', () => {
     expect(asked[1]).toBeLessThan(basmalaEnd + 5);
 
     // Setzt es auch allein aus: nicht gehört, aber kein Fehler.
+    if (stray.length > 0) return;
     const bad = await recite(false);
     if (bad.kind !== 'result') throw new Error(bad.kind);
     expect(bad.result.words.filter((w) => w.status === 'missing' || w.status === 'wrong')).toEqual([]);

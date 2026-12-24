@@ -12,6 +12,7 @@ export { verseMarker } from '@/state/format';
 export { alignAcoustic, concatFrames, DEFAULT_ACOUSTIC_COSTS, foldPosteriors, pickVerseWindowByLetters } from '@/recitation/acoustic/alignAcoustic';
 export { melFeatures } from '@/recitation/acoustic/features';
 export { cutSilence } from '@/recitation/acoustic/silence';
-export { CTC_BLANK, CTC_CHARS, CTC_VOCAB_SIZE } from '@/recitation/acoustic/vocab';
+export { quietFrames } from '@/recitation/acoustic/soundLook';
+export { CTC_BLANK, CTC_CHARS, CTC_VOCAB_SIZE, SAMPLES_PER_FRAME } from '@/recitation/acoustic/vocab';
 export { alignStrict } from '@/recitation/acoustic/recheck';
 export { decodeFrames, encodeFrames } from '@/recitation/acoustic/fixtureCodec';

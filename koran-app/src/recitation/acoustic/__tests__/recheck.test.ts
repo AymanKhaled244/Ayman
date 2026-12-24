@@ -146,6 +146,13 @@ describe('alignStrict: Ende der Aufnahme', () => {
     expect((await recite(ref, said)).marks.filter((m) => !m.endsWith('pending'))).toEqual(['4:5 unsure']);
   });
 
+  it('letztes Wort erst undeutlich, allein aber sauber: richtig', async () => {
+    const blurred = [...upTo(4, 5), '\u0642\u064e\u0628\u0652\u0644\u0650\u0643\u064f\u0645'];
+    const { marks, result } = await recite(ref, blurred, upTo(4, 6));
+    expect(marks.filter((m) => !m.endsWith('pending'))).toEqual([]);
+    expect(result.words[index(4, 5)].status).toBe('correct');
+  });
+
   it('mitten im Vers sauber aufgehört: nichts markiert', async () => {
     expect((await recite(ref, upTo(4, 5))).marks.filter((m) => !m.endsWith('pending'))).toEqual([]);
   });

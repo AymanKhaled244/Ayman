@@ -3,7 +3,8 @@
  * hineingereicht (`letters`), deshalb läuft hier in App, Testseite und Tests derselbe Code.
  *
  * Ablauf: zu kurz oder zu leise aussortieren → an Pausen in Stücke teilen → Stille kürzen → Buchstaben
- * hören → passenden Vers-Bereich wählen → abgleichen, auffällige Wörter nochmal anhören (`alignStrict`).
+ * hören → passenden Vers-Bereich wählen → abgleichen, auffällige Wörter nochmal anhören (`alignStrict`)
+ * → alle Wörter einzeln auf falsche Vokale und ähnliche Buchstaben prüfen (`lookAtSounds`).
  */
 import { getRefWords, getVerses } from '@/quran';
 import { FRAME_SAMPLES, frameRms, isQuiet, msToSamples, PCM_SAMPLE_RATE, planChunks } from '@/speech/pcm';
@@ -35,6 +36,38 @@ export async function hear(letters: Letters, samples: Int16Array): Promise<Heard
 const GAP_LEAD_FRAMES = 100;
 /** Weniger neue Buchstaben sind nur ein Rest vom Rand, z. B. bei einer langen Dehnung. */
 const MIN_GAP_LETTERS = 4;
+/**
+ * Ein einzelner verirrter Buchstabe teilt eine Lücke oft in zwei kurze. Teile ab dieser Länge gehören zusammen,
+ * wenn sie zusammen `LONG_GAP_FRAMES` ergeben (kürzer sind sie meist nur gedehnt gelesen).
+ */
+const GAP_PIECE_FRAMES = 20;
+const LONG_GAP_FRAMES = 75;
+
+/** Wo das Modell zu lange (fast) nichts gehört hat; `letters` = Buchstaben, die trotzdem darin stehen. */
+function findGaps(onsets: Uint8Array): { from: number; to: number; letters: number }[] {
+  const gaps: { from: number; to: number; letters: number }[] = [];
+  const silentUntil = (from: number): number => {
+    let to = from;
+    while (to < onsets.length && !onsets[to]) to++;
+    return to;
+  };
+  for (let from = 0; from < onsets.length; ) {
+    let to = silentUntil(from);
+    let longest = to - from;
+    let letters = 0;
+    for (let piece = longest; piece >= GAP_PIECE_FRAMES && to < onsets.length; ) {
+      const next = silentUntil(to + 1);
+      piece = next - to - 1;
+      if (piece < GAP_PIECE_FRAMES) break;
+      letters++;
+      longest = Math.max(longest, piece);
+      to = next;
+    }
+    if (longest >= DROPOUT_FRAMES || to - from >= LONG_GAP_FRAMES) gaps.push({ from, to, letters });
+    from = to + 1;
+  }
+  return gaps;
+}
 
 /**
  * In langen Stücken setzt das Modell manchmal sekundenlang aus, oft gleich bei der Basmala. Allein versteht
@@ -44,10 +77,7 @@ async function fillGaps(letters: Letters, part: HeardPart & { pcm: Int16Array },
   const { frames, onsets, logProbs } = part.audio;
   if (!logProbs) return;
   let filled = false;
-  for (let from = 0, to = 0; from < frames; from = to + 1) {
-    to = from;
-    while (to < frames && !onsets[to]) to++;
-    if (to - from < DROPOUT_FRAMES) continue;
+  for (const { from, to, letters: before } of findGaps(onsets)) {
     const start = Math.max(0, from - GAP_LEAD_FRAMES);
     const again = await letters(part.pcm.subarray(start * SAMPLES_PER_FRAME, to * SAMPLES_PER_FRAME));
     check();
@@ -55,7 +85,7 @@ async function fillGaps(letters: Letters, part: HeardPart & { pcm: Int16Array },
     if (end <= from) continue;
     const inside = again.logProbs.subarray((from - start) * CTC_VOCAB_SIZE, (end - start) * CTC_VOCAB_SIZE);
     const heard = foldPosteriors(inside, end - from).onsets.reduce((a, b) => a + b, 0);
-    if (heard < MIN_GAP_LETTERS) continue;
+    if (heard < before + MIN_GAP_LETTERS) continue;
     logProbs.set(inside, from * CTC_VOCAB_SIZE);
     filled = true;
   }
@@ -64,8 +94,11 @@ async function fillGaps(letters: Letters, part: HeardPart & { pcm: Int16Array },
 
 export type RecognizeProgress =
   | { step: 'listen'; part: number; parts: number }
-  /** auffällige Wörter nochmal anhören: `look` zählt die Ausschnitte, `from`/`to` in Samples ohne Stille */
-  | { step: 'recheck'; look: number; from: number; to: number };
+  /**
+   * Nochmal anhören: `look` zählt die Modell-Aufrufe. `from`/`to` in Samples ohne Stille, `word` von `words` =
+   * welche auffällige Stelle. Alle vier fehlen, wenn mehrere einzelne Wörter auf einmal gehört werden.
+   */
+  | { step: 'recheck'; look: number; from?: number; to?: number; word?: number; words?: number };
 
 export interface RecognizeInput {
   /** ganze Aufnahme, 16 kHz mono */
@@ -97,7 +130,7 @@ export async function recognizeRecitation(input: RecognizeInput): Promise<Recogn
   }
 }
 
-async function run({ samples, surah, startVerse, letters, cancelled, onProgress }: RecognizeInput): Promise<RecognizeOutcome> {
+async function run({ samples, surah, startVerse, letters, strictness = 'normal', cancelled, onProgress }: RecognizeInput): Promise<RecognizeOutcome> {
   const check = (): void => {
     if (cancelled?.()) throw new Cancelled();
   };
@@ -128,12 +161,17 @@ async function run({ samples, surah, startVerse, letters, cancelled, onProgress 
     at += p.samples;
   }
   let look = 0;
-  const listen = async (from: number, to: number): Promise<AcousticFrames> => {
+  const listen = async (from: number, to: number, word: number, words: number): Promise<AcousticFrames> => {
     check();
-    onProgress?.({ step: 'recheck', look: ++look, from, to });
+    onProgress?.({ step: 'recheck', look: ++look, from, to, word, words });
     return (await hear(letters, whole.subarray(from, to))).audio;
   };
-  const result = await alignStrict(getRefWords(surah, startVerse, toVerse), parts, listen);
+  const hearChain = async (pcm: Int16Array): ReturnType<Letters> => {
+    check();
+    onProgress?.({ step: 'recheck', look: ++look });
+    return letters(pcm);
+  };
+  const result = await alignStrict(getRefWords(surah, startVerse, toVerse), parts, listen, { pcm: whole, hear: hearChain, strictness });
   check();
   return result.correctCount === 0 ? { kind: 'nothing', reason: 'noMatch' } : { kind: 'result', result: { ...result, times: originalTimes(result.spans, parts) }, toVerse };
 }
