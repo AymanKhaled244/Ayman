@@ -1,0 +1,16 @@
+.legal { padding-block: 1.25rem 3.5rem; }
+.legal header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.75rem; }
+.legal header img { width: 3.5rem; height: 3.5rem; }
+.legal article { max-width: 40rem; }
+.legal h1 { margin-bottom: 1rem; }
+.legal h2 { margin: 2.25rem 0 0.5rem; }
+.legal p + p, .legal p + ul, .legal ul + p { margin-top: 0.75rem; }
+.legal ul { display: grid; gap: 0.5rem; padding-left: 1.25rem; list-style: disc; }
+.legal address { font-style: normal; }
+.legal .note { margin-bottom: 1rem; }
+.legal mark {
+  display: inline-block; padding: 0.0625rem 0.5rem; border: 1.5px dashed var(--need-line); border-radius: 6px;
+  background: var(--need-bg); color: var(--need); font-weight: 650;
+}
+.legal nav { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.legal nav a { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 600; }

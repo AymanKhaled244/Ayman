@@ -1,7 +1,7 @@
 import { FirebaseError } from 'firebase/app'
 import { signInAnonymously } from 'firebase/auth'
 import {
-  FieldPath, collection, deleteField, doc, onSnapshot, query, runTransaction, serverTimestamp, setDoc, where,
+  type DocumentSnapshot, FieldPath, collection, deleteField, doc, getDocFromServer, onSnapshot, query, runTransaction, serverTimestamp, setDoc, where,
 } from 'firebase/firestore'
 import { backend, toShift } from './firebase'
 import { taken } from './schedule'
@@ -61,7 +61,9 @@ export async function watchMember(cb: (m: Member | null) => void, fail: (p: Prob
   const id = await uid()
   return onSnapshot(
     doc(db, 'members', id),
-    (s) => cb(s.exists() ? { uid: id, name: String(s.data().name) } : null),
+    { includeMetadataChanges: true },
+    // Ein lokal gespeicherter, aber noch nicht bestätigter Code zählt nicht.
+    (s) => { if (!s.metadata.hasPendingWrites) cb(s.exists() ? { uid: id, name: String(s.data().name) } : null) },
     (e) => fail(problemOf(e)),
   )
 }
@@ -104,17 +106,27 @@ export async function watchShifts(from: string, to: string, cb: (s: Shift[], fro
 export async function signUp(shiftId: string, name: string, via?: string): Promise<void> {
   const { db } = await backend('helper')
   const id = await uid()
+  const ref = doc(db, 'shifts', shiftId)
+  const check = (snap: DocumentSnapshot) => {
+    if (!snap.exists()) throw new HelperError('denied')
+    const s = toShift(snap)
+    if (s.people[id]) throw new HelperError('already')
+    if (s.cancelled || new Date() >= s.closesAt) throw new HelperError('closed')
+    if (taken(s) >= s.seats) throw new HelperError('full')
+  }
+  const attempt = () => runTransaction(db, async (tx) => {
+    check(await tx.get(ref))
+    tx.update(ref, new FieldPath('people', id), { name, at: serverTimestamp(), ...(via ? { via } : {}) })
+  })
   try {
-    await runTransaction(db, async (tx) => {
-      const ref = doc(db, 'shifts', shiftId)
-      const snap = await tx.get(ref)
-      if (!snap.exists()) throw new HelperError('denied')
-      const s = toShift(snap)
-      if (s.people[id]) throw new HelperError('already')
-      if (s.cancelled || new Date() >= s.closesAt) throw new HelperError('closed')
-      if (taken(s) >= s.seats) throw new HelperError('full')
-      tx.update(ref, new FieldPath('people', id), { name, at: serverTimestamp(), ...(via ? { via } : {}) })
-    })
+    try {
+      await attempt()
+    } catch (e) {
+      if (problemOf(e) !== 'denied' || e instanceof HelperError) throw e
+      // Der Server hat abgelehnt, meist weil jemand schneller war. Nachsehen, woran es lag, sonst einmal wiederholen.
+      check(await getDocFromServer(ref))
+      await attempt()
+    }
   } catch (e) {
     throw new HelperError(problemOf(e))
   }

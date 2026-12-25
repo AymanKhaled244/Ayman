@@ -114,6 +114,8 @@ service cloud.firestore {
         return onlyMine()
           && !(request.auth.uid in s.people)
           && entry.keys().hasOnly(['name', 'at', 'via'])
+          // Sonst könnte jemand beliebig große Daten im Tagesdokument ablegen.
+          && (!('via' in entry) || (entry.via is string && entry.via.size() <= 100))
           && entry.name == member().name
           && entry.at == request.time
           && request.resource.data.people.size() <= s.seats
