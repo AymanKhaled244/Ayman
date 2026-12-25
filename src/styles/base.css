@@ -20,7 +20,7 @@
 
 /* Farben der Vereinsseite vereinderzukunft.de: Petrol, Türkis, cremeweißes Papier. Gold heißt nur: hier fehlt jemand. */
 :root {
-  color-scheme: light;
+  color-scheme: only light; /* auch Handys im Dunkelmodus zeigen die helle Seite */
   --night: #082d2b;
   --night-2: #0b3c39;
   --night-line: #3f7f78;
@@ -58,30 +58,6 @@
   --out: cubic-bezier(0.23, 1, 0.32, 1);
   --drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --page: 46rem;
-}
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --night: #061f1e;
-  --sky: radial-gradient(circle at 88% 0, rgb(114 212 198 / 0.12), transparent 24rem), linear-gradient(135deg, #061f1e, #082d2b 55%, #0b3c39);
-  --bg: #061f1e;
-  --surface: #0a2c2a;
-  --sunken: #11403c;
-  --ink: #edf5f1;
-  --soft: #a9c9c2;
-  --line: #1d4844;
-  --edge: #6f9a93;
-  --act: #2fc3b5;
-  --act-hover: #72d4c6;
-  --on-act: #05201e;
-  --need: #f3d795;
-  --need-bg: #37301a;
-  --need-line: #d3b06d;
-  --free: #7d6636;
-  --bad: #ffb0a6;
-  --bad-bg: #40191a;
-  --focus: #72d4c6;
-  --shade: 0 18px 48px -18px rgb(0 0 0 / 0.7);
-  --lift: none;
 }
 
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }

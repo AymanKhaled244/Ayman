@@ -124,7 +124,6 @@ main.wrap { padding-top: 0.5rem; }
 @media (hover: hover) { .tabs a:hover { text-decoration: underline; text-underline-offset: 0.45em; } }
 
 .sheet .btn small { display: block; font-size: 1rem; font-weight: 450; line-height: 1.3; }
-.themes { border: 0; padding: 0; margin: 0; } .themes legend { font-weight: 650; padding: 0; margin-bottom: 0.25rem; }
 
 /* Erster Besuch: Logo und Titel stehen im Tor */
 .gate { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; }

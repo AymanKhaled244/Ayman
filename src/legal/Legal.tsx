@@ -113,7 +113,7 @@ function Datenschutz() {
       <p><Open>Verein bestätigt die Region in Firebase und den Vertrag zur Auftragsverarbeitung mit Google</Open></p>
 
       <h2>Was speichert dein Gerät?</h2>
-      <p>Dein Browser merkt sich in localStorage und IndexedDB deine Anmeldung, den Plan für Zeiten ohne Internet und deine Wahl für die helle oder dunkle Ansicht. Ein Service Worker speichert die Seite, damit sie ohne Netz startet. Die Seite braucht das, um zu funktionieren (§ 25 Abs. 2 Nr. 2 TDDDG). Du kannst alles in den Einstellungen deines Browsers löschen. Danach gibst du Code und Namen neu ein und kannst alte Einträge nicht mehr selbst austragen.</p>
+      <p>Dein Browser merkt sich in localStorage und IndexedDB deine Anmeldung und den Plan für Zeiten ohne Internet. Ein Service Worker speichert die Seite, damit sie ohne Netz startet. Die Seite braucht das, um zu funktionieren (§ 25 Abs. 2 Nr. 2 TDDDG). Du kannst alles in den Einstellungen deines Browsers löschen. Danach gibst du Code und Namen neu ein und kannst alte Einträge nicht mehr selbst austragen.</p>
       <p>Wir setzen keine Werbung, keine Statistik und keine Tracker ein. Die Schriften liegen auf unserer eigenen Seite.</p>
 
       <h2>Wann löschen wir?</h2>

@@ -170,3 +170,13 @@ test('Nichts ragt über den Rand, keine Fehler in der Konsole, CSP hält', async
   expect(errors).toEqual([])
   expect(today()).toMatch(/^\d{4}-/)
 })
+
+test('Bleibt hell, auch wenn das Handy im Dunkelmodus ist', async ({ browser }) => {
+  await seed([shift('Parken')])
+  const p = await helper(browser, 'Amina', 'K', { colorScheme: 'dark' })
+  await expect(p.locator('body')).toHaveCSS('background-color', 'rgb(251, 250, 244)')
+  await expect(p.locator('html')).toHaveCSS('color-scheme', /light/)
+  await p.getByRole('button', { name: 'Einstellungen' }).click()
+  await expect(p.getByRole('dialog').getByLabel('Vorname')).toBeVisible()
+  await expect(p.getByRole('dialog').getByRole('radio')).toHaveCount(0)
+})

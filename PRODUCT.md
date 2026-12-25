@@ -46,4 +46,4 @@ Logo und Banner in `logos/`. Impressumsangaben auf vereinderzukunft.de/impressum
 4. Nichts geht verloren: Erzeugen überschreibt keine Einträge.
 
 ## Accessibility & Inclusion
-Alle Altersgruppen: große Schrift, Knöpfe ab 44 px, starker Kontrast, Status nie nur über Farbe, ab 360 px Breite. Dunkle Ansicht für abends.
+Alle Altersgruppen: große Schrift, Knöpfe ab 44 px, starker Kontrast, Status nie nur über Farbe, ab 360 px Breite. Nur helle Ansicht.

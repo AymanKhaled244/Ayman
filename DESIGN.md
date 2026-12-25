@@ -4,7 +4,7 @@
 Ein Abend in der Moschee: petrolfarbener Himmel, darauf ein Kielbogen, geformt wie die Kuppel im Logo. Der Bogen ist der Fastentag: links Fajr, rechts Iftar, der helle Teil ist die Zeit zum Eintragen, die Sonne steht auf jetzt. Nachts sitzt eine Mondsichel auf der Spitze, wie auf der Kuppel im Logo. Derselbe Bogen rahmt das Logo beim ersten Besuch und zeigt jeden Platz.
 
 ## Farben (src/styles/base.css)
-Die Werte stammen von der Vereinsseite vereinderzukunft.de: Petrol `--night` #082d2b, Türkis `--dome` #2fc3b5, Knopfgrün `--act` #0f726d, cremeweißes Papier `--bg` #fbfaf4, der Kopf-Verlauf `--sky`. Gold (`--need`, `--free`, `--lamp`) ist die einzige warme Farbe und heißt: hier fehlt jemand. Rot (`--bad`) nur für Fehler und Löschen. Die dunkle Ansicht schaltet sich ab Maghrib ein.
+Die Werte stammen von der Vereinsseite vereinderzukunft.de: Petrol `--night` #082d2b, Türkis `--dome` #2fc3b5, Knopfgrün `--act` #0f726d, cremeweißes Papier `--bg` #fbfaf4, der Kopf-Verlauf `--sky`. Gold (`--need`, `--free`, `--lamp`) ist die einzige warme Farbe und heißt: hier fehlt jemand. Rot (`--bad`) nur für Fehler und Löschen. Es gibt nur die helle Ansicht.
 
 ## Schrift
 - Überschriften: Reem Kufi. Die Kufi-Form nimmt die Schriftbänder im Logo auf. Wortabstand leicht erhöht.
@@ -22,4 +22,4 @@ Die Werte stammen von der Vereinsseite vereinderzukunft.de: Petrol `--night` #08
 Ein Auftritt: Der Bogen zeichnet sich beim Öffnen. Sonst nur Zustandswechsel, 140 bis 400 ms, Knöpfe geben beim Drücken nach. `prefers-reduced-motion` schaltet alles ab.
 
 ## Logo
-`logos/logo-rund.png`, rund freigestellt, unverzerrt, unverändert in der Farbe, auch in der dunklen Ansicht.
+`logos/logo-rund.png`, rund freigestellt, unverzerrt, unverändert in der Farbe.
