@@ -52,7 +52,7 @@ const raw = async (path: string): Promise<any> => {
 
 const as = (uid: string, token: Data = { firebase: { sign_in_provider: 'anonymous' } }) =>
   env.authenticatedContext(uid, token).firestore() as unknown as Firestore
-const admin = () => as('admin-uid', { email: ADMIN, email_verified: true })
+const admin = () => as('admin-uid', { email: ADMIN })
 const nobody = () => env.unauthenticatedContext().firestore() as unknown as Firestore
 const amina = () => as('amina')
 const bilal = () => as('bilal')
@@ -68,7 +68,7 @@ beforeEach(async () => {
   await seed(async (db) => {
     await Promise.all([
       setDoc(doc(db, 'secrets/access'), { code: CODE }),
-      setDoc(doc(db, 'admins', ADMIN), { name: 'Orga' }),
+      setDoc(doc(db, 'admins/admin-uid'), { email: ADMIN, invite: 'x', at: ts(NOW) }),
       setDoc(doc(db, 'config/app'), { seasonStart: TODAY, seasonEnd: addDays(TODAY, 29) }),
       setDoc(doc(db, 'tasks/parken'), { title: 'Parken', note: '', seats: 2 }),
       setDoc(doc(db, 'members/amina'), { ...member('Amina K.'), at: ts(NOW) }),
@@ -288,41 +288,84 @@ describe('Für die nächsten Tage übernehmen', () => {
 })
 
 describe('Admin-Rechte', () => {
-  it('gibt sich niemand selbst', async () => {
-    const attackers = [
-      amina(), nobody(),
-      as('m', { email: 'mallory@example.org', email_verified: true }),
-      as('m', { email: 'mallory@example.org', email_verified: false }),
+  const INVITE = 'dattel-laterne-minze-4827'
+  const neu = () => as('neu-uid', { email: 'neu@example.org', email_verified: false })
+  const invite = (until = NOW + 24 * H, code = INVITE) => seed((db) => setDoc(doc(db, 'invites', code), { until: ts(until) }))
+  const entry = (over: Data = {}): Data => ({ email: 'neu@example.org', invite: INVITE, at: serverTimestamp(), ...over })
+  const redeem = (db: Firestore, uid = 'neu-uid', data = entry(), remove = true) => {
+    const b = writeBatch(db)
+    b.set(doc(db, 'admins', uid), data)
+    if (remove) b.delete(doc(db, 'invites', INVITE))
+    return b.commit()
+  }
+
+  it('gibt sich niemand selbst, auch nicht mit der Adresse eines Admins', async () => {
+    await invite()
+    const attackers: [string, Firestore][] = [
+      ['amina', amina()], ['x', nobody()],
+      ['m', as('m', { email: 'mallory@example.org', email_verified: true })],
+      ['m', as('m', { email: ADMIN, email_verified: true })], ['m', as('m', { email: ADMIN, email_verified: false })],
     ]
-    for (const db of attackers) {
-      for (const key of ['mallory@example.org', 'amina', ADMIN]) {
-        await assertFails(setDoc(doc(db, 'admins', key), { name: 'M' }))
+    for (const [uid, db] of attackers) {
+      for (const key of [uid, 'admin-uid', ADMIN]) {
+        await assertFails(setDoc(doc(db, 'admins', key), { email: ADMIN }))
+        await assertFails(setDoc(doc(db, 'admins', key), entry({ email: ADMIN, invite: 'geraten-geraten-1234' })))
         await assertFails(deleteDoc(doc(db, 'admins', key)))
       }
       await assertFails(getDocs(collection(db, 'admins')))
+      await assertFails(getDocs(collection(db, 'invites')))
+      await assertFails(getDoc(doc(db, 'invites', INVITE)))
+      await assertFails(setDoc(doc(db, 'invites/meine-eigene-einladung'), { until: ts(NOW + H) }))
+      await assertFails(deleteDoc(doc(db, 'invites', INVITE)))
       await assertFails(getDoc(doc(db, 'tasks/parken')))
       await assertFails(setDoc(doc(db, 'tasks/parken'), { title: 'x', note: '', seats: 1 }))
       await assertFails(setDoc(doc(db, 'config/app'), { seasonStart: 'x' }))
       await assertFails(getDoc(doc(db, 'secrets/access')))
     }
   })
-  it('gelten nicht für die richtige Adresse ohne Bestätigung', async () => {
-    for (const token of [{ email: ADMIN, email_verified: false }, { email: ADMIN }, { email: ADMIN, email_verified: 'true' }]) {
-      const db = as('fake', token)
-      await assertFails(getDoc(doc(db, 'secrets/access')))
-      await assertFails(setDoc(doc(db, 'admins/x@example.org'), { name: 'x' }))
+  it('gibt es mit gültiger Einladung, ohne bestätigte E-Mail und genau einmal', async () => {
+    await invite()
+    await assertSucceeds(redeem(neu()))
+    await assertSucceeds(getDoc(doc(neu(), 'secrets/access')))
+    expect(await raw(`invites/${INVITE}`)).toBeUndefined()
+    await assertFails(redeem(as('zwei', { email: 'neu@example.org' }), 'zwei'))
+  })
+  it('verlangt, dass die Einladung gilt und beim Einlösen verschwindet', async () => {
+    await assertFails(redeem(neu()))
+    await invite(NOW - H)
+    await assertFails(redeem(neu()))
+    await invite()
+    await assertFails(redeem(neu(), 'neu-uid', entry(), false))
+    await assertFails(redeem(neu(), 'fremd'))
+    await assertFails(redeem(amina(), 'amina'))
+    for (const bad of [{ email: ADMIN }, { invite: `../admins/admin-uid` }, { invite: null }, { invite: 5 }, { at: ts(NOW) }, { extra: 1 }]) {
+      await assertFails(redeem(neu(), 'neu-uid', entry(bad)))
     }
+    expect(await raw(`invites/${INVITE}`)).toBeDefined()
   })
-  it('kann ein Admin weitergeben und entziehen, sich selbst aber nicht aussperren', async () => {
-    await assertSucceeds(setDoc(doc(admin(), 'admins/neu@example.org'), { name: 'Neu' }))
-    const neu = as('neu-uid', { email: 'neu@example.org', email_verified: true })
-    await assertSucceeds(getDocs(collection(neu, 'admins')))
-    await assertFails(deleteDoc(doc(admin(), 'admins', ADMIN)))
-    await assertSucceeds(deleteDoc(doc(admin(), 'admins/neu@example.org')))
-    await assertFails(getDocs(collection(neu, 'admins')))
+  it('lässt von zwei gleichzeitigen Einlösungen nur eine durch', async () => {
+    await invite()
+    const all = await Promise.allSettled(['a1', 'a2', 'a3'].map((u) => redeem(as(u, { email: 'neu@example.org' }), u)))
+    expect(all.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
   })
-  it('verlangt kleingeschriebene, gültige Adressen', async () => {
-    for (const bad of ['Neu@Example.org', 'neu', 'neu@example']) await assertFails(setDoc(doc(admin(), 'admins', bad), { name: 'x' }))
+  it('kann ein Admin per Einladung weitergeben und entziehen, sich selbst aber nicht aussperren', async () => {
+    const link = doc(admin(), 'invites', INVITE)
+    await assertFails(setDoc(link, { until: ts(NOW + 30 * 24 * H) }))
+    await assertFails(setDoc(doc(admin(), 'invites/kurz'), { until: ts(NOW + H) }))
+    await assertFails(setDoc(link, { until: null }))
+    await assertSucceeds(setDoc(link, { until: ts(NOW + 7 * 24 * H) }))
+    await assertSucceeds(redeem(neu()))
+    await assertSucceeds(getDocs(collection(neu(), 'admins')))
+    await assertFails(setDoc(doc(admin(), 'admins/direkt'), { email: 'x@example.org' }))
+    await assertFails(deleteDoc(doc(admin(), 'admins/admin-uid')))
+    await assertSucceeds(deleteDoc(doc(admin(), 'admins/neu-uid')))
+    await assertFails(getDocs(collection(neu(), 'admins')))
+    await assertFails(redeem(neu()))
+  })
+  it('kann ein Admin eine offene Einladung zurückziehen', async () => {
+    await invite()
+    await assertSucceeds(deleteDoc(doc(admin(), 'invites', INVITE)))
+    await assertFails(redeem(neu()))
   })
 })
 

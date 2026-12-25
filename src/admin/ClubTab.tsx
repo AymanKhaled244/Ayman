@@ -1,12 +1,14 @@
-import { type FormEvent, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import {
-  CODE_MIN, addAdmin, deleteNames, loadAllShifts, loadShifts, logout, readCode, removeAdmin, restoreBackup, saveCode, suggestCode, textOf, watchTeam,
+  CODE_MIN, type Invite, type TeamMember, createInvite, deleteNames, loadAllShifts, loadShifts, logout, readCode, removeAdmin, removeInvite, restoreBackup, saveCode, suggestCode, textOf,
+  watchInvites, watchTeam,
 } from '../lib/admin-api'
 import { type Backup, csv, parseBackup, serializeBackup } from '../lib/export'
 import { normalizeCode } from '../lib/helper-api'
 import { clock, dateKey, longDate } from '../lib/time'
 import { Icon } from '../ui/Icon'
 import { useWatch } from '../ui/hooks'
+import { inviteLink } from './Gate'
 import { useAdmin } from './ctx'
 import { Bad, Confirm, CopyButton, Field, Loading, download } from './parts'
 
@@ -56,41 +58,43 @@ function Code() {
 }
 
 function Team() {
-  const { email, run, busy } = useAdmin()
-  const [team, setTeam] = useState<string[] | null>(null)
+  const { uid, run, busy } = useAdmin()
+  const [team, setTeam] = useState<TeamMember[] | null>(null)
+  const [invites, setInvites] = useState<Invite[]>([])
   const [error, setError] = useState('')
-  const [next, setNext] = useState('')
-  const [del, setDel] = useState('')
+  const [del, setDel] = useState<TeamMember | null>(null)
   useWatch(() => watchTeam(setTeam, setError), [])
-  const add = async (e: FormEvent) => {
-    e.preventDefault()
-    const who = next.trim().toLowerCase()
-    if (await run(async () => { await addAdmin(who); return `${who} ist freigegeben.` })) setNext('')
-  }
+  useWatch(() => watchInvites(setInvites, setError), [])
   return (
     <section>
       <h2>Team</h2>
-      <p>Trag die E-Mail ein. Die Person öffnet dann <b>{location.host}/admin</b>, tippt auf „Konto anlegen“ und bestätigt ihre E-Mail.</p>
-      <p className="note"><Icon name="lock" /><span>Sag ihr dazu: Nur die E-Mail bestätigen, die sie gerade selbst angefordert hat. Meldet die Seite, dass es das Konto schon gibt, soll sie das Passwort zurücksetzen.</span></p>
       {error ? <Bad>{error}</Bad> : !team ? <Loading rows={2} /> : (
         <ul className="adm-rows tight">
           {team.map((t) => (
-            <li key={t} className="adm-member">
-              <span>{t}</span>
-              {t === email ? <span className="adm-meta">Du</span> : <button className="link bad" onClick={() => setDel(t)}>Entfernen<span className="vh"> von {t}</span></button>}
+            <li key={t.uid} className="adm-member">
+              <span>{t.email}</span>
+              {t.uid === uid ? <span className="adm-meta">Du</span> : <button className="link bad" onClick={() => setDel(t)}>Entfernen<span className="vh"> von {t.email}</span></button>}
             </li>
           ))}
         </ul>
       )}
-      <form className="adm-inline" onSubmit={add}>
-        <Field label="E-Mail-Adresse">{(id) => <input id={id} type="email" required autoComplete="off" value={next} onChange={(e) => setNext(e.target.value)} />}</Field>
-        <button className="btn" disabled={busy}>Freigeben</button>
-      </form>
+      {invites.map((i) => (
+        <div key={i.code} className="adm-invite">
+          <p><b>Einladungslink</b>, gilt einmal und bis {longDate(dateKey(i.until))}</p>
+          <p className="adm-link">{inviteLink(i.code)}</p>
+          <div className="adm-row-actions">
+            <CopyButton quiet text={inviteLink(i.code)} label="Link kopieren" />
+            <button className="link bad" disabled={busy} onClick={() => run(async () => { await removeInvite(i.code); return 'Die Einladung gilt nicht mehr.' })}>Zurückziehen</button>
+          </div>
+        </div>
+      ))}
+      <p><button className="btn quiet" disabled={busy} onClick={() => run(async () => { await createInvite(); return 'Der Einladungslink ist fertig.' })}><Icon name="person" />Admin einladen</button></p>
+      <p className="adm-meta">Schick den Link nur an die eine Person, nie in eine Gruppe. Wer ihn zuerst öffnet, kann Admin werden.</p>
       {del && (
-        <Confirm title="Admin entfernen?" action="Entfernen" busy={busy} onClose={() => setDel('')} onYes={async () => {
-          if (await run(async () => { await removeAdmin(del); return `${del} hat keinen Zugang mehr.` })) setDel('')
+        <Confirm title="Admin entfernen?" action="Entfernen" busy={busy} onClose={() => setDel(null)} onYes={async () => {
+          if (await run(async () => { await removeAdmin(del.uid); return `${del.email} hat keinen Zugang mehr.` })) setDel(null)
         }}>
-          <p>{del} kann danach nichts mehr planen oder ändern.</p>
+          <p>{del.email} kann danach nichts mehr planen oder ändern.</p>
         </Confirm>
       )}
     </section>

@@ -50,12 +50,13 @@ Danach muss jedes Gerät den neuen Code eingeben. Die Einträge bleiben erhalten
 
 ### Admin hinzufügen
 
-1. Du trägst die E-Mail-Adresse der Person unter **Verein > Team** ein.
-2. Die Person öffnet `/admin` und legt mit genau dieser Adresse ein Konto an.
-3. Sie klickt auf den Link in der E-Mail von Firebase. Kommt nichts an, hilft ein Blick in den Spam-Ordner.
-4. Sie meldet sich an.
+1. Tippe unter **Verein > Team** auf **Admin einladen** und kopiere den Link.
+2. Schick ihn nur an diese eine Person, nie in eine Gruppe. Der Link gilt einmal und 7 Tage.
+3. Die Person öffnet ihn, trägt E-Mail und ein eigenes Passwort ein und ist sofort drin. Eine Bestätigungsmail gibt es nicht.
 
-Nehmt keine geteilten Passwörter. Verlässt jemand das Team, entfernst du die Adresse unter **Verein > Team**.
+Hast du den Link falsch verschickt, tippe auf **Zurückziehen**.
+
+Nehmt keine geteilten Passwörter. Verlässt jemand das Team, entfernst du die Person unter **Verein > Team**.
 
 ### Sicherung
 
@@ -78,7 +79,7 @@ Will jemand seinen Namen früher löschen lassen, trägst du die Person unter **
 
 ### Übergabe an andere
 
-1. Füge die neue Person unter **Verein > Team** hinzu.
+1. Lade die neue Person unter **Verein > Team** ein.
 2. Warte, bis sie sich angemeldet hat und die Bereiche sieht.
 3. Gib ihr in der [Firebase-Konsole](https://console.firebase.google.com) Zugriff: Zahnrad > **Nutzer und Berechtigungen** > **Mitglied hinzufügen** > Rolle **Inhaber**.
 4. Gib ihr Zugriff auf das GitHub-Repo mit dem Code.
@@ -111,14 +112,14 @@ cd ~; git clone -b claude/peaceful-gates-qdyagw https://github.com/AymanKhaled24
 ```
 
 3. Fragt Google nach einer Erlaubnis, klick auf **Autorisieren**.
-4. Gib die Projekt-ID ein und am Ende die E-Mail-Adresse des ersten Admins.
+4. Gib die Projekt-ID ein.
 
-Das Skript legt die Datenbank in Frankfurt an, schaltet die Anmeldung ein und lädt Seite und Sicherheitsregeln hoch. Am Ende steht dort die Adresse. Bricht es ab, steht der Grund da. Du kannst dieselbe Zeile gefahrlos noch einmal starten.
+Das Skript legt die Datenbank in Frankfurt an, schaltet die Anmeldung ein und lädt Seite und Sicherheitsregeln hoch. Am Ende stehen dort die Adressen und dein Einladungslink als erster Admin. Bricht es ab, steht der Grund da. Du kannst dieselbe Zeile gefahrlos noch einmal starten.
 
 ### 3. Erster Start
 
-1. Öffne die Adresse mit `/admin`, leg dein Konto an und bestätige die E-Mail.
-2. Melde dich an. Die Seite führt dich durch die Einrichtung mit Zeitraum und Vereinscode.
+1. Öffne den Einladungslink aus dem schwarzen Fenster und leg dein Konto mit E-Mail und Passwort an.
+2. Die Seite führt dich durch die Einrichtung mit Zeitraum und Vereinscode.
 3. Trag dich auf deinem Handy zur Probe ein und danach wieder aus.
 4. Bevor du den Link in die Gruppe schickst: Impressum und Datenschutz müssen ausgefüllt und geprüft sein (Datei `src/legal/Legal.tsx`, Stellen mit `<Open>`). Der Verein schließt außerdem den Vertrag zur Auftragsverarbeitung mit Google ab.
 

@@ -2,6 +2,7 @@
 // Stellt den Helferplan online. Beim ersten Mal legt das Skript alles in Firebase an, danach spielt es nur die neue Fassung ein.
 // Gedacht für die Google Cloud Shell (shell.cloud.google.com), dort ist alles Nötige schon installiert.
 import { execFileSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 
 const NOTE = '.projekt' // merkt sich die Projekt-ID, liegt nicht in Git
@@ -51,18 +52,25 @@ firebase('deploy')
 
 say('Admin prüfen')
 const emulator = process.env.FIRESTORE_EMULATOR_HOST
-const admins = `${emulator ? `http://${emulator}` : 'https://firestore.googleapis.com'}/v1/projects/${project}/databases/(default)/documents/admins`
+const documents = `${emulator ? `http://${emulator}` : 'https://firestore.googleapis.com'}/v1/projects/${project}/databases/(default)/documents`
 const headers = { authorization: `Bearer ${read('gcloud', 'auth', 'print-access-token')}`, 'x-goog-user-project': project, 'content-type': 'application/json' }
 async function firestore(url, options) {
   const r = await fetch(url, { headers, ...options })
   if (!r.ok) stop(`Die Seite ist online, aber der Admin fehlt noch (Fehler ${r.status}). Starte das Skript noch einmal.`)
   return r.json()
 }
-if (!(await firestore(admins)).documents?.length) {
-  const mail = ask('Mit welcher E-Mail-Adresse soll sich der erste Admin anmelden?').toLowerCase()
-  if (!/^[^@/\s]+@[^@/\s]+\.[^@/\s]+$/.test(mail)) stop('Das ist keine E-Mail-Adresse. Starte das Skript noch einmal.')
-  await firestore(`${admins}/${encodeURIComponent(mail)}`, { method: 'PATCH', body: JSON.stringify({ fields: { added: { booleanValue: true } } }) })
+const site = `https://${project}.web.app`
+const known = (await firestore(`${documents}/admins`)).documents ?? []
+// Bis Dezember 2026 standen hier E-Mail-Adressen. Diese Einträge wirken nicht mehr und kommen weg.
+const old = known.filter((d) => d.name.includes('@'))
+for (const d of old) await firestore(`${documents}/admins/${encodeURIComponent(d.name.split('/').pop())}`, { method: 'DELETE' })
+let invite = ''
+if (known.length === old.length) {
+  invite = randomBytes(12).toString('hex')
+  const until = new Date(Date.now() + 7 * 86400000).toISOString()
+  await firestore(`${documents}/invites/${invite}`, { method: 'PATCH', body: JSON.stringify({ fields: { until: { timestampValue: until } } }) })
 }
 
 say('Fertig')
-console.log(`Helfer:     https://${project}.web.app\nOrga-Team:  https://${project}.web.app/admin`)
+console.log(`Helfer:     ${site}\nOrga-Team:  ${site}/admin`)
+if (invite) console.log(`\nÖffne diesen Link und leg damit dein Admin-Konto an. Er gilt einmal und 7 Tage. Zeig ihn niemandem.\nWarte noch etwa 2 Minuten, bis Google alles verteilt hat:\n\n${site}/admin#einladung=${invite}\n`)

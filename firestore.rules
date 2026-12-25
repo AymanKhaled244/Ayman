@@ -6,13 +6,12 @@ service cloud.firestore {
 
     // ---------- Wer fragt? ----------
 
-    // Admin ist, wessen bestätigte E-Mail-Adresse als Dokument in /admins steht.
-    // Das erste Dokument legt der Verein in der Firebase-Konsole an, weitere nur ein Admin.
+    // Admin ist, wessen Konto in /admins steht. Hinein kommt man nur mit einem Einladungslink:
+    // den ersten erzeugt online-stellen.mjs, weitere ein Admin.
     function isAdmin() {
       return request.auth != null
         && request.auth.token.get('email', '') != ''
-        && request.auth.token.get('email_verified', false) == true
-        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email));
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
     function clubCode() {
@@ -66,11 +65,36 @@ service cloud.firestore {
 
     // ---------- Admins ----------
 
-    match /admins/{email} {
+    match /admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
       allow read: if isAdmin();
-      allow create, update: if isAdmin() && email == email.lower() && email.matches('^[^@/ ]+@[^@/ ]+[.][^@/ ]+$');
+      // Einladung einlösen: Sie muss gelten und im selben Schritt verschwinden, damit sie nur einmal wirkt.
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.get('email', '') != ''
+        && request.resource.data.keys().hasOnly(['email', 'invite', 'at'])
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.at == request.time
+        && validInvite(request.resource.data.invite)
+        && get(/databases/$(database)/documents/invites/$(request.resource.data.invite)).data.until > request.time
+        && !existsAfter(/databases/$(database)/documents/invites/$(request.resource.data.invite));
       // Niemand sperrt sich selbst aus.
-      allow delete: if isAdmin() && email != request.auth.token.email;
+      allow delete: if isAdmin() && request.auth.uid != uid;
+    }
+
+    function validInvite(code) {
+      return code is string && code.matches('^[a-z0-9-]{16,60}$');
+    }
+
+    match /invites/{code} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && validInvite(code)
+        && request.resource.data.keys().hasOnly(['until'])
+        && request.resource.data.until is timestamp
+        && request.resource.data.until <= request.time + duration.value(8, 'd');
+      // Beim Einlösen löscht der neue Admin seine eigene Einladung.
+      allow delete: if isAdmin()
+        || (request.auth != null && getAfter(/databases/$(database)/documents/admins/$(request.auth.uid)).data.invite == code);
     }
 
     match /tasks/{taskId} {

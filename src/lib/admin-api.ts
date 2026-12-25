@@ -1,15 +1,15 @@
 import { FirebaseError } from 'firebase/app'
 import {
-  type User, createUserWithEmailAndPassword, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail,
+  createUserWithEmailAndPassword, onAuthStateChanged, sendPasswordResetEmail,
   signInWithEmailAndPassword, signOut,
 } from 'firebase/auth'
 import {
-  type DocumentReference, type Firestore, FieldPath, collection, deleteDoc, deleteField, doc, getDoc, getDocFromServer, getDocsFromServer,
+  type DocumentReference, type Firestore, FieldPath, Timestamp, collection, deleteDoc, deleteField, doc, getDoc, getDocFromServer, getDocsFromServer,
   onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore'
 import { type Backup, BackupError } from './export'
 import { type Backend, backend, toShift } from './firebase'
-import { PROBLEM_TEXT, problemOf } from './helper-api'
+import { PROBLEM_TEXT, normalizeCode, problemOf } from './helper-api'
 import { DEFAULT_PRAYER } from './prayer'
 import { DEFAULT_CLOSES, DEFAULT_OPENS, type ShiftTemplate, buildShift, shiftId, taken } from './schedule'
 import { dateKey, eachDay } from './time'
@@ -23,16 +23,13 @@ const AUTH_TEXT: Record<string, string> = {
   'auth/wrong-password': 'E-Mail oder Passwort stimmen nicht.',
   'auth/user-not-found': 'E-Mail oder Passwort stimmen nicht.',
   'auth/invalid-email': 'Diese E-Mail-Adresse ist nicht vollständig.',
-  'auth/email-already-in-use': 'Für diese E-Mail gibt es schon ein Konto. Setz das Passwort neu.',
+  'auth/email-already-in-use': 'Für diese E-Mail gibt es schon ein Konto. Nimm das Passwort von damals oder setz ein neues.',
   'auth/weak-password': 'Das Passwort ist zu kurz. Nimm mindestens 10 Zeichen.',
   'auth/password-does-not-meet-requirements': 'Das Passwort ist zu einfach. Nimm mindestens 10 Zeichen.',
   'auth/too-many-requests': 'Zu viele Versuche. Warte ein paar Minuten und versuch es noch mal.',
   'auth/user-disabled': 'Dieses Konto ist gesperrt.',
   'auth/operation-not-allowed': 'Die Anmeldung per E-Mail ist in Firebase noch nicht eingeschaltet.',
 }
-
-/** Das Konto kann auch ein Fremder angelegt haben. Nur ein neues Passwort per E-Mail macht es sicher zum eigenen. */
-export const isTaken = (e: unknown) => e instanceof FirebaseError && e.code === 'auth/email-already-in-use'
 
 export function textOf(e: unknown): string {
   if (e instanceof AdminError || e instanceof BackupError) return e.message
@@ -44,9 +41,10 @@ export function textOf(e: unknown): string {
 
 export type Access =
   | { kind: 'out' }
-  | { kind: 'unverified'; email: string }
   | { kind: 'noRights'; email: string }
-  | { kind: 'admin'; email: string }
+  | { kind: 'admin'; email: string; uid: string }
+
+const BAD_INVITE = 'Diese Einladung gilt nicht mehr. Lass dir vom Orga-Team einen neuen Link schicken.'
 
 const mail = (s: string) => s.trim().toLowerCase()
 
@@ -54,20 +52,6 @@ async function auth() {
   const { auth: a } = await backend('admin')
   a.languageCode = 'de'
   return a
-}
-
-/** Admin ist, wer das eigene Dokument in /admins lesen darf. Die Rules verlangen dafür eine bestätigte E-Mail. */
-async function accessOf(user: User | null, db: Firestore): Promise<Access> {
-  if (!user?.email) return { kind: 'out' }
-  const email = mail(user.email)
-  if (!user.emailVerified) return { kind: 'unverified', email }
-  if (!(await user.getIdTokenResult()).claims.email_verified) await user.getIdToken(true)
-  try {
-    return { kind: (await getDoc(doc(db, 'admins', email))).exists() ? 'admin' : 'noRights', email }
-  } catch (e) {
-    if (problemOf(e) === 'denied') return { kind: 'noRights', email }
-    throw e
-  }
 }
 
 /** Startet ein Live-Abo und meldet auch Fehler vor dem Abo (Konfiguration fehlt, offline). */
@@ -80,39 +64,61 @@ async function live(start: (b: Backend) => () => void, fail: (text: string) => v
   }
 }
 
+/**
+ * Admin ist, wer ein eigenes Dokument in /admins hat. Einzige Quelle dafür: Nach dem Einlösen einer Einladung
+ * und nach dem Entzug der Rechte meldet sich dieses Abo von selbst.
+ */
 export const watchAccess = (cb: (a: Access) => void, fail: (text: string) => void) =>
   live(({ auth: a, db }) => {
-    let turn = 0
-    return onAuthStateChanged(a, (user) => {
-      const mine = ++turn
-      accessOf(user, db).then((x) => { if (mine === turn) cb(x) }, (e) => { if (mine === turn) fail(textOf(e)) })
+    let stop = () => {}
+    const off = onAuthStateChanged(a, (user) => {
+      stop()
+      stop = () => {}
+      if (!user?.email) return cb({ kind: 'out' })
+      const { email, uid } = user
+      stop = onSnapshot(
+        doc(db, 'admins', uid), { includeMetadataChanges: true },
+        (s) => {
+          // Was der Server noch nicht bestätigt hat, zählt nicht.
+          if (s.metadata.hasPendingWrites || (!s.exists() && s.metadata.fromCache)) return
+          cb(s.exists() ? { kind: 'admin', email, uid } : { kind: 'noRights', email })
+        },
+        (e) => fail(textOf(e)),
+      )
     })
+    return () => { off(); stop() }
   }, fail)
-
-/** Nach dem Klick auf den Link in der E-Mail: Konto und Token neu laden. */
-export async function recheckAccess(): Promise<Access> {
-  const a = await auth()
-  const { db } = await backend('admin')
-  if (a.currentUser) {
-    await a.currentUser.reload()
-    await a.currentUser.getIdToken(true)
-  }
-  return accessOf(a.currentUser, db)
-}
 
 export async function login(email: string, password: string) {
   await signInWithEmailAndPassword(await auth(), mail(email), password)
 }
 
+/** Gibt es das Konto schon, zählt das Passwort von damals. */
 export async function createAccount(email: string, password: string) {
   if (password.length < 10) throw new AdminError('Das Passwort ist zu kurz. Nimm mindestens 10 Zeichen.')
-  const { user } = await createUserWithEmailAndPassword(await auth(), mail(email), password)
-  await sendEmailVerification(user)
+  try {
+    await createUserWithEmailAndPassword(await auth(), mail(email), password)
+  } catch (e) {
+    if (!(e instanceof FirebaseError) || e.code !== 'auth/email-already-in-use') throw e
+    await login(email, password).catch(() => { throw e })
+  }
 }
 
-export async function resendVerification() {
-  const a = await auth()
-  if (a.currentUser) await sendEmailVerification(a.currentUser)
+/** Einladung einlösen. Die Rules prüfen, ob sie gilt, und verlangen, dass sie dabei verschwindet. Danach meldet sich watchAccess. */
+export async function redeem(code: string) {
+  const invite = normalizeCode(code)
+  const user = (await auth()).currentUser
+  const db = await online()
+  if (!user || !/^[a-z0-9-]{16,60}$/.test(invite)) throw new AdminError(BAD_INVITE)
+  try {
+    // Transaktion statt Paket: Ein Paket gilt lokal schon als gespeichert, bevor der Server zugestimmt hat.
+    await runTransaction(db, async (tx) => {
+      tx.set(doc(db, 'admins', user.uid), { email: user.email, invite, at: serverTimestamp() })
+      tx.delete(doc(db, 'invites', invite))
+    })
+  } catch (e) {
+    throw problemOf(e) === 'denied' ? new AdminError(BAD_INVITE) : e
+  }
 }
 
 export async function resetPassword(email: string) {
@@ -153,8 +159,23 @@ export const watchAdminShifts = (from: string, to: string, cb: (s: Shift[]) => v
     (e) => fail(textOf(e)),
   ), fail)
 
-export const watchTeam = (cb: (emails: string[]) => void, fail: (text: string) => void) =>
-  live(({ db }) => onSnapshot(collection(db, 'admins'), (s) => cb(s.docs.map((d) => d.id).sort()), (e) => fail(textOf(e))), fail)
+export interface TeamMember { uid: string; email: string }
+
+export const watchTeam = (cb: (team: TeamMember[]) => void, fail: (text: string) => void) =>
+  live(({ db }) => onSnapshot(
+    collection(db, 'admins'),
+    (s) => cb(s.docs.map((d) => ({ uid: d.id, email: String(d.data().email) })).sort((a, b) => a.email.localeCompare(b.email))),
+    (e) => fail(textOf(e)),
+  ), fail)
+
+export interface Invite { code: string; until: Date }
+
+export const watchInvites = (cb: (invites: Invite[]) => void, fail: (text: string) => void) =>
+  live(({ db }) => onSnapshot(
+    collection(db, 'invites'),
+    (s) => cb(s.docs.map((d) => ({ code: d.id, until: (d.data().until as Timestamp).toDate() })).filter((i) => i.until > new Date()).sort((a, b) => +a.until - +b.until)),
+    (e) => fail(textOf(e)),
+  ), fail)
 
 // ---------- Schreiben in kleinen Paketen ----------
 
@@ -442,14 +463,18 @@ export async function saveCode(code: string) {
   await setDoc(doc(await online(), 'secrets', 'access'), { code })
 }
 
-export async function addAdmin(email: string) {
-  const e = mail(email)
-  if (!/^[^@/\s]+@[^@/\s]+\.[^@/\s]+$/.test(e)) throw new AdminError('Diese E-Mail-Adresse ist nicht vollständig.')
-  await setDoc(doc(await online(), 'admins', e), { addedAt: serverTimestamp() })
+export async function createInvite(): Promise<string> {
+  const code = suggestCode()
+  await setDoc(doc(await online(), 'invites', code), { until: Timestamp.fromMillis(Date.now() + 7 * 86400000) })
+  return code
 }
 
-export async function removeAdmin(email: string) {
-  await deleteDoc(doc(await online(), 'admins', email))
+export async function removeInvite(code: string) {
+  await deleteDoc(doc(await online(), 'invites', code))
+}
+
+export async function removeAdmin(uid: string) {
+  await deleteDoc(doc(await online(), 'admins', uid))
 }
 
 export async function loadShifts(from: string, to: string): Promise<Shift[]> {

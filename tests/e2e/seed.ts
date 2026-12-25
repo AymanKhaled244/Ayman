@@ -20,7 +20,8 @@ export async function raw<T>(f: (db: any) => Promise<T>): Promise<T> {
 }
 
 export async function wipe() {
-  await (await server()).clearFirestore()
+  // Speichert der Test davor im Hintergrund noch, ist die Datenbank kurz gesperrt.
+  await expect(async () => (await server()).clearFirestore()).toPass({ timeout: 10000 })
   await fetch(`http://127.0.0.1:9099/emulator/v1/projects/${PROJECT}/accounts`, { method: 'DELETE', headers: { authorization: 'Bearer owner' } })
 }
 

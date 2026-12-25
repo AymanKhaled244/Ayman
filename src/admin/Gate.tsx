@@ -1,75 +1,70 @@
 import { type FormEvent, type ReactNode, useState } from 'react'
-import { type Access, createAccount, isTaken, login, logout, recheckAccess, resendVerification, resetPassword, textOf } from '../lib/admin-api'
+import { type Access, createAccount, login, logout, redeem, resetPassword, textOf } from '../lib/admin-api'
 import { Icon } from '../ui/Icon'
 import { Bad, Field } from './parts'
 
 type Mode = 'login' | 'create' | 'reset'
 type Act = (fn: () => Promise<string | void>) => Promise<void>
 
-/** Alles vor dem Admin-Bereich: Anmelden, Konto anlegen, E-Mail bestätigen, fehlendes Recht. */
-export function Gate({ access, onAccess }: { access: Exclude<Access, { kind: 'admin' }>; onAccess: (a: Access) => void }) {
+/** Der Einladungslink trägt den Code hinter dem #, so landet er in keinem Server-Protokoll. */
+export const inviteLink = (code: string) => `${location.origin}/admin#einladung=${code}`
+const fromLink = () => /^#einladung=([a-z0-9-]+)$/.exec(location.hash)?.[1] ?? ''
+
+/** Alles vor dem Admin-Bereich: Anmelden, Konto anlegen, Einladung einlösen. */
+export function Gate({ access }: { access: Exclude<Access, { kind: 'admin' }> }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
+  const [invite, setInvite] = useState(fromLink)
   const act: Act = async (fn) => {
     setBusy(true); setError(''); setInfo('')
     try { setInfo((await fn()) ?? '') } catch (e) { setError(textOf(e)) } finally { setBusy(false) }
+  }
+  const enter = async () => {
+    await redeem(invite)
+    history.replaceState(null, '', '/admin')
   }
   const messages = <>
     {error && <Bad>{error}</Bad>}
     {info && <p className="note" role="status"><Icon name="mail" /><span>{info}</span></p>}
   </>
+  const inviteField = (
+    <Field label="Einladungscode" hint="Steht im Link, den dir das Orga-Team schickt.">
+      {(id, d) => <input id={id} aria-describedby={d} required maxLength={60} autoComplete="off" autoCapitalize="none" spellCheck={false} value={invite} onChange={(e) => setInvite(e.target.value)} />}
+    </Field>
+  )
 
-  if (access.kind === 'out') return <LoginForm act={act} busy={busy} messages={messages} clear={() => { setError(''); setInfo('') }} />
-
-  const again = () => act(async () => {
-    const a = await recheckAccess()
-    onAccess(a)
-    if (a.kind === 'unverified') return 'Deine E-Mail ist noch nicht bestätigt. Öffne den Link in der E-Mail, dann tipp hier noch mal.'
-    if (a.kind === 'noRights') return 'Du hast noch keine Admin-Rechte. Frag im Orga-Team nach.'
-  })
+  if (access.kind === 'out') return (
+    <LoginForm act={act} busy={busy} messages={messages} invited={!!fromLink()} inviteField={inviteField} enter={enter} clear={() => { setError(''); setInfo('') }} />
+  )
 
   return (
     <section className="adm-gate">
-      {access.kind === 'unverified' ? <>
-        <h1>Bestätige deine E-Mail</h1>
-        <p>Wir haben einen Link an <b>{access.email}</b> geschickt. Tipp ihn an und komm dann hierher zurück. Schau auch im Spam-Ordner nach.</p>
-        <p className="note"><Icon name="lock" /><span>Bestätige nur E-Mails, die du gerade selbst angefordert hast. Kommt so eine E-Mail unerwartet, lösch sie.</span></p>
+      <h1>Dir fehlt noch die Freigabe</h1>
+      <p>Du bist als <b>{access.email}</b> angemeldet. Mit einer Einladung kommst du ins Orga-Team.</p>
+      <form onSubmit={(e) => { e.preventDefault(); void act(enter) }}>
+        {inviteField}
         {messages}
-        <button className="btn wide" disabled={busy} aria-busy={busy} onClick={again}>Ich habe bestätigt</button>
-        <button className="btn quiet wide" disabled={busy} onClick={() => act(async () => { await resendVerification(); return 'Die E-Mail ist noch mal unterwegs.' })}>E-Mail noch mal schicken</button>
-      </> : <>
-        <h1>Dir fehlt noch die Freigabe</h1>
-        <p>Du bist als <b>{access.email}</b> angemeldet. Ein Admin kann dich unter „Verein“ im Bereich „Team“ hinzufügen.</p>
-        {messages}
-        <button className="btn wide" disabled={busy} aria-busy={busy} onClick={again}>Noch mal prüfen</button>
-      </>}
+        <button className="btn wide" disabled={busy} aria-busy={busy}>Einladung einlösen</button>
+      </form>
       <button className="link" onClick={() => act(logout)}>Mit anderer E-Mail anmelden</button>
     </section>
   )
 }
 
-function LoginForm({ act, busy, messages, clear }: { act: Act; busy: boolean; messages: ReactNode; clear: () => void }) {
-  const [mode, setMode] = useState<Mode>('login')
-  const [taken, setTaken] = useState(false)
+function LoginForm({ act, busy, messages, invited, inviteField, enter, clear }: {
+  act: Act; busy: boolean; messages: ReactNode; invited: boolean; inviteField: ReactNode; enter: () => Promise<void>; clear: () => void
+}) {
+  const [mode, setMode] = useState<Mode>(invited ? 'create' : 'login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const go = (m: Mode) => { setMode(m); setPassword(''); setTaken(false); clear() }
+  const go = (m: Mode) => { setMode(m); setPassword(''); clear() }
   const submit = (e: FormEvent) => {
     e.preventDefault()
     void act(async () => {
       if (mode === 'login') return login(email, password)
-      if (mode === 'create') {
-        try {
-          return await createAccount(email, password)
-        } catch (x) {
-          if (!isTaken(x)) throw x
-          setMode('reset'); setPassword(''); setTaken(true)
-          return
-        }
-      }
+      if (mode === 'create') { await createAccount(email, password); return enter() }
       await resetPassword(email)
-      setTaken(false)
       return 'Falls es ein Konto zu dieser E-Mail gibt, bekommst du gleich einen Link. Vergib dort ein neues Passwort und melde dich dann damit an.'
     })
   }
@@ -81,9 +76,8 @@ function LoginForm({ act, busy, messages, clear }: { act: Act; busy: boolean; me
   return (
     <section className="adm-gate">
       <h1>{text.title}</h1>
-      {mode === 'create' && <p>Nimm die E-Mail-Adresse, die ein Admin für dich freigegeben hat.</p>}
-      {taken && <p className="note need" role="alert"><Icon name="alert" /><span>Für diese E-Mail gibt es schon ein Konto. Setz hier ein neues Passwort, dann gehört es sicher dir. Bestätige keine älteren E-Mails, die du nicht selbst angefordert hast.</span></p>}
       <form onSubmit={submit}>
+        {mode === 'create' && inviteField}
         <Field label="E-Mail">
           {(id) => <input id={id} type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />}
         </Field>

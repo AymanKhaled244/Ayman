@@ -82,6 +82,8 @@
 .adm-inline { display: grid; gap: 0.75rem; }
 .adm-code { font-size: 1.5rem; font-weight: 700; padding: 0.875rem 1rem; border: 1.5px dashed var(--edge); border-radius: var(--r); user-select: all; }
 .adm-rows > .adm-member { grid-template-columns: 1fr auto; align-items: center; min-height: 3.25rem; }
+.adm-invite { display: grid; gap: 0.5rem; margin-block: 1rem; }
+.adm-link { overflow-wrap: anywhere; user-select: all; color: var(--soft); }
 .adm-member span { overflow-wrap: anywhere; }
 @media (min-width: 30rem) {
   .adm-two { grid-template-columns: 1fr 1fr; }

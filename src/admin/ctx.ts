@@ -8,7 +8,7 @@ export type Tab = 'tag' | 'luecken' | 'aufgaben' | 'zeitraum' | 'verein'
 export interface AdminCtx {
   cfg: AdminConfig
   tasks: Task[]
-  email: string
+  uid: string
   date: string
   goDay: (date: string) => void
   /** Aktion ausführen, Knöpfe sperren, Ergebnis oder Fehler melden. Gibt true zurück, wenn sie geklappt hat. */

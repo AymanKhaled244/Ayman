@@ -2,18 +2,18 @@ import { readFileSync } from 'node:fs'
 import { type Browser, type Page, expect, test } from '@playwright/test'
 import { collection, doc, getDocs, setDoc } from 'firebase/firestore'
 import { addDays } from '../../src/lib/time'
-import { PROJECT, helper, raw, readShift, seed, shift, task, today, wipe } from './seed'
+import { helper, raw, readShift, seed, shift, task, today, wipe } from './seed'
 
 const AUTH = 'http://127.0.0.1:9099'
 const MAIL = 'orga@example.org'
 const PASS = 'ein-langes-passwort'
 
-async function account(email: string, verified: boolean) {
+async function account(email: string): Promise<string> {
   const r = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: PASS, returnSecureToken: true }) })
-  const { localId } = await r.json()
-  await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/projects/${PROJECT}/accounts:update`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer owner' }, body: JSON.stringify({ localId, emailVerified: verified }) })
+  return (await r.json()).localId
 }
-const grant = (email: string) => raw((db) => setDoc(doc(db, 'admins', email), { added: true }))
+const grant = (uid: string, email: string) => raw((db) => setDoc(doc(db, 'admins', uid), { email }))
+const invite = (code: string) => raw((db) => setDoc(doc(db, 'invites', code), { until: new Date(Date.now() + 86400000) }))
 
 async function login(page: Page, email = MAIL) {
   await page.goto('/admin')
@@ -23,8 +23,7 @@ async function login(page: Page, email = MAIL) {
 }
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link', { name }).click()
 async function admin(browser: Browser) {
-  await account(MAIL, true)
-  await grant(MAIL)
+  await grant(await account(MAIL), MAIL)
   const page = await (await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] })).newPage()
   await login(page)
   return page
@@ -43,25 +42,33 @@ const all = () => raw(async (db) => (await getDocs(collection(db, 'shifts'))).do
 /** Fenster offen halten, egal zu welcher Uhrzeit der Test läuft. */
 const openToday = (id: string) => raw((db) => setDoc(doc(db, 'shifts', `${today()}_${id}`), { opensAt: new Date(Date.now() - 3600000), closesAt: new Date(Date.now() + 3600000) }, { merge: true }))
 
-test('Kein Zugang ohne Freigabe, neues Konto läuft über die Bestätigungsmail', async ({ page }) => {
+test('Kein Zugang ohne Einladung, mit Link sofort drin, auch wenn das Konto schon da ist', async ({ browser }) => {
   await seed([shift('Essen')])
-  await account('fremd@example.org', true)
+  await account('fremd@example.org')
+  const page = await (await browser.newContext()).newPage()
   await login(page, 'fremd@example.org')
   await expect(page.getByRole('heading', { name: 'Dir fehlt noch die Freigabe' })).toBeVisible()
-  await page.getByRole('button', { name: 'Mit anderer E-Mail anmelden' }).click()
-
-  await grant('neu@example.org')
-  await page.getByRole('button', { name: 'Konto anlegen' }).click()
-  await page.getByLabel('E-Mail').fill('Neu@example.org')
-  await page.getByLabel('Passwort').fill(PASS)
-  await page.getByRole('button', { name: 'Konto anlegen' }).click()
-  await expect(page.getByRole('heading', { name: 'Bestätige deine E-Mail' })).toBeVisible()
-  await page.getByRole('button', { name: 'Ich habe bestätigt' }).click()
-  await expect(page.getByText('noch nicht bestätigt')).toBeVisible()
-  const { oobCodes } = await (await fetch(`${AUTH}/emulator/v1/projects/${PROJECT}/oobCodes`)).json()
-  await fetch(oobCodes.at(-1).oobLink)
-  await page.getByRole('button', { name: 'Ich habe bestätigt' }).click()
+  await page.getByLabel('Einladungscode').fill('geraten-geraten-geraten-1234')
+  await page.getByRole('button', { name: 'Einladung einlösen' }).click()
+  await expect(page.getByText('Diese Einladung gilt nicht mehr')).toBeVisible()
+  await invite('ahorn-birne-dattel-1234')
+  await page.getByLabel('Einladungscode').fill('ahorn-birne-dattel-1234')
+  await page.getByRole('button', { name: 'Einladung einlösen' }).click()
   await expect(page.getByRole('navigation', { name: 'Bereiche' })).toBeVisible()
+
+  // Neues Konto und ein Konto aus einem früheren Versuch: beide Male reicht der Link
+  await account('alt@example.org')
+  for (const [email, code] of [['Neu@example.org', 'ahorn-birne-dattel-2345'], ['alt@example.org', 'ahorn-birne-dattel-3456']] as const) {
+    await invite(code)
+    const p = await (await browser.newContext()).newPage()
+    await p.goto(`/admin#einladung=${code}`)
+    await expect(p.getByLabel('Einladungscode')).toHaveValue(code)
+    await p.getByLabel('E-Mail').fill(email)
+    await p.getByLabel('Passwort').fill(PASS)
+    await p.getByRole('button', { name: 'Konto anlegen' }).click()
+    await expect(p.getByRole('navigation', { name: 'Bereiche' })).toBeVisible()
+    await expect.poll(() => new URL(p.url()).hash).toBe('')
+  }
 })
 
 test('Einrichten legt 180 Tagespläne an, erneutes Erzeugen und Verschieben löscht keine Einträge', async ({ browser }) => {
@@ -198,10 +205,24 @@ test('Verein: Export, Sicherung einspielen, Code ändern, Namen löschen, Team',
   await page.getByRole('dialog').getByRole('button', { name: 'Code ändern' }).click()
   await expect(page.locator('.adm-code')).toHaveText('neuer-code-2027')
 
-  await page.getByLabel('E-Mail-Adresse').fill('Zweite@Example.org')
-  await page.getByRole('button', { name: 'Freigeben' }).click()
+  await page.getByRole('button', { name: 'Admin einladen' }).click()
+  await page.getByRole('button', { name: 'Link kopieren' }).click()
+  const link = await page.evaluate(() => navigator.clipboard.readText())
+  expect(link).toMatch(/\/admin#einladung=[a-z]+-[a-z]+-[a-z]+-\d{4}$/)
+  const second = await (await browser.newContext()).newPage()
+  await second.goto(link)
+  await second.getByLabel('E-Mail').fill('zweite@example.org')
+  await second.getByLabel('Passwort').fill(PASS)
+  await second.getByRole('button', { name: 'Konto anlegen' }).click()
+  await expect(second.getByRole('navigation', { name: 'Bereiche' })).toBeVisible()
   await expect(page.getByText('zweite@example.org', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Link kopieren' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: `Entfernen von ${MAIL}` })).toHaveCount(0)
+
+  // Wer entfernt wird, ist sofort draußen
+  await page.getByRole('button', { name: 'Entfernen von zweite@example.org' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Entfernen' }).click()
+  await expect(second.getByRole('heading', { name: 'Dir fehlt noch die Freigabe' })).toBeVisible()
 })
 
 test('Alle Bereiche passen auf den Bildschirm, keine Fehler in der Konsole', async ({ browser }, info) => {

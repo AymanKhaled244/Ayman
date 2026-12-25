@@ -60,13 +60,13 @@ export function AdminApp() {
       {!online && <p className="adm-offline" role="status"><Icon name="offline" />Du bist offline. Ändern geht erst wieder mit Internet.</p>}
       {error ? <Broken text={error} />
         : !access ? <main className="adm-wrap adm-main"><Loading /></main>
-          : access.kind === 'admin' ? <Office key={access.email} email={access.email} />
-            : <main className="adm-wrap"><Gate access={access} onAccess={setAccess} /></main>}
+          : access.kind === 'admin' ? <Office key={access.uid} uid={access.uid} />
+            : <main className="adm-wrap"><Gate access={access} /></main>}
     </div>
   )
 }
 
-function Office({ email }: { email: string }) {
+function Office({ uid }: { uid: string }) {
   const [cfg, setCfg] = useState<AdminConfig | null>()
   const [tasks, setTasks] = useState<Task[]>()
   const [error, setError] = useState('')
@@ -104,7 +104,7 @@ function Office({ email }: { email: string }) {
   }, [])
   const goDay = useCallback((date: string) => { setPicked(date); if (readTab() !== 'tag') location.hash = 'tag' }, [])
   const date = picked || (cfg ? firstDay(cfg) : '')
-  const ctx = useMemo<AdminCtx | null>(() => (cfg && tasks ? { cfg, tasks, email, date, goDay, run, busy } : null), [cfg, tasks, email, date, goDay, run, busy])
+  const ctx = useMemo<AdminCtx | null>(() => (cfg && tasks ? { cfg, tasks, uid, date, goDay, run, busy } : null), [cfg, tasks, uid, date, goDay, run, busy])
 
   if (error) return <Broken text={error} />
   if (cfg === null || settingUp) {
