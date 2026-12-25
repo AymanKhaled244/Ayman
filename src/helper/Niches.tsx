@@ -1,20 +1,24 @@
+import { peopleList, shiftState } from '../lib/schedule'
 import type { Shift } from '../lib/types'
 
-const ARCH = 'M2 25V12C2 6.5 5.5 4 10 1.5 14.5 4 18 6.5 18 12V25z'
+const ARCH = 'M1 45.2V18C1 10.5 8 8.8 13 5.6 16 3.7 17.3 2.4 18 1 18.7 2.4 20 3.7 23 5.6 28 8.8 35 10.5 35 18V45.2z'
 
-/** Jeder Platz ist eine kleine Nische: gefüllt = besetzt, leer = frei, Punkt = du. Der Text daneben sagt dasselbe. */
-export function Niches({ shift, uid }: { shift: Shift; uid: string }) {
-  const n = Object.keys(shift.people).length
-  const mine = uid in shift.people
+/** Jeder Platz ist ein Torbogen. Besetzte tragen den Anfangsbuchstaben, freie leuchten. Der Text daneben sagt dasselbe. */
+export function Niches({ shift, uid, now }: { shift: Shift; uid: string; now: Date }) {
+  const people = peopleList(shift)
   if (shift.seats > 20) return null
+  const lit = ['open', 'closed'].includes(shiftState(shift, now))
   return (
-    <span className="niches" aria-hidden="true">
-      {Array.from({ length: shift.seats }, (_, i) => (
-        <svg key={i} viewBox="0 0 20 27" className={i < n ? 'on' : ''}>
-          <path d={ARCH} />
-          {mine && i === 0 && <circle cx="10" cy="16" r="3.2" />}
-        </svg>
-      ))}
+    <span className={lit ? 'niches lit' : 'niches'} aria-hidden="true">
+      {Array.from({ length: shift.seats }, (_, i) => {
+        const p = people[i]
+        return (
+          <svg key={i} viewBox="0 0 36 46" className={p ? (p.key === uid ? 'on me' : 'on') : ''}>
+            <path d={ARCH} />
+            {p && <text x="18" y="33">{[...p.name][0]}</text>}
+          </svg>
+        )
+      })}
     </span>
   )
 }

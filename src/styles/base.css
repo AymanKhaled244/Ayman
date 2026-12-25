@@ -45,7 +45,10 @@
   --shade: 0 10px 28px -14px rgb(6 48 44 / 0.35);
   --head: 'Reem Kufi', 'Atkinson', system-ui, sans-serif;
   --body: 'Atkinson', system-ui, sans-serif;
-  --r: 14px;
+  --r: 10px;
+  --lamp: #ffd98a;
+  --out: cubic-bezier(0.23, 1, 0.32, 1);
+  --drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -71,7 +74,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
-html { -webkit-text-size-adjust: 100%; scrollbar-color: var(--edge) transparent; }
+html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; scrollbar-color: var(--edge) transparent; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
   font: 400 1.125rem/1.5 var(--body); accent-color: var(--act); caret-color: var(--act);
@@ -83,6 +86,9 @@ h1 { font-size: 2rem; } h2 { font-size: 1.5rem; } h3 { font-size: 1.25rem; }
 p, ul, ol, dl, dd { margin: 0; } ul, ol { padding: 0; list-style: none; }
 a { color: var(--act); text-underline-offset: 0.2em; text-decoration-thickness: 1.5px; }
 button, input, select, textarea { font: inherit; color: inherit; }
+button, a, summary, label { touch-action: manipulation; }
+button, summary { user-select: none; -webkit-user-select: none; }
+time, dd { font-variant-numeric: tabular-nums; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 6px; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -92,15 +98,18 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 3rem; padding: 0.5rem 1.25rem;
   border: 1.5px solid transparent; border-radius: var(--r); background: var(--act); color: var(--on-act);
-  font-weight: 650; text-decoration: none; cursor: pointer; transition: background-color 0.18s ease-out;
+  font-weight: 650; text-decoration: none; cursor: pointer; transition: background-color 0.18s ease-out, scale 0.14s var(--out);
 }
-.btn:hover { background: var(--act-hover); }
-.btn:active { translate: 0 1px; }
+.btn:active { scale: 0.97; }
 .btn.quiet { background: transparent; color: var(--ink); border-color: var(--edge); }
-.btn.quiet:hover { background: var(--sunken); }
 .btn.bad { background: transparent; color: var(--bad); border-color: currentColor; }
-.btn.bad:hover { background: var(--bad-bg); }
-.btn:disabled { background: var(--sunken); color: var(--soft); border-color: transparent; cursor: not-allowed; translate: none; }
+.btn:disabled { background: var(--sunken); color: var(--soft); border-color: transparent; cursor: not-allowed; scale: none; }
+/* Nur mit Maus: Am Handy bliebe der Zustand nach dem Tippen hängen. */
+@media (hover: hover) {
+  .btn:not(:disabled):hover { background: var(--act-hover); }
+  .btn.quiet:not(:disabled):hover { background: var(--sunken); }
+  .btn.bad:not(:disabled):hover { background: var(--bad-bg); }
+}
 .btn[aria-busy='true'] { cursor: progress; }
 .btn.wide { width: 100%; }
 .link { background: none; border: 0; padding: 0.625rem 0; min-height: 2.75rem; color: var(--act); font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1.5px; cursor: pointer; }
@@ -129,19 +138,22 @@ input[type='checkbox'], input[type='radio'] { width: 1.5rem; height: 1.5rem; mar
 
 /* Dialog: am Handy unten angedockt, in Daumennähe */
 dialog.sheet {
-  width: min(30rem, 100%); max-width: none; max-height: 92dvh; overflow: auto; margin: auto auto 0; padding: 0;
-  border: 0; border-radius: 24px 24px 0 0; background: var(--surface); color: var(--ink);
+  width: min(30rem, 100%); max-width: none; max-height: 92dvh; overflow: auto; overscroll-behavior: contain; margin: auto auto 0; padding: 0;
+  border: 0; border-radius: 18px 18px 0 0; background: var(--surface); color: var(--ink);
 }
 dialog.sheet::backdrop { background: rgb(3 22 20 / 0.6); }
-dialog.sheet[open] { animation: rise 0.24s cubic-bezier(0.16, 1, 0.3, 1); }
+dialog.sheet[open] { animation: rise 0.38s var(--drawer); }
 .sheet .stack { display: grid; gap: 1rem; }
 .sheet > .stack { padding: 1.5rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom)); }
 .sheet .actions { display: grid; gap: 0.625rem; margin-top: 0.25rem; }
-@keyframes rise { from { translate: 0 2rem; } }
-@media (min-width: 40rem) { dialog.sheet { margin: auto; border-radius: 24px; } .sheet > .stack { padding: 1.75rem; } }
+@keyframes rise { from { translate: 0 100%; } }
+@keyframes settle { from { translate: 0 0.75rem; opacity: 0; } }
+@media (min-width: 40rem) { dialog.sheet { margin: auto; border-radius: 18px; } dialog.sheet[open] { animation: settle 0.24s var(--out); } .sheet > .stack { padding: 1.75rem; } }
 
 .toast {
   position: fixed; inset: auto 1rem calc(1rem + env(safe-area-inset-bottom)); z-index: 10; max-width: 30rem; margin-inline: auto;
   display: flex; gap: 0.625rem; padding: 0.875rem 1.125rem; border-radius: var(--r); background: var(--ink); color: var(--bg); box-shadow: var(--shade);
+  transition: opacity 0.3s ease, translate 0.4s var(--out);
+  @starting-style { opacity: 0; translate: 0 100%; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

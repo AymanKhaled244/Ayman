@@ -48,7 +48,7 @@
 .adm-meta { color: var(--soft); font-size: 1rem; }
 .adm-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.25rem; margin-top: 0.375rem; }
 .adm-tag { display: inline-flex; align-items: center; gap: 0.375rem; flex: none; padding: 0.1875rem 0.625rem; border-radius: 8px; background: var(--sunken); font-size: 1rem; font-weight: 650; font-variant-numeric: tabular-nums; }
-.adm-tag.need { background: var(--need-bg); color: var(--need); }
+.adm-tag.need { padding-inline: 0; background: none; color: var(--need); }
 
 .adm-people { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.25rem; }
 .adm-people li { display: inline-flex; align-items: center; background: var(--sunken); border-radius: 10px; padding-left: 0.75rem; }

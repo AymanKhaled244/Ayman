@@ -97,7 +97,7 @@ function Row({ s, onOpen }: { s: Shift; onOpen: (o: Open) => void }) {
         <h3>{s.title}</h3>
         {s.cancelled
           ? <span className="adm-tag"><Icon name="close" />Fällt aus</span>
-          : n > 0 ? <span className="adm-tag need"><Icon name="alert" />{n === 1 ? '1 fehlt' : `${n} fehlen`}</span> : <span className="adm-tag"><Icon name="check" />Voll</span>}
+          : n > 0 ? <span className="adm-tag need">{n === 1 ? '1 fehlt' : `${n} fehlen`}</span> : <span className="adm-tag"><Icon name="check" />Voll</span>}
       </div>
       <p className="adm-meta">{timeRange(s)}, {taken(s)} von {s.seats} besetzt{s.custom ? ', für diesen Tag geändert' : ''}</p>
       {s.note && <p className="adm-meta">{s.note}</p>}

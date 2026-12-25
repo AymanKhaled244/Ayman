@@ -39,7 +39,7 @@ export function GapsTab() {
                   <li key={s.id}>
                     <button className="adm-jump" onClick={() => goDay(date)}>
                       <span><b>{s.title}</b><small>{timeRange(s)}</small></span>
-                      <span className="adm-tag need"><Icon name="alert" />{free(s)} von {s.seats} frei</span>
+                      <span className="adm-tag need">{free(s)} von {s.seats} frei</span>
                       <Icon name="next" />
                     </button>
                   </li>

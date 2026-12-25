@@ -92,6 +92,7 @@ function Plan({ member, onLocked }: { member: Member; onLocked: () => void }) {
   const shifts = data?.shifts ?? []
   const todays = shifts.filter((s) => s.date === today)
   const mine = shifts.filter((s) => uid in s.people)
+  const sameClose = new Set(todays.filter((s) => !s.cancelled).map((s) => s.closesAt.getTime())).size === 1
 
   async function join(s: Shift, sure = false) {
     const others = overlaps(s, mine)
@@ -125,7 +126,7 @@ function Plan({ member, onLocked }: { member: Member; onLocked: () => void }) {
 
   const row = (s: Shift, level: 'h2' | 'h3' = 'h2') => (
     <ShiftRow
-      key={s.id} shift={s} uid={uid} now={now} online={online} busy={busy === s.id} anyBusy={busy !== null} level={level}
+      key={s.id} shift={s} uid={uid} now={now} online={online} busy={busy === s.id} anyBusy={busy !== null} level={level} sameClose={s.date === today && sameClose}
       onJoin={() => join(s)} onLeave={() => setLeaving(s)}
       onSeries={s.date === today ? () => { setWide(true); setSeries({ id: s.id, fresh: false }) } : undefined}
     />
@@ -140,7 +141,7 @@ function Plan({ member, onLocked }: { member: Member; onLocked: () => void }) {
         {config?.test && today <= config.test.to && <p className="note need trial"><Icon name="alert" /><span>Testbetrieb: Probier ruhig alles aus. Diese Einträge löschen wir später.</span></p>}
         {failed && <p className="note bad" role="alert"><Icon name="alert" /><span>{PROBLEM_TEXT[failed]}</span></p>}
         {!data && !failed && <ul className="rows" aria-busy="true">{[0, 1, 2].map((i) => <li className="row skeleton" key={i}><span /><span /><span /></li>)}</ul>}
-        {data && tab === 'heute' && (todays.length ? <><Summary shifts={todays} now={now} /><ul className="rows">{todays.map((s) => row(s))}</ul><Share shifts={todays} now={now} /></> : <NoDay config={config} today={today} />)}
+        {data && tab === 'heute' && (todays.length ? <><ul className="rows">{todays.map((s) => row(s))}</ul><Share shifts={todays} now={now} /></> : <NoDay config={config} today={today} />)}
         {data && tab === 'woche' && <Week shifts={shifts.filter((s) => s.date > today)} ready={data.to === to} row={row} />}
         {data && tab === 'meine' && <Mine shifts={mine} row={row} />}
       </main>
@@ -184,7 +185,7 @@ function DayHead({ today, now, shifts, config, compact, title, onSettings }: {
   const live = shifts.filter((s) => !s.cancelled)
   const opens = live.length ? new Date(Math.min(...live.map((s) => s.opensAt.getTime()))) : p.fajr
   const closes = live.length ? new Date(Math.max(...live.map((s) => s.closesAt.getTime()))) : p.asr
-  const isAsr = Math.abs(closes.getTime() - p.asr.getTime()) < 60000
+  const until = Math.abs(closes.getTime() - p.asr.getTime()) < 60000 ? `bis Asr, ${clock(closes)}` : `bis ${clock(closes)} Uhr`
   return (
     <header className="day-head">
       <div className="wrap">
@@ -193,14 +194,16 @@ function DayHead({ today, now, shifts, config, compact, title, onSettings }: {
           <span>Verein der Zukunft</span>
           <button className="gear" onClick={onSettings} aria-label="Einstellungen"><Icon name="settings" /></button>
         </div>
-        <h1>{title}</h1>
+        <div className="head-main">
+        <div><h1>{title}</h1>{!compact && live.length > 0 && <Summary shifts={shifts} now={now} />}</div>
         {!compact && live.length > 0 && (
-          <DayArch now={now} fajr={p.fajr} maghrib={p.maghrib} opens={opens} closes={closes} closesLabel={isAsr ? 'Asr' : 'Schluss'}>
+          <DayArch now={now} fajr={p.fajr} maghrib={p.maghrib} opens={opens} closes={closes}>
             {now < opens ? <><span>Eintragen öffnet in</span><strong>{duration(opens.getTime() - now.getTime())}</strong></>
-              : now < closes ? <><span>Eintragen geht noch</span><strong>{duration(closes.getTime() - now.getTime())}</strong></>
+              : now < closes ? <><span>Eintragen geht noch</span><strong>{duration(closes.getTime() - now.getTime())}</strong><span>{until}</span></>
                 : <><strong>Geschlossen</strong><span>Morgen ab Fajr geht es weiter</span></>}
           </DayArch>
         )}
+        </div>
       </div>
     </header>
   )
@@ -217,7 +220,7 @@ function Share({ shifts, now }: { shifts: Shift[]; now: Date }) {
   if (!open.length) return null
   const until = new Date(Math.max(...open.map((s) => s.closesAt.getTime())))
   const text = `Assalamu alaikum, für heute suchen wir noch Helfer:\n${open.map((s) => `• ${s.title}: noch ${free(s)}`).join('\n')}\n\nEintragen bis ${clock(until)} Uhr: ${location.origin}`
-  return <p className="share"><a className="btn quiet" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer"><Icon name="share" />Freie Plätze in WhatsApp teilen</a></p>
+  return <p className="share"><a className="btn quiet" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer"><Icon name="share" />In WhatsApp teilen</a></p>
 }
 
 function NoDay({ config, today }: { config: AppConfig | null | undefined; today: string }) {
@@ -243,7 +246,7 @@ function Week({ shifts, ready, row }: { shifts: Shift[]; ready: boolean; row: (s
         const gap = list.reduce((n, s) => n + (s.cancelled ? 0 : free(s)), 0)
         return (
           <details className="day" key={date} open={i === 0}>
-            <summary><h2>{longDate(date)}</h2><span className={gap ? 'tag need' : 'tag'}><Icon name={gap ? 'alert' : 'check'} />{gap ? `${gap} frei` : 'Voll'}</span><Icon name="down" /></summary>
+            <summary><h2>{longDate(date)}</h2><span className={gap ? 'tag need' : 'tag'}>{!gap && <Icon name="check" />}{gap ? `${gap} frei` : 'Voll'}</span><Icon name="down" /></summary>
             <ul className="rows">{list.map((s) => row(s, 'h3'))}</ul>
           </details>
         )

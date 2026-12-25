@@ -7,7 +7,7 @@ import { Niches } from './Niches'
 
 const moment = (d: Date, date: string) => (dateKey(d) === date ? `um ${clock(d)} Uhr` : `am ${shortDate(dateKey(d))} um ${clock(d)} Uhr`)
 
-function status(s: Shift, now: Date, mine: boolean): { icon: IconName; text: string; need?: boolean } {
+function status(s: Shift, now: Date, mine: boolean): { icon?: IconName; text: string; need?: boolean } {
   const gap = free(s)
   if (mine && !['cancelled', 'past'].includes(shiftState(s, now))) return { icon: 'check', text: 'Du bist eingetragen' }
   switch (shiftState(s, now)) {
@@ -16,16 +16,18 @@ function status(s: Shift, now: Date, mine: boolean): { icon: IconName; text: str
     case 'full': return { icon: 'check', text: 'Voll besetzt' }
     case 'closed': return gap ? { icon: 'lock', text: `Geschlossen, ${gap} ${gap === 1 ? 'fehlt' : 'fehlen'}`, need: true } : { icon: 'lock', text: 'Geschlossen, voll besetzt' }
     case 'upcoming': return { icon: 'clock', text: `Noch ${gap} frei, öffnet ${moment(s.opensAt, s.date)}` }
-    case 'open': return { icon: 'alert', text: gap === 1 ? 'Noch 1 Platz frei' : `Noch ${gap} Plätze frei`, need: true }
+    case 'open': return { text: gap === 1 ? 'Noch 1 Platz frei' : `Noch ${gap} Plätze frei`, need: true }
   }
 }
 
 interface Props {
   shift: Shift; uid: string; now: Date; online: boolean; busy: boolean; anyBusy: boolean
+  /** Schließen heute alle Aufgaben zur selben Zeit, steht sie schon im Kopf. */
+  sameClose?: boolean
   onJoin: () => void; onLeave: () => void; onSeries?: () => void; level?: 'h2' | 'h3'
 }
 
-export function ShiftRow({ shift: s, uid, now, online, busy, anyBusy, onJoin, onLeave, onSeries, level: H = 'h2' }: Props) {
+export function ShiftRow({ shift: s, uid, now, online, busy, anyBusy, sameClose, onJoin, onLeave, onSeries, level: H = 'h2' }: Props) {
   const mine = uid in s.people
   const state = shiftState(s, now)
   const st = status(s, now, mine)
@@ -36,20 +38,20 @@ export function ShiftRow({ shift: s, uid, now, online, busy, anyBusy, onJoin, on
       <div className="row-head">
         <div>
           <H>{s.title}</H>
-          <p className="row-when"><Icon name="clock" /><span>{timeRange(s)}</span></p>
+          <p className="row-when">{timeRange(s)}</p>
         </div>
         {state === 'open' && !mine && (
           <button className="btn" onClick={onJoin} disabled={!online || anyBusy} aria-busy={busy} aria-label={`${s.title}: eintragen`}>
-            {busy ? 'Moment' : 'Eintragen'}
+            {busy ? 'Moment …' : 'Eintragen'}
           </button>
         )}
       </div>
       {s.note && <p className="row-note">{s.note}</p>}
-      {!s.cancelled && <p className="row-count"><Niches shift={s} uid={uid} /><span>{taken(s)} von {s.seats} besetzt</span></p>}
-      <p className="row-state">
-        <span className={st.need ? 'tag need' : 'tag'}><Icon name={st.icon} />{st.text}</span>
+      <p className="row-seats">
+        {!s.cancelled && <><Niches shift={s} uid={uid} now={now} /><span className="vh">{taken(s)} von {s.seats} besetzt</span></>}
+        <span className={st.need ? 'tag need' : 'tag'}>{st.icon && <Icon name={st.icon} />}{st.text}</span>
         {canLeave && <span className="row-close">Austragen geht bis {s.date === dateKey(s.closesAt) && s.date !== dateKey(now) ? `${shortDate(s.date)}, ` : ''}{clock(s.closesAt)} Uhr</span>}
-        {state === 'open' && !mine && <span className="row-close">Schließt um {clock(s.closesAt)} Uhr, noch {duration(s.closesAt.getTime() - now.getTime())}</span>}
+        {state === 'open' && !mine && !sameClose && <span className="row-close">Schließt um {clock(s.closesAt)} Uhr, noch {duration(s.closesAt.getTime() - now.getTime())}</span>}
       </p>
       {s.hasLeads && !s.cancelled && (
         <dl className="leads">

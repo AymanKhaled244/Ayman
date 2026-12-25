@@ -1,7 +1,7 @@
 # Design
 
 ## Welt
-Ein Abend in der Moschee: petrolfarbener Himmel, darauf ein Spitzbogen aus feiner Linie. Der Bogen ist der Fastentag: links Fajr, rechts Iftar, der helle Teil ist die Zeit zum Eintragen, die Sonne steht auf jetzt. Nachts sitzt eine Mondsichel auf der Spitze, wie auf der Kuppel im Logo.
+Ein Abend in der Moschee: petrolfarbener Himmel, darauf ein Kielbogen, geformt wie die Kuppel im Logo. Der Bogen ist der Fastentag: links Fajr, rechts Iftar, der helle Teil ist die Zeit zum Eintragen, die Sonne steht auf jetzt. Nachts sitzt eine Mondsichel auf der Spitze, wie auf der Kuppel im Logo. Derselbe Bogen rahmt das Logo beim ersten Besuch und zeigt jeden Platz.
 
 ## Farben (src/styles/base.css)
 Alle Töne stammen aus dem Logo: Petrol `--night`, Türkis `--dome`, Grün `--act`. Bernstein (`--need`) ist die einzige warme Farbe und heißt: hier fehlt jemand. Rot (`--bad`) nur für Fehler und Löschen. Die dunkle Ansicht schaltet sich ab Maghrib ein.
@@ -11,14 +11,15 @@ Alle Töne stammen aus dem Logo: Petrol `--night`, Türkis `--dome`, Grün `--ac
 - Alles andere: Atkinson Hyperlegible Next, entwickelt für Menschen mit Sehschwäche. Grundgröße 18 px, nichts unter 16 px.
 
 ## Bausteine
-- **Nische:** ein Platz. Gefüllt heißt besetzt, leer heißt frei, ein Punkt heißt du. Daneben steht die Zahl als Text.
-- **Blatt:** Aufgaben liegen als Zeilen mit Trennlinien auf einer Fläche, nicht als einzelne Karten.
-- **Muster:** Mäander nach den Kufi-Bändern im Logo, nur im Kopf, sehr schwach.
+- **Arkade:** ein Torbogen je Platz, Wand an Wand. Besetzte tragen den Anfangsbuchstaben, freie leuchten in Bernstein, der dunkle bist du. Daneben steht dasselbe als Text.
+- **Zeilen:** Aufgaben liegen direkt auf der Seite, über die volle Breite, getrennt durch feine Linien. Keine Karten, keine Schatten.
+- **Nichts doppelt:** Schließen alle Aufgaben zur selben Zeit, steht die Zeit nur im Kopf. Warnsymbole nur in Meldungen, nie an jeder Zeile.
+- **Muster:** Achtsterne und Kreuze, nur im Kopf, sehr schwach.
 - **Sheet:** Dialog, am Handy unten angedockt. Nur wenn eine Entscheidung ansteht.
 - Knöpfe mindestens 48 px hoch. Status immer mit Symbol und Text.
 
 ## Bewegung
-Nur Zustandswechsel, 180 bis 240 ms. `prefers-reduced-motion` schaltet alles ab.
+Ein Auftritt: Der Bogen zeichnet sich beim Öffnen. Sonst nur Zustandswechsel, 140 bis 400 ms, Knöpfe geben beim Drücken nach. `prefers-reduced-motion` schaltet alles ab.
 
 ## Logo
 `logos/logo-rund.png`, rund freigestellt, unverzerrt, unverändert in der Farbe, auch in der dunklen Ansicht.

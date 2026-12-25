@@ -61,7 +61,7 @@ export function SeriesSheet({ today, shifts, uid, name, ready, fresh, onClose }:
           <button className="btn" onClick={() => take(three)} disabled={busy}><span>Nächste 3 Tage<small>{days(three)}</small></span></button>
         )}
         {week.length > 0 && (
-          <button className="btn" onClick={() => take(week)} disabled={busy}><span>{busy ? 'Moment' : week.length > three.length ? 'Nächste 7 Tage' : 'Diese Tage übernehmen'}<small>{days(week)}</small></span></button>
+          <button className="btn" onClick={() => take(week)} disabled={busy}><span>{busy ? 'Moment …' : week.length > three.length ? 'Nächste 7 Tage' : 'Diese Tage übernehmen'}<small>{days(week)}</small></span></button>
         )}
         <button className="btn quiet" onClick={() => onClose()} disabled={busy}>{fresh ? 'Nur heute' : 'Schließen'}</button>
       </div>

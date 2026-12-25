@@ -111,6 +111,18 @@ test('Alle Zustände stehen als Text da', async ({ browser }) => {
   await expect(task(p, 'Offen')).toContainText('Geschlossen')
 })
 
+test('Schließt alles zur selben Zeit, steht die Zeit einmal im Kopf', async ({ browser }) => {
+  const closesAt = min(200)
+  await seed([shift('Essen', { closesAt, people: people('Bilal S.') }), shift('Parken', { closesAt, order: 2 })])
+  const p = await helper(browser, 'Amina', 'K')
+  await expect(p.getByRole('banner')).toContainText(/Eintragen geht noch3 Std\..*bis (Asr, )?\d\d:\d\d/)
+  await expect(p.getByRole('banner')).toContainText('Heute fehlen noch 3 Helfer.')
+  await expect(p.getByText(/Schließt um/)).toHaveCount(0)
+  await patch(shift('Parken').id, { closesAt: min(60) })
+  await expect(task(p, 'Parken')).toContainText(/Schließt um/)
+  await expect(task(p, 'Essen')).toContainText(/Schließt um/)
+})
+
 test('Überschneidung: erst warnen, dann eintragen', async ({ browser }) => {
   await seed([
     shift('Essen', { order: 1, startAt: min(200), endAt: min(300) }),

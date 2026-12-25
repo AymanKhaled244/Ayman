@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react'
 import { HelperError, NAME_RE, PROBLEM_TEXT, displayName, enter } from '../lib/helper-api'
 import { Icon } from '../ui/Icon'
+import { GATE } from './DayArch'
 
 export function NameFields({ first, last, setFirst, setLast, wrong }: {
   first: string; last: string; setFirst: (v: string) => void; setLast: (v: string) => void; wrong: boolean
@@ -55,6 +56,7 @@ export function Gate({ codeChanged, onEntered }: { codeChanged: boolean; onEnter
   return (
     <div className="gate">
       <header className="gate-head">
+        <svg className="gate-arch" viewBox="0 0 340 226" aria-hidden="true"><path d={`${GATE}V900H14z`} /></svg>
         <img src="/logo.png" alt="Logo: Al Mustaqbal Moschee, Verein der Zukunft e.V." width="136" height="136" />
         <h1>Ramadan-Helferplan</h1>
         <p>Verein der Zukunft</p>
@@ -73,7 +75,7 @@ export function Gate({ codeChanged, onEntered }: { codeChanged: boolean; onEnter
             <span>Alle mit dem Vereinscode dürfen meinen Namen im Plan sehen. Mehr dazu im <a href="/datenschutz">Datenschutz</a>.</span>
           </label>
           <p role="alert">{error && <span className="note bad"><Icon name="alert" /><span>{error}</span></span>}</p>
-          <button className="btn wide" disabled={busy} aria-busy={busy}>{busy ? 'Moment' : 'Weiter zum Plan'}</button>
+          <button className="btn wide" disabled={busy} aria-busy={busy}>{busy ? 'Moment …' : 'Weiter zum Plan'}</button>
         </form>
       </main>
     </div>
