@@ -91,68 +91,40 @@ Das Google-Konto, mit dem ihr das Projekt angelegt habt, gehört dem Verein. Bew
 
 ## Teil B: Einmalige Einrichtung
 
-Du brauchst einen Computer mit [Node.js](https://nodejs.org) (Version 22 oder neuer), diesen Code und ein Google-Konto des Vereins. Google benennt Menüs ab und zu um. Findest du etwas nicht, nutze die Suche in der Konsole.
+Du brauchst einen Browser und ein Google-Konto des Vereins, am besten an einem Computer. Installieren musst du nichts. Es kostet nichts und Google verlangt keine Kreditkarte.
 
 ### 1. Projekt anlegen
 
 1. Öffne [console.firebase.google.com](https://console.firebase.google.com) und melde dich mit dem Konto des Vereins an.
-2. Klick auf **Projekt erstellen** und gib einen Namen ein, zum Beispiel `helferplan-vdz`. Notier dir die **Projekt-ID** unter dem Namen. Sie steht später in der Adresse: `PROJEKT-ID.web.app`.
-3. Schalte Google Analytics aus. Die Seite soll keine Tracker haben.
-4. Das Projekt startet im Tarif **Spark**. Er kostet nichts und verlangt keine Kreditkarte. Wechsle nicht zu Blaze.
+2. Klick auf **Projekt erstellen**, gib einen Namen ein, zum Beispiel `helferplan-vdz`, und schalte Google Analytics aus.
+3. Notier dir die **Projekt-ID** unter dem Namen. Sie steht später in der Adresse: `PROJEKT-ID.web.app`.
 
-### 2. Web-App registrieren
+Bleib im Tarif **Spark** und wechsle nicht zu Blaze.
 
-1. Klick in der Projektübersicht auf das Web-Symbol `</>`.
-2. Gib den Namen `Helferplan` ein und setz den Haken bei **Firebase Hosting**.
-3. Klick auf **App registrieren** und dann weiter bis zum Ende. Den angezeigten Code brauchst du nicht, die Seite holt sich die Daten selbst.
+### 2. Befehl einfügen
 
-### 3. Datenbank anlegen
-
-1. Öffne **Firestore Database** und klick auf **Datenbank erstellen**.
-2. Wähle die **Standard**-Edition.
-3. Wähle als Standort `europe-west3 (Frankfurt)`. **Den Standort kannst du danach nicht mehr ändern.**
-4. Wähle den **Produktionsmodus**.
-
-### 4. Anmeldung einschalten
-
-1. Öffne **Authentication** und klick auf **Jetzt starten**.
-2. Aktiviere unter **Anmeldemethode** den Anbieter **Anonym**. Damit erkennt die Seite die Geräte der Helfer wieder.
-3. Aktiviere **E-Mail-Adresse/Passwort**. Lass "E-Mail-Link" aus.
-4. Stell unter **Vorlagen** die Sprache auf Deutsch.
-
-### 5. Ersten Admin eintragen
-
-1. Öffne **Firestore Database > Daten** und klick auf **Sammlung starten**.
-2. Sammlungs-ID: `admins`
-3. Dokument-ID: deine E-Mail-Adresse, **klein geschrieben**
-4. Feld: `added`, Typ: `boolean`, Wert: `true`
-5. Speichere.
-
-Weitere Admins trägst du später in der Seite ein, siehe Teil A.
-
-### 6. Seite online stellen
-
-Öffne im Ordner mit dem Code ein Terminal. Ersetze `PROJEKT-ID` durch deine.
+1. Öffne [shell.cloud.google.com](https://shell.cloud.google.com) mit demselben Google-Konto. Das ist ein Computer von Google im Browser.
+2. Füge diese Zeile ein und drück Enter:
 
 ```bash
-npm install
-npm run build
-npx firebase login
-npx firebase deploy --project PROJEKT-ID
+cd ~; git clone -b claude/peaceful-gates-qdyagw https://github.com/AymanKhaled244/Ayman helferplan; cd ~/helferplan && git pull && node online-stellen.mjs
 ```
 
-Mit `firebase login` meldest du dich im Browser an. Der letzte Befehl lädt die Seite und die Sicherheitsregeln hoch. Am Ende siehst du die Adresse.
+3. Fragt Google nach einer Erlaubnis, klick auf **Autorisieren**.
+4. Gib die Projekt-ID ein und am Ende die E-Mail-Adresse des ersten Admins.
 
-### 7. Erster Start
+Das Skript legt die Datenbank in Frankfurt an, schaltet die Anmeldung ein und lädt Seite und Sicherheitsregeln hoch. Am Ende steht dort die Adresse. Bricht es ab, steht der Grund da. Du kannst dieselbe Zeile gefahrlos noch einmal starten.
+
+### 3. Erster Start
 
 1. Öffne die Adresse mit `/admin`, leg dein Konto an und bestätige die E-Mail.
 2. Melde dich an. Die Seite führt dich durch die Einrichtung mit Zeitraum und Vereinscode.
-3. Trag unter **Aufgaben** die Uhrzeiten ein.
-4. Öffne die Seite auf deinem Handy, gib den Code ein und trag dich zur Probe ein. Trag dich danach wieder aus.
-5. Fülle Impressum und Datenschutz aus (Datei `src/legal/Legal.tsx`, Stellen mit `<Open>`). Lass beide Texte prüfen und schließ den Vertrag zur Auftragsverarbeitung mit Google ab.
-6. Schick den Link erst danach in die Gruppe.
+3. Trag dich auf deinem Handy zur Probe ein und danach wieder aus.
+4. Bevor du den Link in die Gruppe schickst: Impressum und Datenschutz müssen ausgefüllt und geprüft sein (Datei `src/legal/Legal.tsx`, Stellen mit `<Open>`). Der Verein schließt außerdem den Vertrag zur Auftragsverarbeitung mit Google ab.
 
-Nach jeder Änderung am Code wiederholst du `npm run build` und den Befehl `deploy`.
+### Neue Version einspielen
+
+Hat jemand den Code geändert, startest du dieselbe Zeile aus Schritt 2 noch einmal. Einträge und Einstellungen bleiben erhalten. Für den Alltag und für ein neues Ramadan brauchst du das nicht, das läuft alles im Admin-Bereich.
 
 ---
 

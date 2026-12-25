@@ -16,3 +16,4 @@ playwright-report/
 .firebase/
 .env.local
 *serviceAccount*.json
+.projekt

@@ -10,10 +10,10 @@ export interface Backend { auth: Auth; db: Firestore }
 
 const EMULATOR = import.meta.env.VITE_EMULATOR === '1'
 
-/** Firebase Hosting liefert die öffentliche Projekt-Konfiguration selbst aus, deshalb steht sie nicht im Code. */
+/** Die öffentliche Projekt-Konfiguration legt online-stellen.mjs neben die Seite, deshalb steht sie nicht im Code. */
 async function loadOptions(): Promise<FirebaseOptions> {
   if (EMULATOR) return { projectId: 'demo-helferplan', apiKey: 'demo', appId: 'demo' }
-  const r = await fetch('/__/firebase/init.json')
+  const r = await fetch('/firebase-config.json')
   if (!r.ok) throw new Error('config')
   return r.json()
 }

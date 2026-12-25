@@ -1,8 +1,8 @@
 // Speichert nur die Seite selbst, damit sie ohne Netz startet. Namen und Einträge hält Firestore in einem eigenen Speicher.
 // Version erhöhen, wenn sich an dieser Datei oder an den Icons etwas ändert.
-const CACHE = 'helferplan-v1'
+const CACHE = 'helferplan-v2'
 const SHELL = '/index.html'
-const CONFIG = '/__/firebase/init.json'
+const CONFIG = '/firebase-config.json'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll([SHELL, '/logo.png', '/icon-192.png', '/manifest.webmanifest'])))
@@ -44,7 +44,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
   if (url.pathname === CONFIG) event.respondWith(networkFirst(request, CONFIG))
-  // Weitere Firebase-Seiten wie /__/auth/action (E-Mail bestätigen, Passwort neu setzen) bleiben unberührt.
+  // Firebase-Seiten wie /__/auth/action (E-Mail bestätigen, Passwort neu setzen) bleiben unberührt.
   else if (url.pathname.startsWith('/__/')) return
   else if (request.mode === 'navigate') event.respondWith(networkFirst(request, SHELL))
   else if (url.pathname.startsWith('/assets/') || url.pathname === '/logo.png') event.respondWith(cacheFirst(request))

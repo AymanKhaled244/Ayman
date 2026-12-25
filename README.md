@@ -36,17 +36,15 @@ npm test             # alles nacheinander
 | `src/legal/` | Impressum und Datenschutz mit Platzhaltern |
 | `src/ui/`, `src/styles/` | Gemeinsame Bausteine und Farben |
 | `public/` | Icons, Manifest, Service Worker |
-| `firebase.json` | Hosting mit CSP und Headern. `firebase.test.json` erlaubt zusätzlich die Emulatoren. |
+| `online-stellen.mjs` | Einrichtung und Hochladen in einem Schritt |
+| `firebase.json` | Datenbankstandort, Anmeldearten, Hosting mit CSP und Headern. `firebase.test.json` erlaubt zusätzlich die Emulatoren. |
 
 Jede Aufgabe hat pro Datum ein Dokument `shifts/{datum}_{aufgabe}` mit eigenen Plätzen. Beim erneuten Erzeugen bleibt `people` unberührt.
 
-Das Repo ist öffentlich. Committe keine Schlüssel, Codes, Sicherungen oder Namen. Die öffentliche Firebase-Konfiguration liefert Hosting unter `/__/firebase/init.json` aus.
+Das Repo ist öffentlich. Committe keine Schlüssel, Codes, Sicherungen oder Namen. Die öffentliche Firebase-Konfiguration legt `online-stellen.mjs` beim Hochladen als `firebase-config.json` neben die Seite.
 
 ## Deployment
 
-```bash
-npm run build
-npx firebase deploy --project PROJEKT-ID
-```
+`node online-stellen.mjs` in der Google Cloud Shell richtet Firebase beim ersten Mal ein und spielt danach neue Versionen ein. Die Zeile zum Einfügen steht in der [Anleitung, Teil B](docs/ANLEITUNG.md#teil-b-einmalige-einrichtung).
 
 Logo und Name gehören dem Verein der Zukunft e.V.

@@ -1,6 +1,14 @@
 {
   "firestore": {
+    "database": "(default)",
+    "location": "europe-west3",
     "rules": "firestore.rules"
+  },
+  "auth": {
+    "providers": {
+      "anonymous": true,
+      "emailPassword": true
+    }
   },
   "hosting": {
     "public": "dist",
@@ -63,7 +71,7 @@
         ]
       },
       {
-        "source": "/@(index.html|sw.js|manifest.webmanifest|admin|impressum|datenschutz)",
+        "source": "/@(index.html|sw.js|manifest.webmanifest|firebase-config.json|admin|impressum|datenschutz)",
         "headers": [
           {
             "key": "Cache-Control",
