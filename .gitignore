@@ -8,3 +8,11 @@ node_modules/
 
 # OS
 .DS_Store
+dist/
+dist-test/
+test-results/
+playwright-report/
+*.log
+.firebase/
+.env.local
+*serviceAccount*.json

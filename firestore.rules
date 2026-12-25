@@ -1,0 +1,145 @@
+rules_version = '2';
+
+// Standard: alles verboten. Erlaubt ist nur, was hier ausdrücklich steht.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Wer fragt? ----------
+
+    // Admin ist, wessen bestätigte E-Mail-Adresse als Dokument in /admins steht.
+    // Das erste Dokument legt der Verein in der Firebase-Konsole an, weitere nur ein Admin.
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.get('email', '') != ''
+        && request.auth.token.get('email_verified', false) == true
+        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email));
+    }
+
+    function clubCode() {
+      return get(/databases/$(database)/documents/secrets/access).data.code;
+    }
+
+    function member() {
+      return get(/databases/$(database)/documents/members/$(request.auth.uid)).data;
+    }
+
+    // Ändert der Admin den Code, passt der gespeicherte nicht mehr und das Gerät muss ihn neu eingeben.
+    function isMember() {
+      return request.auth != null && member().code == clubCode();
+    }
+
+    // Vorname und ein Buchstabe: "Amina K."
+    function validName(n) {
+      return n is string && n.size() <= 40 && n.matches("^\\p{L}[\\p{L}\\p{M} '’-]{0,29} \\p{L}\\.$");
+    }
+
+    // ---------- Helfer ----------
+
+    match /members/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow read, delete: if isAdmin();
+      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['code', 'name', 'consent', 'at'])
+        && validName(request.resource.data.name)
+        && request.resource.data.consent == true
+        && request.resource.data.at == request.time
+        && request.resource.data.code is string
+        && request.resource.data.code == clubCode();
+    }
+
+    // Der Vereinscode: nur Admins lesen ihn. Helfer schicken ihren Code, die Rules vergleichen.
+    match /secrets/access {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['code'])
+        && request.resource.data.code is string
+        && request.resource.data.code.size() >= 8
+        && request.resource.data.code.size() <= 60;
+    }
+
+    match /config/app {
+      allow get: if isAdmin() || isMember();
+      allow create, update: if isAdmin();
+    }
+
+    // ---------- Admins ----------
+
+    match /admins/{email} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && email == email.lower() && email.matches('^[^@/ ]+@[^@/ ]+[.][^@/ ]+$');
+      // Niemand sperrt sich selbst aus.
+      allow delete: if isAdmin() && email != request.auth.token.email;
+    }
+
+    match /tasks/{taskId} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 60
+        && request.resource.data.note is string && request.resource.data.note.size() <= 200
+        && request.resource.data.seats is int
+        && request.resource.data.seats >= 0 && request.resource.data.seats <= 60;
+    }
+
+    // ---------- Aufgaben pro Tag ----------
+
+    match /shifts/{shiftId} {
+      allow read: if isAdmin() || isMember();
+      allow delete: if isAdmin();
+      allow create, update: if isAdmin() && validShift(request.resource.data, shiftId);
+      allow update: if isMember() && (joins() || leaves());
+
+      function validShift(s, id) {
+        return s.date is string && s.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && s.taskId is string && id == s.date + '_' + s.taskId
+          && s.title is string && s.title.size() >= 1 && s.title.size() <= 60
+          && s.note is string && s.note.size() <= 200
+          && s.seats is int && s.seats >= 0 && s.seats <= 60
+          && s.people is map && s.people.size() <= s.seats
+          && s.dayAt is timestamp && s.opensAt is timestamp && s.closesAt is timestamp
+          && s.cancelled is bool;
+      }
+
+      // Helfer dürfen nur ihren eigenen Schlüssel in `people` anfassen.
+      function onlyMine() {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['people'])
+          && request.resource.data.people.diff(resource.data.people).affectedKeys().hasOnly([request.auth.uid]);
+      }
+
+      function joins() {
+        let s = resource.data;
+        let entry = request.resource.data.people[request.auth.uid];
+        return onlyMine()
+          && !(request.auth.uid in s.people)
+          && entry.keys().hasOnly(['name', 'at', 'via'])
+          && entry.name == member().name
+          && entry.at == request.time
+          && request.resource.data.people.size() <= s.seats
+          && s.cancelled == false
+          && request.time < s.closesAt
+          && (request.time >= s.opensAt || continues(entry, s));
+      }
+
+      // Wer heute eingetragen ist, darf dieselbe Aufgabe für die nächsten 7 Tage gleich mit übernehmen.
+      // 170 Stunden = 7 Tage plus Luft für die Zeitumstellung.
+      function continues(entry, s) {
+        let today = get(/databases/$(database)/documents/shifts/$(entry.via)).data;
+        return today.taskId == s.taskId
+          && request.auth.uid in today.people
+          && request.time >= today.opensAt
+          && request.time < today.closesAt
+          && s.dayAt > today.dayAt
+          && s.dayAt <= today.dayAt + duration.value(170, 'h');
+      }
+
+      function leaves() {
+        return onlyMine()
+          && request.auth.uid in resource.data.people
+          && !(request.auth.uid in request.resource.data.people)
+          && request.time < resource.data.closesAt;
+      }
+    }
+  }
+}
