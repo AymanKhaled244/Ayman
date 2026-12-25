@@ -51,6 +51,7 @@ export function toShift(snap: DocumentSnapshot<DocumentData>): Shift {
   return {
     ...(d as Shift),
     id: snap.id,
+    timeText: typeof d.timeText === 'string' ? d.timeText : null,
     dayAt: date(d.dayAt)!, startAt: date(d.startAt), endAt: date(d.endAt), opensAt: date(d.opensAt)!, closesAt: date(d.closesAt)!,
     people,
   }

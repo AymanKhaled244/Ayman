@@ -90,11 +90,14 @@ test('Einrichten legt 180 Tagespläne an, erneutes Erzeugen und Verschieben lös
 
 test('Uhrzeit nach Gebet setzen: Helfer sehen sie sofort, Einträge bleiben', async ({ browser }) => {
   const page = await office(browser)
-  await openToday('parken')
+  await openToday('essen')
   const h = await helper(browser, 'Yusuf', 'B')
-  await expect(task(h, 'Parken')).toContainText('Uhrzeit folgt')
+  await expect(task(h, 'Essen')).toContainText('Uhrzeit folgt')
+  await expect(task(h, 'Parken')).toContainText(/ab \d\d:\d\d Uhr/)
+  await expect(task(h, 'Staubsaugen')).toContainText('Nach Isha')
+  await expect(task(h, 'Aufpasser')).toContainText('Ganzer Tag')
   await nav(page, 'Aufgaben')
-  await page.getByRole('button', { name: 'Bearbeiten von Parken' }).click()
+  await page.getByRole('button', { name: 'Bearbeiten von Essen' }).click()
   const beginn = page.getByRole('group', { name: 'Beginn' })
   await beginn.getByLabel('Art der Zeitangabe').selectOption('prayer')
   await beginn.getByLabel('vor oder nach').selectOption('before')
@@ -102,17 +105,27 @@ test('Uhrzeit nach Gebet setzen: Helfer sehen sie sofort, Einträge bleiben', as
   const ende = page.getByRole('group', { name: 'Ende' })
   await ende.getByLabel('Art der Zeitangabe').selectOption('prayer')
   await page.getByRole('button', { name: 'Speichern' }).click()
-  await expect(page.getByText(/Parken ist gespeichert/)).toBeVisible()
-  await expect(task(h, 'Parken')).toContainText(/\d\d:\d\d bis \d\d:\d\d Uhr/)
-  const s = await readShift(`${addDays(today(), 5)}_parken`)
+  await expect(page.getByText(/Essen ist gespeichert/)).toBeVisible()
+  await expect(task(h, 'Essen')).toContainText(/\d\d:\d\d bis \d\d:\d\d Uhr/)
+  const s = await readShift(`${addDays(today(), 5)}_essen`)
   expect(s.endAt.toMillis() - s.startAt.toMillis()).toBe(3600000)
 
   // Schließen vor Öffnen lässt sich nicht speichern
-  await page.getByRole('button', { name: 'Bearbeiten von Parken' }).click()
+  await page.getByRole('button', { name: 'Bearbeiten von Essen' }).click()
   await page.getByText(/^Eintragen: Fajr bis Asr/).click()
   await page.getByRole('group', { name: 'Eintragen schließt' }).getByLabel('Gebet', { exact: false }).last().selectOption('fajr')
   await page.getByRole('button', { name: 'Speichern' }).click()
   await expect(page.getByRole('alert')).toContainText('schließen')
+  await page.getByRole('button', { name: 'Abbrechen' }).click()
+
+  // Zeitangabe in Worten ersetzt Beginn und Ende
+  await page.getByRole('button', { name: 'Bearbeiten von Essen' }).click()
+  await beginn.getByLabel('Art der Zeitangabe').selectOption('text')
+  await expect(ende).toHaveCount(0)
+  await beginn.getByRole('textbox').fill('Nach dem Gebet')
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect(task(h, 'Essen')).toContainText('Nach dem Gebet')
+  expect(await readShift(`${addDays(today(), 5)}_essen`)).toMatchObject({ timeText: 'Nach dem Gebet', startAt: null, endAt: null })
 })
 
 test('Tag: Person eintragen, Chef festlegen, Aufgabe absagen, Text für WhatsApp', async ({ browser }) => {

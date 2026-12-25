@@ -32,6 +32,13 @@ describe('Tagesplan für WhatsApp', () => {
     expect(text).toContain('*Video*\nFällt aus')
     expect(text).not.toContain('Parken')
   })
+  it('zeigt eine Zeitangabe in Worten', () => {
+    const s = shift({ start: { kind: 'text', text: 'Ganzer Tag' } })
+    expect([s.timeText, s.startAt, s.endAt]).toEqual(['Ganzer Tag', null, null])
+    expect(dayPlanText([s], '2027-02-08')).toContain('*Essen* (Ganzer Tag)')
+    expect(csv([s])).toContain(';Essen;Ganzer Tag;;')
+    expect(parseBackup(serializeBackup({ config: cfg, tasks: [], shifts: [s] })).shifts).toEqual([s])
+  })
   it('meldet einen leeren Tag', () => {
     expect(dayPlanText([], '2027-02-08')).toContain('keine Aufgaben')
   })

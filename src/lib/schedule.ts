@@ -10,6 +10,7 @@ export const SERIES_DAYS = 7
 export function resolveRef(ref: TimeRef, date: string, cfg: PrayerConfig, startAt: Date | null = null): Date | null {
   switch (ref.kind) {
     case 'none':
+    case 'text':
       return null
     case 'clock':
       return berlin(addDays(date, -(ref.daysBefore ?? 0)), ref.time)
@@ -29,7 +30,7 @@ export function shiftId(date: string, taskId: string) {
 /** Die Vorlage auf ein Datum anwenden. Enthält nie Einträge (`people`), damit Erzeugen nichts überschreibt. */
 export function buildShift(task: Task, date: string, cfg: PrayerConfig): ShiftTemplate {
   const startAt = resolveRef(task.start, date, cfg)
-  let endAt = resolveRef(task.end, date, cfg)
+  let endAt = startAt && resolveRef(task.end, date, cfg)
   // Ende nach Mitternacht, z. B. 22:00 bis 01:00
   if (startAt && endAt && endAt <= startAt) endAt = berlin(addDays(date, 1), clockOf(endAt))
   return {
@@ -43,6 +44,7 @@ export function buildShift(task: Task, date: string, cfg: PrayerConfig): ShiftTe
     hasLeads: task.hasLeads,
     chief: task.hasLeads ? task.chief : null,
     deputy: task.hasLeads ? task.deputy : null,
+    timeText: task.start.kind === 'text' ? task.start.text : null,
     startAt,
     endAt,
     opensAt: resolveRef(task.opens, date, cfg, startAt) ?? resolveRef(DEFAULT_OPENS, date, cfg)!,

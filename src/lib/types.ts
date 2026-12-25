@@ -3,6 +3,8 @@ export type Prayer = 'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha'
 /** Eine Zeitangabe, die erst zusammen mit einem Datum eine Uhrzeit ergibt. */
 export type TimeRef =
   | { kind: 'none' }
+  /** Zeitangabe in Worten, z. B. "Ganzer Tag". Nur als Beginn. */
+  | { kind: 'text'; text: string }
   | { kind: 'clock'; time: string; daysBefore?: number }
   | { kind: 'prayer'; prayer: Prayer; offset: number; daysBefore?: number }
   | { kind: 'beforeStart'; minutes: number }
@@ -43,6 +45,8 @@ export interface Shift {
   hasLeads: boolean
   chief: string | null
   deputy: string | null
+  /** Steht statt einer Uhrzeit da, z. B. "Ganzer Tag". */
+  timeText: string | null
   startAt: Date | null
   endAt: Date | null
   opensAt: Date

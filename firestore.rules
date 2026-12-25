@@ -99,6 +99,7 @@ service cloud.firestore {
           && s.seats is int && s.seats >= 0 && s.seats <= 60
           && s.people is map && s.people.size() <= s.seats
           && s.dayAt is timestamp && s.opensAt is timestamp && s.closesAt is timestamp
+          && (s.get('timeText', null) == null || (s.timeText is string && s.timeText.size() <= 40))
           && s.cancelled is bool;
       }
 

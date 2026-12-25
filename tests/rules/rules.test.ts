@@ -360,7 +360,7 @@ describe('Admin', () => {
   it('kann keine kaputten Tage oder Aufgaben speichern', async () => {
     const ref = doc(admin(), 'shifts', id('neu'))
     await assertSucceeds(setDoc(ref, shift('neu')))
-    for (const over of [{ seats: -1 }, { seats: 61 }, { seats: 1.5 }, { title: '' }, { title: 'x'.repeat(61) }, { closesAt: null }, { people: [] }, { taskId: 'anders' }, { cancelled: null }] as Data[])
+    for (const over of [{ seats: -1 }, { seats: 61 }, { seats: 1.5 }, { title: '' }, { title: 'x'.repeat(61) }, { closesAt: null }, { people: [] }, { taskId: 'anders' }, { cancelled: null }, { timeText: 5 }, { timeText: 'x'.repeat(41) }] as Data[])
       await assertFails(setDoc(ref, shift('neu', 0, over)))
     await assertFails(setDoc(doc(admin(), 'tasks/x'), { title: '', note: '', seats: 1 }))
   })

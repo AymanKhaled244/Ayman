@@ -205,7 +205,7 @@ function EditSheet({ s, busy, onSave, onClose }: { s: Shift; busy: boolean; onSa
   const { title, note, seats, hasLeads, chief, deputy } = s
   const start: TaskDraft = {
     title, note, seats, hasLeads, chief, deputy,
-    start: asRef(s.startAt, s.date),
+    start: s.timeText ? { kind: 'text', text: s.timeText } : asRef(s.startAt, s.date),
     // Ohne Tagesversatz: Ein Ende nach Mitternacht erkennt buildShift selbst.
     end: s.endAt ? { kind: 'clock', time: clock(s.endAt) } : { kind: 'none' },
     opens: asRef(s.opensAt, s.date), closes: asRef(s.closesAt, s.date),

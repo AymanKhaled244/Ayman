@@ -11,7 +11,8 @@ import { DayArch } from './DayArch'
 import { Gate } from './Gate'
 import { SeriesSheet } from './SeriesSheet'
 import { SettingsSheet } from './SettingsSheet'
-import { ShiftRow, when } from './ShiftRow'
+import { ShiftRow } from './ShiftRow'
+import { timeRange } from '../lib/export'
 import './helper.css'
 
 type Tab = 'heute' | 'woche' | 'meine'
@@ -153,7 +154,7 @@ function Plan({ member, onLocked }: { member: Member; onLocked: () => void }) {
 
       {clash && (
         <Sheet title="Zur gleichen Zeit eingetragen" onClose={() => setClash(null)}>
-          <p>Du hast schon {clash.others.map((o) => `${o.title} (${when(o)})`).join(' und ')}. {clash.shift.title} geht von {when(clash.shift)}.</p>
+          <p>Du hast schon {clash.others.map((o) => `${o.title} (${timeRange(o)})`).join(' und ')}. {clash.shift.title} geht von {timeRange(clash.shift)}.</p>
           <div className="actions">
             <button className="btn" onClick={() => join(clash.shift, true)}>Trotzdem eintragen</button>
             <button className="btn quiet" onClick={() => setClash(null)}>Abbrechen</button>

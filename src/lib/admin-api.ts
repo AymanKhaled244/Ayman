@@ -13,7 +13,7 @@ import { PROBLEM_TEXT, problemOf } from './helper-api'
 import { DEFAULT_PRAYER } from './prayer'
 import { DEFAULT_CLOSES, DEFAULT_OPENS, type ShiftTemplate, buildShift, shiftId, taken } from './schedule'
 import { dateKey, eachDay } from './time'
-import type { AppConfig, Shift, Task } from './types'
+import type { AppConfig, Shift, Task, TimeRef } from './types'
 
 /** Fehler mit fertigem Text für die Oberfläche. */
 export class AdminError extends Error {}
@@ -313,13 +313,16 @@ export function suggestCode(): string {
   return `${word()}-${word()}-${word()}-${1000 + pick(9000)}`
 }
 
-const START: { id: string; title: string; seats: number; note?: string; hasLeads?: boolean }[] = [
-  { id: 'parken', title: 'Parken', seats: 2 },
-  { id: 'ordner', title: 'Ordner', seats: 8, note: 'Einteilung vor Ort', hasLeads: true },
+const ISHA: TimeRef = { kind: 'prayer', prayer: 'isha', offset: 0 }
+const ALL_DAY: TimeRef = { kind: 'text', text: 'Ganzer Tag' }
+
+const START: { id: string; title: string; seats: number; note?: string; hasLeads?: boolean; start?: TimeRef }[] = [
+  { id: 'parken', title: 'Parken', seats: 2, start: ISHA },
+  { id: 'ordner', title: 'Ordner', seats: 8, note: 'Einteilung vor Ort', hasLeads: true, start: ISHA },
   { id: 'essen', title: 'Essen', seats: 6 },
-  { id: 'staubsaugen', title: 'Staubsaugen', seats: 2 },
-  { id: 'video', title: 'Video', seats: 1 },
-  { id: 'aufpasser', title: 'Aufpasser', seats: 2 },
+  { id: 'staubsaugen', title: 'Staubsaugen', seats: 2, start: { kind: 'text', text: 'Nach Isha' } },
+  { id: 'video', title: 'Video', seats: 1, start: ALL_DAY },
+  { id: 'aufpasser', title: 'Aufpasser', seats: 2, start: ALL_DAY },
 ]
 
 const NONE = { kind: 'none' } as const
@@ -407,14 +410,14 @@ export async function setLeads(id: string, chief: string | null, deputy: string 
 }
 
 /** Einen Tag abweichend setzen. Ab dann lässt syncDays ihn in Ruhe. */
-export async function overrideDay(id: string, fields: Pick<ShiftTemplate, 'title' | 'note' | 'seats' | 'startAt' | 'endAt' | 'opensAt' | 'closesAt'>, cancelled: boolean) {
+export async function overrideDay(id: string, fields: Pick<ShiftTemplate, 'title' | 'note' | 'seats' | 'timeText' | 'startAt' | 'endAt' | 'opensAt' | 'closesAt'>, cancelled: boolean) {
   const db = await online()
-  const { title, note, seats, startAt, endAt, opensAt, closesAt } = fields
+  const { title, note, seats, timeText, startAt, endAt, opensAt, closesAt } = fields
   await runTransaction(db, async (tx) => {
     const ref = doc(db, 'shifts', id)
     const n = taken(toShift(await tx.get(ref)))
     if (n > seats) throw new AdminError(`Es sind schon ${n} Leute eingetragen. Trag erst jemanden aus, dann kannst du die Plätze senken.`)
-    tx.update(ref, { title, note, seats, startAt, endAt, opensAt, closesAt, cancelled, custom: true })
+    tx.update(ref, { title, note, seats, timeText, startAt, endAt, opensAt, closesAt, cancelled, custom: true })
   })
 }
 

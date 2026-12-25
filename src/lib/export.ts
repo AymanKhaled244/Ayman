@@ -2,8 +2,8 @@ import { free, peopleList } from './schedule'
 import { clock, longDate, weekday } from './time'
 import type { AppConfig, Person, Shift, Task } from './types'
 
-export function timeRange(s: Pick<Shift, 'startAt' | 'endAt'>): string {
-  if (!s.startAt) return 'Uhrzeit folgt'
+export function timeRange(s: Pick<Shift, 'timeText' | 'startAt' | 'endAt'>): string {
+  if (!s.startAt) return s.timeText || 'Uhrzeit folgt'
   return s.endAt ? `${clock(s.startAt)} bis ${clock(s.endAt)} Uhr` : `ab ${clock(s.startAt)} Uhr`
 }
 
@@ -43,7 +43,7 @@ export function csv(shifts: Shift[]): string {
     ]
     for (const [role, name] of people.length ? people : [['', ''] as [string, string]]) {
       rows.push([
-        s.date, weekday(s.date), s.title, s.startAt ? clock(s.startAt) : '', s.endAt ? clock(s.endAt) : '',
+        s.date, weekday(s.date), s.title, s.startAt ? clock(s.startAt) : s.timeText ?? '', s.endAt ? clock(s.endAt) : '',
         role, name, s.seats, free(s), s.cancelled ? 'fällt aus' : '',
       ])
     }
@@ -60,7 +60,7 @@ export interface Backup {
 const FORMAT = 'helferplan-sicherung-1'
 const SHIFT_KEYS = [
   'id', 'date', 'dayAt', 'taskId', 'title', 'note', 'seats', 'order', 'hasLeads', 'chief', 'deputy',
-  'startAt', 'endAt', 'opensAt', 'closesAt', 'cancelled', 'custom', 'leadsCustom', 'people',
+  'timeText', 'startAt', 'endAt', 'opensAt', 'closesAt', 'cancelled', 'custom', 'leadsCustom', 'people',
 ] as const satisfies readonly (keyof Shift)[]
 
 /** Enthält Aufgaben, Zeitraum und Einträge. Vereinscode und Geräteliste bleiben draußen. */
@@ -99,7 +99,7 @@ export function parseBackup(text: string): Backup & { savedAt: string } {
     }
     const known = Object.fromEntries(SHIFT_KEYS.map((k) => [k, s[k] ?? null])) as unknown as Shift
     return {
-      ...known, people,
+      ...known, people, timeText: typeof s.timeText === 'string' ? s.timeText : null,
       dayAt: time(s.dayAt), startAt: maybe(s.startAt), endAt: maybe(s.endAt), opensAt: time(s.opensAt), closesAt: time(s.closesAt),
       cancelled: s.cancelled === true, custom: s.custom === true, leadsCustom: s.leadsCustom === true,
     }

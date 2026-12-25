@@ -1,13 +1,9 @@
 import { clock, dateKey, duration, shortDate } from '../lib/time'
+import { timeRange } from '../lib/export'
 import { free, peopleList, shiftState, taken } from '../lib/schedule'
 import type { Shift } from '../lib/types'
 import { Icon, type IconName } from '../ui/Icon'
 import { Niches } from './Niches'
-
-export function when(s: Shift): string {
-  if (!s.startAt) return 'Uhrzeit folgt'
-  return s.endAt ? `${clock(s.startAt)} bis ${clock(s.endAt)} Uhr` : `ab ${clock(s.startAt)} Uhr`
-}
 
 const moment = (d: Date, date: string) => (dateKey(d) === date ? `um ${clock(d)} Uhr` : `am ${shortDate(dateKey(d))} um ${clock(d)} Uhr`)
 
@@ -40,7 +36,7 @@ export function ShiftRow({ shift: s, uid, now, online, busy, anyBusy, onJoin, on
       <div className="row-head">
         <div>
           <H>{s.title}</H>
-          <p className="row-when"><Icon name="clock" /><span>{when(s)}</span></p>
+          <p className="row-when"><Icon name="clock" /><span>{timeRange(s)}</span></p>
         </div>
         {state === 'open' && !mine && (
           <button className="btn" onClick={onJoin} disabled={!online || anyBusy} aria-busy={busy} aria-label={`${s.title}: eintragen`}>
