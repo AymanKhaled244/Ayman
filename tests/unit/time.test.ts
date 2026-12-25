@@ -34,7 +34,7 @@ describe('Tage', () => {
     expect(dateKey(new Date('2027-02-08T23:00:00Z'))).toBe('2027-02-09')
   })
   it('schreibt Tage auf Deutsch', () => {
-    expect(longDate('2027-02-08')).toBe('Montag, 8. Februar')
+    expect(longDate('2027-02-08')).toBe('Montag, 8.\u00a0Februar')
     expect(weekday('2027-02-09')).toBe('Dienstag')
   })
 })

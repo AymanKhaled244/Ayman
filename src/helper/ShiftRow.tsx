@@ -9,7 +9,7 @@ export function when(s: Shift): string {
   return s.endAt ? `${clock(s.startAt)} bis ${clock(s.endAt)} Uhr` : `ab ${clock(s.startAt)} Uhr`
 }
 
-const moment = (d: Date, now: Date) => (dateKey(d) === dateKey(now) ? `um ${clock(d)} Uhr` : `am ${shortDate(dateKey(d))} um ${clock(d)} Uhr`)
+const moment = (d: Date, date: string) => (dateKey(d) === date ? `um ${clock(d)} Uhr` : `am ${shortDate(dateKey(d))} um ${clock(d)} Uhr`)
 
 function status(s: Shift, now: Date): { icon: IconName; text: string; need?: boolean } {
   const gap = free(s)
@@ -18,7 +18,7 @@ function status(s: Shift, now: Date): { icon: IconName; text: string; need?: boo
     case 'past': return { icon: 'check', text: 'Vorbei' }
     case 'full': return { icon: 'check', text: 'Voll besetzt' }
     case 'closed': return gap ? { icon: 'lock', text: `Geschlossen, ${gap} ${gap === 1 ? 'fehlt' : 'fehlen'}`, need: true } : { icon: 'lock', text: 'Geschlossen, voll besetzt' }
-    case 'upcoming': return { icon: 'clock', text: `Noch ${gap} frei, öffnet ${moment(s.opensAt, now)}` }
+    case 'upcoming': return { icon: 'clock', text: `Noch ${gap} frei, öffnet ${moment(s.opensAt, s.date)}` }
     case 'open': return { icon: 'alert', text: gap === 1 ? 'Noch 1 Platz frei' : `Noch ${gap} Plätze frei`, need: true }
   }
 }

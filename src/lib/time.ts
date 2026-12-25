@@ -43,7 +43,7 @@ const shortFmt = named({ weekday: 'short', day: 'numeric', month: 'numeric' })
 const weekdayFmt = named({ weekday: 'long' })
 const noon = (date: string) => new Date(`${date}T12:00:00Z`)
 /** "Montag, 8. Februar" */
-export const longDate = (date: string) => longFmt.format(noon(date))
+export const longDate = (date: string) => longFmt.format(noon(date)).replace('. ', '.\u00a0')
 /** "Mo., 8.2." */
 export const shortDate = (date: string) => shortFmt.format(noon(date))
 export const weekday = (date: string) => weekdayFmt.format(noon(date))
