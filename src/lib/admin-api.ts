@@ -1,0 +1,471 @@
+import { FirebaseError } from 'firebase/app'
+import {
+  type User, createUserWithEmailAndPassword, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail,
+  signInWithEmailAndPassword, signOut,
+} from 'firebase/auth'
+import {
+  type DocumentReference, type Firestore, FieldPath, collection, deleteDoc, deleteField, doc, getDoc, getDocFromServer, getDocsFromServer,
+  onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch,
+} from 'firebase/firestore'
+import { type Backup, BackupError } from './export'
+import { type Backend, backend, toShift } from './firebase'
+import { PROBLEM_TEXT, problemOf } from './helper-api'
+import { DEFAULT_PRAYER } from './prayer'
+import { DEFAULT_CLOSES, DEFAULT_OPENS, type ShiftTemplate, buildShift, shiftId, taken } from './schedule'
+import { dateKey, eachDay } from './time'
+import type { AppConfig, Shift, Task } from './types'
+
+/** Fehler mit fertigem Text für die Oberfläche. */
+export class AdminError extends Error {}
+
+const AUTH_TEXT: Record<string, string> = {
+  'auth/invalid-credential': 'E-Mail oder Passwort stimmen nicht.',
+  'auth/wrong-password': 'E-Mail oder Passwort stimmen nicht.',
+  'auth/user-not-found': 'E-Mail oder Passwort stimmen nicht.',
+  'auth/invalid-email': 'Diese E-Mail-Adresse ist nicht vollständig.',
+  'auth/email-already-in-use': 'Für diese E-Mail gibt es schon ein Konto. Setz das Passwort neu.',
+  'auth/weak-password': 'Das Passwort ist zu kurz. Nimm mindestens 10 Zeichen.',
+  'auth/password-does-not-meet-requirements': 'Das Passwort ist zu einfach. Nimm mindestens 10 Zeichen.',
+  'auth/too-many-requests': 'Zu viele Versuche. Warte ein paar Minuten und versuch es noch mal.',
+  'auth/user-disabled': 'Dieses Konto ist gesperrt.',
+  'auth/operation-not-allowed': 'Die Anmeldung per E-Mail ist in Firebase noch nicht eingeschaltet.',
+}
+
+/** Das Konto kann auch ein Fremder angelegt haben. Nur ein neues Passwort per E-Mail macht es sicher zum eigenen. */
+export const isTaken = (e: unknown) => e instanceof FirebaseError && e.code === 'auth/email-already-in-use'
+
+export function textOf(e: unknown): string {
+  if (e instanceof AdminError || e instanceof BackupError) return e.message
+  if (e instanceof FirebaseError && AUTH_TEXT[e.code]) return AUTH_TEXT[e.code]!
+  return PROBLEM_TEXT[problemOf(e)]
+}
+
+// ---------- Anmeldung ----------
+
+export type Access =
+  | { kind: 'out' }
+  | { kind: 'unverified'; email: string }
+  | { kind: 'noRights'; email: string }
+  | { kind: 'admin'; email: string }
+
+const mail = (s: string) => s.trim().toLowerCase()
+
+async function auth() {
+  const { auth: a } = await backend('admin')
+  a.languageCode = 'de'
+  return a
+}
+
+/** Admin ist, wer das eigene Dokument in /admins lesen darf. Die Rules verlangen dafür eine bestätigte E-Mail. */
+async function accessOf(user: User | null, db: Firestore): Promise<Access> {
+  if (!user?.email) return { kind: 'out' }
+  const email = mail(user.email)
+  if (!user.emailVerified) return { kind: 'unverified', email }
+  if (!(await user.getIdTokenResult()).claims.email_verified) await user.getIdToken(true)
+  try {
+    return { kind: (await getDoc(doc(db, 'admins', email))).exists() ? 'admin' : 'noRights', email }
+  } catch (e) {
+    if (problemOf(e) === 'denied') return { kind: 'noRights', email }
+    throw e
+  }
+}
+
+/** Startet ein Live-Abo und meldet auch Fehler vor dem Abo (Konfiguration fehlt, offline). */
+async function live(start: (b: Backend) => () => void, fail: (text: string) => void): Promise<() => void> {
+  try {
+    return start(await backend('admin'))
+  } catch (e) {
+    fail(textOf(e))
+    return () => {}
+  }
+}
+
+export const watchAccess = (cb: (a: Access) => void, fail: (text: string) => void) =>
+  live(({ auth: a, db }) => {
+    let turn = 0
+    return onAuthStateChanged(a, (user) => {
+      const mine = ++turn
+      accessOf(user, db).then((x) => { if (mine === turn) cb(x) }, (e) => { if (mine === turn) fail(textOf(e)) })
+    })
+  }, fail)
+
+/** Nach dem Klick auf den Link in der E-Mail: Konto und Token neu laden. */
+export async function recheckAccess(): Promise<Access> {
+  const a = await auth()
+  const { db } = await backend('admin')
+  if (a.currentUser) {
+    await a.currentUser.reload()
+    await a.currentUser.getIdToken(true)
+  }
+  return accessOf(a.currentUser, db)
+}
+
+export async function login(email: string, password: string) {
+  await signInWithEmailAndPassword(await auth(), mail(email), password)
+}
+
+export async function createAccount(email: string, password: string) {
+  if (password.length < 10) throw new AdminError('Das Passwort ist zu kurz. Nimm mindestens 10 Zeichen.')
+  const { user } = await createUserWithEmailAndPassword(await auth(), mail(email), password)
+  await sendEmailVerification(user)
+}
+
+export async function resendVerification() {
+  const a = await auth()
+  if (a.currentUser) await sendEmailVerification(a.currentUser)
+}
+
+export async function resetPassword(email: string) {
+  await sendPasswordResetEmail(await auth(), mail(email))
+}
+
+export async function logout() {
+  await signOut(await auth())
+}
+
+// ---------- Live-Daten ----------
+
+/** `namesDeletedFor` merkt sich, für welchen Ramadan die Namen schon gelöscht sind. Dann entfällt die Erinnerung. */
+export type AdminConfig = AppConfig & { namesDeletedFor?: string }
+
+/** null heißt: noch nie eingerichtet. Offline ohne Zwischenspeicher meldet die Funktion nichts. */
+export const watchAdminConfig = (cb: (c: AdminConfig | null) => void, fail: (text: string) => void) =>
+  live(({ db }) => onSnapshot(
+    doc(db, 'config', 'app'), { includeMetadataChanges: true },
+    (s) => { if (s.exists()) cb(s.data() as AdminConfig); else if (!s.metadata.fromCache) cb(null) },
+    (e) => fail(textOf(e)),
+  ), fail)
+
+export const watchTasks = (cb: (t: Task[]) => void, fail: (text: string) => void) =>
+  live(({ db }) => onSnapshot(
+    collection(db, 'tasks'),
+    (s) => cb(s.docs.map((d) => ({ ...(d.data() as Task), id: d.id })).sort((a, b) => a.order - b.order)),
+    (e) => fail(textOf(e)),
+  ), fail)
+
+const byDay = (a: Shift, b: Shift) => a.date.localeCompare(b.date) || a.order - b.order
+
+export const watchAdminShifts = (from: string, to: string, cb: (s: Shift[]) => void, fail: (text: string) => void) =>
+  live(({ db }) => onSnapshot(
+    query(collection(db, 'shifts'), where('date', '>=', from), where('date', '<=', to)), { includeMetadataChanges: true },
+    // Leerer Zwischenspeicher heißt "noch nicht geladen", nicht "keine Aufgaben"
+    (s) => { if (!s.empty || !s.metadata.fromCache) cb(s.docs.map(toShift).sort(byDay)) },
+    (e) => fail(textOf(e)),
+  ), fail)
+
+export const watchTeam = (cb: (emails: string[]) => void, fail: (text: string) => void) =>
+  live(({ db }) => onSnapshot(collection(db, 'admins'), (s) => cb(s.docs.map((d) => d.id).sort()), (e) => fail(textOf(e))), fail)
+
+// ---------- Schreiben in kleinen Paketen ----------
+
+/** Die Rules erlauben pro Paket nur 20 Nachschläge, deshalb höchstens 15 Schreibvorgänge. */
+const CHUNK = 15
+
+function chunks<T>(list: T[]): T[][] {
+  const out: T[][] = []
+  for (let i = 0; i < list.length; i += CHUNK) out.push(list.slice(i, i + CHUNK))
+  return out
+}
+
+type Write = { ref: DocumentReference; data: Record<string, unknown>; mode: 'set' | 'update' } | { ref: DocumentReference; mode: 'delete' }
+
+async function writeAll(db: Firestore, writes: Write[]) {
+  for (const part of chunks(writes)) {
+    const batch = writeBatch(db)
+    for (const w of part) {
+      if (w.mode === 'delete') batch.delete(w.ref)
+      else if (w.mode === 'set') batch.set(w.ref, w.data)
+      else batch.update(w.ref, w.data)
+    }
+    await batch.commit()
+  }
+}
+
+/** Schreibvorgänge warten offline endlos. Mit dieser Prüfung kommt sofort eine Meldung. */
+async function online(): Promise<Firestore> {
+  if (!navigator.onLine) throw new AdminError(PROBLEM_TEXT.offline)
+  return (await backend('admin')).db
+}
+
+// ---------- Tage erzeugen ----------
+
+export interface SyncResult {
+  created: number
+  updated: number
+  removed: number
+  /** Von Hand geändert, deshalb ausgelassen */
+  custom: number
+  /** Außerhalb des Zeitraums, aber mit Einträgen */
+  kept: Shift[]
+  /** Mehr Einträge als die Aufgabe Plätze vorsieht */
+  over: Shift[]
+}
+
+const same = (a: unknown, b: unknown) => (a instanceof Date && b instanceof Date ? +a === +b : a === b)
+const hasNames = (s: Shift) => taken(s) > 0 || (s.leadsCustom && !!(s.chief || s.deputy))
+
+async function syncOnce(cfg: AppConfig, tasks: Task[], only?: string): Promise<SyncResult> {
+  const db = await online()
+  const today = dateKey(new Date())
+  const col = collection(db, 'shifts')
+  const snap = await getDocsFromServer(only ? query(col, where('taskId', '==', only)) : query(col, where('date', '>=', today)))
+  const existing = new Map(snap.docs.map(toShift).filter((s) => s.date >= today).map((s) => [s.id, s]))
+  const days = eachDay(cfg.seasonStart > today ? cfg.seasonStart : today, cfg.seasonEnd)
+  const result: SyncResult = { created: 0, updated: 0, removed: 0, custom: 0, kept: [], over: [] }
+  const missing: { id: string; data: ShiftTemplate }[] = []
+  const updates: Write[] = []
+
+  for (const task of tasks) {
+    if (only && task.id !== only) continue
+    for (const date of days) {
+      const id = shiftId(date, task.id)
+      const want = buildShift(task, date, cfg.prayer)
+      const have = existing.get(id)
+      existing.delete(id)
+      if (!have) { missing.push({ id, data: want }); continue }
+      if (have.custom) { result.custom++; continue }
+      if (taken(have) > want.seats) { want.seats = taken(have); result.over.push(have) }
+      if (have.leadsCustom) { want.chief = have.chief; want.deputy = have.deputy }
+      const diff = Object.fromEntries(Object.entries(want).filter(([k, v]) => !same(v, have[k as keyof Shift])))
+      if (Object.keys(diff).length) updates.push({ ref: doc(col, id), data: diff, mode: 'update' })
+    }
+  }
+
+  // Anlegen nur, wenn das Dokument wirklich noch fehlt: Ein zweiter Admin könnte gerade dasselbe tun.
+  for (const part of chunks(missing)) {
+    result.created += await runTransaction(db, async (tx) => {
+      const found = await Promise.all(part.map((m) => tx.get(doc(col, m.id))))
+      const fresh = part.filter((_, i) => !found[i]!.exists())
+      for (const m of fresh) tx.set(doc(col, m.id), { ...m.data, people: {}, cancelled: false, custom: false, leadsCustom: false })
+      return fresh.length
+    })
+  }
+  await writeAll(db, updates)
+  result.updated = updates.length
+
+  // Übrig sind Tage außerhalb des Zeitraums oder von gelöschten Aufgaben. Leere kommen weg.
+  for (const s of existing.values()) {
+    const gone = !hasNames(s) && await runTransaction(db, async (tx) => {
+      const now = await tx.get(doc(col, s.id))
+      if (!now.exists() || hasNames(toShift(now))) return false
+      tx.delete(now.ref)
+      return true
+    })
+    if (gone) result.removed++
+    else result.kept.push(s)
+  }
+  return result
+}
+
+/** Darf beliebig oft laufen: Fasst nie Einträge an, nur Vorlagenfelder. `only` begrenzt auf eine Aufgabe. */
+export async function syncDays(cfg: AppConfig, tasks: Task[], only?: string): Promise<SyncResult> {
+  try {
+    return await syncOnce(cfg, tasks, only)
+  } catch (e) {
+    // Trägt sich währenddessen jemand auf den letzten Platz ein, lehnen die Rules das Paket ab. Dann mit frischem Stand.
+    const p = problemOf(e)
+    if (p === 'offline' || p === 'quota' || e instanceof AdminError) throw e
+    return syncOnce(cfg, tasks, only)
+  }
+}
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+export function syncText(r: SyncResult): string {
+  const did = [
+    r.created ? `${r.created} neu angelegt` : '', r.updated ? `${r.updated} aktualisiert` : '', r.removed ? `${r.removed} leere entfernt` : '',
+  ].filter(Boolean)
+  return [
+    did.length ? `Tagespläne: ${did.join(', ')}.` : 'Alle Tagespläne waren schon aktuell.',
+    r.custom === 1 ? 'Einen von Hand geänderten Tagesplan habe ich so gelassen.' : '',
+    r.custom > 1 ? `${r.custom} von Hand geänderte Tagespläne habe ich so gelassen.` : '',
+    r.kept.length ? `${count(r.kept.length, 'Tagesplan', 'Tagespläne')} außerhalb des Zeitraums mit Einträgen habe ich behalten.` : '',
+    r.over.length ? `An ${count(r.over.length, 'Tag', 'Tagen')} sind mehr Leute eingetragen als Plätze vorgesehen. Niemand wurde ausgetragen.` : '',
+  ].filter(Boolean).join(' ')
+}
+
+// ---------- Einrichtung ----------
+
+const WORDS = [
+  'dattel', 'laterne', 'garten', 'brunnen', 'granatapfel', 'olive', 'minze', 'honig', 'feige', 'teppich', 'kuppel', 'morgen',
+  'safran', 'mandel', 'kerze', 'fenster', 'wolke', 'regen', 'zimt', 'quelle', 'melone', 'rosine', 'kardamom', 'zeder',
+]
+
+/** Vorschlag wie "dattel-laterne-482" */
+export function suggestCode(): string {
+  const r = crypto.getRandomValues(new Uint32Array(3))
+  const first = r[0]! % WORDS.length
+  const second = (first + 1 + (r[1]! % (WORDS.length - 1))) % WORDS.length
+  return `${WORDS[first]}-${WORDS[second]}-${100 + (r[2]! % 900)}`
+}
+
+const START: { id: string; title: string; seats: number; note?: string; hasLeads?: boolean }[] = [
+  { id: 'parken', title: 'Parken', seats: 2 },
+  { id: 'ordner', title: 'Ordner', seats: 8, note: 'Einteilung vor Ort', hasLeads: true },
+  { id: 'essen', title: 'Essen', seats: 6 },
+  { id: 'staubsaugen', title: 'Staubsaugen', seats: 2 },
+  { id: 'video', title: 'Video', seats: 1 },
+  { id: 'aufpasser', title: 'Aufpasser', seats: 2 },
+]
+
+const NONE = { kind: 'none' } as const
+const START_TASKS: Task[] = START.map((t, order) => ({
+  note: '', hasLeads: false, chief: null, deputy: null, start: NONE, end: NONE, opens: DEFAULT_OPENS, closes: DEFAULT_CLOSES, ...t, order,
+}))
+
+const bare = ({ id: _, ...rest }: Task) => rest
+
+/** Ein Paket für alles, damit nach einem Abbruch nichts Halbes übrig bleibt. Danach entstehen die Tage. */
+export async function setUp(seasonStart: string, seasonEnd: string, code: string): Promise<SyncResult> {
+  const db = await online()
+  if ((await getDocFromServer(doc(db, 'config', 'app'))).exists()) throw new AdminError('Der Helferplan ist schon eingerichtet. Lade die Seite neu.')
+  const cfg: AppConfig = { seasonStart, seasonEnd, prayer: DEFAULT_PRAYER }
+  await writeAll(db, [
+    { ref: doc(db, 'secrets', 'access'), data: { code }, mode: 'set' },
+    ...START_TASKS.map((t): Write => ({ ref: doc(db, 'tasks', t.id), data: bare(t), mode: 'set' })),
+    { ref: doc(db, 'config', 'app'), data: { ...cfg }, mode: 'set' },
+  ])
+  return syncDays(cfg, START_TASKS)
+}
+
+// ---------- Aufgaben und Zeitraum ----------
+
+export type TaskDraft = Omit<Task, 'id' | 'order'>
+
+export async function saveTask(cfg: AppConfig, tasks: Task[], draft: TaskDraft, id?: string): Promise<SyncResult> {
+  const db = await online()
+  const ref = id ? doc(db, 'tasks', id) : doc(collection(db, 'tasks'))
+  const old = tasks.find((t) => t.id === id)
+  const task: Task = { ...draft, id: ref.id, order: old?.order ?? Math.max(-1, ...tasks.map((t) => t.order)) + 1 }
+  await setDoc(ref, bare(task))
+  return syncDays(cfg, [task], task.id)
+}
+
+export async function saveOrder(cfg: AppConfig, ordered: Task[]): Promise<SyncResult> {
+  const db = await online()
+  const next = ordered.map((t, order) => ({ ...t, order }))
+  await writeAll(db, next.map((t): Write => ({ ref: doc(db, 'tasks', t.id), data: { order: t.order }, mode: 'update' })))
+  return syncDays(cfg, next)
+}
+
+async function futureOf(db: Firestore, taskId: string) {
+  const today = dateKey(new Date())
+  const snap = await getDocsFromServer(query(collection(db, 'shifts'), where('taskId', '==', taskId)))
+  return snap.docs.map(toShift).filter((s) => s.date >= today)
+}
+
+export async function futureEntries(taskId: string): Promise<number> {
+  return (await futureOf(await online(), taskId)).reduce((n, s) => n + taken(s), 0)
+}
+
+/** Vergangene Tage bleiben für die Übersicht stehen. */
+export async function deleteTask(taskId: string) {
+  const db = await online()
+  await deleteDoc(doc(db, 'tasks', taskId))
+  await writeAll(db, (await futureOf(db, taskId)).map((s): Write => ({ ref: doc(db, 'shifts', s.id), mode: 'delete' })))
+}
+
+export async function saveConfig(cfg: AppConfig, tasks: Task[]): Promise<SyncResult> {
+  const db = await online()
+  await setDoc(doc(db, 'config', 'app'), { seasonStart: cfg.seasonStart, seasonEnd: cfg.seasonEnd, prayer: cfg.prayer }, { merge: true })
+  return syncDays(cfg, tasks)
+}
+
+// ---------- Ein Tag ----------
+
+export async function addPerson(id: string, name: string) {
+  const db = await online()
+  const key = 'a_' + [...crypto.getRandomValues(new Uint8Array(10))].map((b) => b.toString(16).padStart(2, '0')).join('')
+  await runTransaction(db, async (tx) => {
+    const ref = doc(db, 'shifts', id)
+    const s = toShift(await tx.get(ref))
+    if (taken(s) >= s.seats) throw new AdminError('Alle Plätze sind belegt. Trag jemanden aus oder gib dem Tag mehr Plätze.')
+    tx.update(ref, new FieldPath('people', key), { name, at: serverTimestamp() })
+  })
+}
+
+export async function removePerson(id: string, key: string) {
+  await updateDoc(doc(await online(), 'shifts', id), new FieldPath('people', key), deleteField())
+}
+
+export async function setLeads(id: string, chief: string | null, deputy: string | null) {
+  await updateDoc(doc(await online(), 'shifts', id), { chief, deputy, leadsCustom: true })
+}
+
+/** Einen Tag abweichend setzen. Ab dann lässt syncDays ihn in Ruhe. */
+export async function overrideDay(id: string, fields: Pick<ShiftTemplate, 'title' | 'note' | 'seats' | 'startAt' | 'endAt' | 'opensAt' | 'closesAt'>, cancelled: boolean) {
+  const db = await online()
+  const { title, note, seats, startAt, endAt, opensAt, closesAt } = fields
+  await runTransaction(db, async (tx) => {
+    const ref = doc(db, 'shifts', id)
+    const n = taken(toShift(await tx.get(ref)))
+    if (n > seats) throw new AdminError(`Es sind schon ${n} Leute eingetragen. Trag erst jemanden aus, dann kannst du die Plätze senken.`)
+    tx.update(ref, { title, note, seats, startAt, endAt, opensAt, closesAt, cancelled, custom: true })
+  })
+}
+
+export async function resetDay(s: Shift, task: Task, cfg: AppConfig) {
+  const db = await online()
+  await runTransaction(db, async (tx) => {
+    const ref = doc(db, 'shifts', s.id)
+    const want = buildShift(task, s.date, cfg.prayer)
+    want.seats = Math.max(want.seats, taken(toShift(await tx.get(ref))))
+    tx.update(ref, { ...want, cancelled: false, custom: false, leadsCustom: false })
+  })
+}
+
+// ---------- Verein ----------
+
+export async function readCode(): Promise<string> {
+  const { db } = await backend('admin')
+  return String((await getDoc(doc(db, 'secrets', 'access'))).data()?.code ?? '')
+}
+
+export async function saveCode(code: string) {
+  await setDoc(doc(await online(), 'secrets', 'access'), { code })
+}
+
+export async function addAdmin(email: string) {
+  const e = mail(email)
+  if (!/^[^@/\s]+@[^@/\s]+\.[^@/\s]+$/.test(e)) throw new AdminError('Diese E-Mail-Adresse ist nicht vollständig.')
+  await setDoc(doc(await online(), 'admins', e), { addedAt: serverTimestamp() })
+}
+
+export async function removeAdmin(email: string) {
+  await deleteDoc(doc(await online(), 'admins', email))
+}
+
+export async function loadShifts(from: string, to: string): Promise<Shift[]> {
+  const snap = await getDocsFromServer(query(collection(await online(), 'shifts'), where('date', '>=', from), where('date', '<=', to)))
+  return snap.docs.map(toShift).sort(byDay)
+}
+
+export const loadAllShifts = () => loadShifts('0000-00-00', '9999-99-99')
+
+/** Überschreibt alles, was in der Sicherung steht. Tage, die dort fehlen, bleiben. */
+export async function restoreBackup(b: Backup) {
+  const db = await online()
+  await writeAll(db, [
+    ...b.tasks.map((t): Write => ({ ref: doc(db, 'tasks', t.id), data: bare(t), mode: 'set' })),
+    ...b.shifts.map(({ id, ...s }): Write => ({ ref: doc(db, 'shifts', id), data: s, mode: 'set' })),
+    { ref: doc(db, 'config', 'app'), data: { ...b.config }, mode: 'set' },
+  ])
+}
+
+/** Namen aus vergangenen Tagen und die Geräteliste löschen. Kommende Tage bleiben, wie sie sind. */
+export async function deleteNames(cfg: AppConfig, tasks: Task[]): Promise<{ days: number; devices: number }> {
+  const db = await online()
+  const today = dateKey(new Date())
+  const past = (await getDocsFromServer(query(collection(db, 'shifts'), where('date', '<', today)))).docs.map(toShift)
+    .filter((s) => taken(s) || s.chief || s.deputy)
+  const members = (await getDocsFromServer(collection(db, 'members'))).docs
+  const over = today > cfg.seasonEnd
+  await writeAll(db, [
+    ...past.map((s): Write => ({ ref: doc(db, 'shifts', s.id), data: { people: {}, chief: null, deputy: null }, mode: 'update' })),
+    ...members.map((m): Write => ({ ref: m.ref, mode: 'delete' })),
+    ...(over ? tasks.filter((t) => t.chief || t.deputy).map((t): Write => ({ ref: doc(db, 'tasks', t.id), data: { chief: null, deputy: null }, mode: 'update' })) : []),
+    ...(over ? [{ ref: doc(db, 'config', 'app'), data: { namesDeletedFor: cfg.seasonEnd }, mode: 'update' } satisfies Write] : []),
+  ])
+  return { days: past.length, devices: members.length }
+}
+
