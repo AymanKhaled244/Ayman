@@ -1,0 +1,9 @@
+/* Arkade: ein Torbogen je Platz. Besetzte tragen den Anfangsbuchstaben, freie leuchten. */
+.niches { display: flex; flex-wrap: wrap; gap: 0.25rem 0; padding-left: 2px; }
+.niches svg { width: 2.25rem; height: 2.875rem; margin-left: -2px; fill: none; stroke: var(--edge); stroke-width: 1.5; stroke-linejoin: round; }
+.niches path { transition: fill 0.4s var(--out), stroke 0.4s var(--out); }
+.niches.lit svg:not(.on) path { fill: var(--free); stroke: var(--need-line); }
+.niches .on path { fill: var(--act); stroke: var(--here, var(--bg)); }
+.niches .me path { fill: var(--ink); }
+.niches text { fill: var(--on-act); stroke: none; font: 600 17px var(--head); text-anchor: middle; }
+.niches .me text { fill: var(--bg); }

@@ -241,7 +241,7 @@ function Week({ shifts, ready, row }: { shifts: Shift[]; ready: boolean; row: (s
   if (!byDay.length) return <div className="empty"><h2>Noch keine Aufgaben</h2><p>Für die nächsten 7 Tage hat das Orga-Team nichts geplant.</p></div>
   return (
     <>
-      <p className="lead">Eintragen geht am jeweiligen Tag. Willst du mehrere Tage übernehmen, trag dich heute ein und tippe auf „Auch nächste Tage“.</p>
+      <p className="lead">Eintragen geht am selben Tag. Für mehrere Tage trägst du dich heute ein und tippst auf „Auch nächste Tage“.</p>
       {byDay.map(([date, list], i) => {
         const gap = list.reduce((n, s) => n + (s.cancelled ? 0 : free(s)), 0)
         return (

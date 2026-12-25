@@ -25,6 +25,10 @@ export function TasksTab() {
     ? [...order.flatMap((id) => tasks.find((t) => t.id === id) ?? []), ...tasks.filter((t) => !order.includes(t.id))]
     : tasks
 
+  // Gilt für alle dieselbe Zeit zum Eintragen, steht sie nur einmal oben.
+  const signUp = (t: Task) => `${refText(t.opens)} bis ${refText(t.closes)}`
+  const same = list.length > 0 && list.every((t) => signUp(t) === signUp(list[0]!))
+
   const move = (i: number, by: number) => {
     const ids = list.map((t) => t.id)
     ;[ids[i], ids[i + by]] = [ids[i + by]!, ids[i]!]
@@ -38,23 +42,21 @@ export function TasksTab() {
   return (
     <>
       <div className="adm-title"><h1>Aufgaben</h1><button className="btn" onClick={() => setEdit('new')}><Icon name="plus" />Neue Aufgabe</button></div>
-      <p>Änderungen gelten ab heute für alle kommenden Tage. Wer eingetragen ist, bleibt eingetragen.</p>
+      <p>Änderungen gelten ab heute für alle kommenden Tage. Wer eingetragen ist, bleibt eingetragen.{same && ` Eintragen geht bei allen Aufgaben von ${signUp(list[0]!)}.`}</p>
       {!tasks.length && <div className="adm-empty"><h2>Noch keine Aufgaben</h2><p>Leg die erste an, dann entsteht für jeden Tag ein Plan.</p></div>}
       <ul className="adm-rows">
         {list.map((t, i) => (
-          <li key={t.id}>
-            <div className="adm-row-head">
-              <h3>{t.title}</h3>
-              <div className="adm-move">
-                <button disabled={!i || busy} onClick={() => move(i, -1)}><Icon name="up" /><span className="vh">{t.title} nach oben</span></button>
-                <button disabled={i === list.length - 1 || busy} onClick={() => move(i, 1)}><Icon name="down" /><span className="vh">{t.title} nach unten</span></button>
-              </div>
+          <li key={t.id} className="adm-task">
+            <div>
+              <h2>{t.title}</h2>
+              <p>{refText(t.start)}{t.end.kind !== 'none' && ` bis ${refText(t.end)}`}</p>
+              <p className="adm-meta">{t.seats === 1 ? '1 Platz' : `${t.seats} Plätze`}{t.hasLeads ? ', dazu Chef und Stellvertreter' : ''}{t.note ? `. ${t.note}` : ''}</p>
+              {!same && <p className="adm-meta">Eintragen: {signUp(t)}</p>}
             </div>
-            <p className="adm-meta">{t.seats === 1 ? '1 Platz' : `${t.seats} Plätze`}{t.hasLeads ? ', dazu Chef und Stellvertreter' : ''}{t.note ? `. ${t.note}` : ''}</p>
-            <dl className="adm-facts">
-              <div><dt>Zeit</dt><dd>{refText(t.start)}{t.end.kind !== 'none' && ` bis ${refText(t.end)}`}</dd></div>
-              <div><dt>Eintragen</dt><dd>{refText(t.opens)} bis {refText(t.closes)}</dd></div>
-            </dl>
+            <div className="adm-move">
+              <button disabled={!i || busy} onClick={() => move(i, -1)}><Icon name="up" /><span className="vh">{t.title} nach oben</span></button>
+              <button disabled={i === list.length - 1 || busy} onClick={() => move(i, 1)}><Icon name="down" /><span className="vh">{t.title} nach unten</span></button>
+            </div>
             <div className="adm-row-actions">
               <button className="btn quiet" onClick={() => setEdit(t)}><Icon name="edit" />Bearbeiten<span className="vh"> von {t.title}</span></button>
               <button className="link bad" disabled={busy} onClick={() => run(async () => setDel({ task: t, entries: await futureEntries(t.id) }))}>Löschen<span className="vh"> von {t.title}</span></button>

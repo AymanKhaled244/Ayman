@@ -39,6 +39,7 @@ export function ShiftRow({ shift: s, uid, now, online, busy, anyBusy, sameClose,
         <div>
           <H>{s.title}</H>
           <p className="row-when">{timeRange(s)}</p>
+          {s.note && <p className="row-note">{s.note}</p>}
         </div>
         {state === 'open' && !mine && (
           <button className="btn" onClick={onJoin} disabled={!online || anyBusy} aria-busy={busy} aria-label={`${s.title}: eintragen`}>
@@ -46,7 +47,6 @@ export function ShiftRow({ shift: s, uid, now, online, busy, anyBusy, sameClose,
           </button>
         )}
       </div>
-      {s.note && <p className="row-note">{s.note}</p>}
       <p className="row-seats">
         {!s.cancelled && <><Niches shift={s} uid={uid} now={now} /><span className="vh">{taken(s)} von {s.seats} besetzt</span></>}
         <span className={st.need ? 'tag need' : 'tag'}>{st.icon && <Icon name={st.icon} />}{st.text}</span>

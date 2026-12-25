@@ -4,6 +4,7 @@ import { dayPlanText, seatsLeft, timeRange } from '../lib/export'
 import { buildShift, free, peopleList, taken } from '../lib/schedule'
 import { addDays, clock, dateKey, longDate } from '../lib/time'
 import type { Shift, TimeRef } from '../lib/types'
+import { Niches } from '../helper/Niches'
 import { Icon } from '../ui/Icon'
 import { Sheet } from '../ui/Sheet'
 import { TaskForm } from './TaskForm'
@@ -43,7 +44,8 @@ export function DayTab() {
       <div className="adm-daypick">
         <label className="vh" htmlFor="adm-date">Datum wählen</label>
         <input id="adm-date" type="date" value={date} onChange={(e) => e.target.value && goDay(e.target.value)} />
-        <button className="btn quiet" disabled={date === jump} onClick={() => goDay(jump)}>{jump === today ? 'Heute' : 'Erster Tag'}</button>
+        {date !== jump && <button className="btn quiet" onClick={() => goDay(jump)}>{jump === today ? 'Heute' : 'Erster Tag'}</button>}
+        {!!shifts?.length && <button className="btn share" onClick={() => setOpen({ kind: 'share' })}><Icon name="share" />Tagesplan für WhatsApp</button>}
       </div>
 
       {error ? <Bad>{error}</Bad> : !shifts ? <Loading /> : !shifts.length ? (
@@ -52,7 +54,6 @@ export function DayTab() {
           <p>{date < cfg.seasonStart || date > cfg.seasonEnd ? `Der Ramadan geht vom ${longDate(cfg.seasonStart)} bis ${longDate(cfg.seasonEnd)}.` : 'Leg im Bereich „Aufgaben“ eine Aufgabe an oder erzeuge die Tage unter „Zeitraum“ neu.'}</p>
         </div>
       ) : <>
-        <button className="btn wide" onClick={() => setOpen({ kind: 'share' })}><Icon name="share" />Tagesplan für WhatsApp</button>
         {gaps.length > 0 && <section>
           <h2 className="adm-group">{missing === 1 ? 'Hier fehlt noch 1 Person' : `Hier fehlen noch ${missing} Leute`}</h2>
           {rows(gaps)}
@@ -92,15 +93,20 @@ function Row({ s, onOpen }: { s: Shift; onOpen: (o: Open) => void }) {
   const people = peopleList(s)
   const n = free(s)
   return (
-    <li>
+    <li className="adm-shift">
       <div className="adm-row-head">
-        <h3>{s.title}</h3>
+        <div>
+          <h3>{s.title}</h3>
+          <p className="adm-meta">{timeRange(s)}{s.custom ? ', für diesen Tag geändert' : ''}</p>
+          {s.note && <p className="adm-meta">{s.note}</p>}
+        </div>
+      </div>
+      <p className="adm-row-seats">
+        {!s.cancelled && <><Niches shift={s} uid="" now={new Date()} /><span className="vh">{taken(s)} von {s.seats} besetzt</span></>}
         {s.cancelled
           ? <span className="adm-tag"><Icon name="close" />Fällt aus</span>
           : n > 0 ? <span className="adm-tag need">{n === 1 ? '1 fehlt' : `${n} fehlen`}</span> : <span className="adm-tag"><Icon name="check" />Voll</span>}
-      </div>
-      <p className="adm-meta">{timeRange(s)}, {taken(s)} von {s.seats} besetzt{s.custom ? ', für diesen Tag geändert' : ''}</p>
-      {s.note && <p className="adm-meta">{s.note}</p>}
+      </p>
       {s.hasLeads && (
         <dl className="adm-leads">
           <div><dt>Chef</dt><dd>{s.chief ?? 'noch offen'}</dd></div>

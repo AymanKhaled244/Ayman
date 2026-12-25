@@ -11,9 +11,9 @@ Alle Töne stammen aus dem Logo: Petrol `--night`, Türkis `--dome`, Grün `--ac
 - Alles andere: Atkinson Hyperlegible Next, entwickelt für Menschen mit Sehschwäche. Grundgröße 18 px, nichts unter 16 px.
 
 ## Bausteine
-- **Arkade:** ein Torbogen je Platz, Wand an Wand. Besetzte tragen den Anfangsbuchstaben, freie leuchten in Bernstein, der dunkle bist du. Daneben steht dasselbe als Text.
-- **Zeilen:** Aufgaben liegen direkt auf der Seite, über die volle Breite, getrennt durch feine Linien. Keine Karten, keine Schatten.
-- **Nichts doppelt:** Schließen alle Aufgaben zur selben Zeit, steht die Zeit nur im Kopf. Warnsymbole nur in Meldungen, nie an jeder Zeile.
+- **Arkade:** ein Torbogen je Platz, Wand an Wand. Besetzte tragen den Anfangsbuchstaben, freie leuchten in Bernstein, der dunkle bist du. Daneben steht dasselbe als Text. Helfer und Orga-Team sehen dieselbe Arkade (`src/helper/niches.css`).
+- **Zeilen:** Aufgaben liegen direkt auf der Seite, über die volle Breite, getrennt durch feine Linien. Keine Karten, keine Schatten. Am Computer wird daraus ein Dienstplan mit Spalten: was und wann, wer, Knopf.
+- **Nichts doppelt:** Schließen alle Aufgaben zur selben Zeit, steht die Zeit nur im Kopf. Im Admin-Bereich steht die Zeit zum Eintragen einmal über der Liste. Warnsymbole nur in Meldungen, nie an jeder Zeile.
 - **Muster:** Achtsterne und Kreuze, nur im Kopf, sehr schwach.
 - **Sheet:** Dialog, am Handy unten angedockt. Nur wenn eine Entscheidung ansteht.
 - Knöpfe mindestens 48 px hoch. Status immer mit Symbol und Text.

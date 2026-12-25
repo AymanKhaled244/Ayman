@@ -1,5 +1,6 @@
 import { peopleList, shiftState } from '../lib/schedule'
 import type { Shift } from '../lib/types'
+import './niches.css'
 
 const ARCH = 'M1 45.2V18C1 10.5 8 8.8 13 5.6 16 3.7 17.3 2.4 18 1 18.7 2.4 20 3.7 23 5.6 28 8.8 35 10.5 35 18V45.2z'
 

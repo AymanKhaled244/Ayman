@@ -49,6 +49,11 @@
   --lamp: #ffd98a;
   --out: cubic-bezier(0.23, 1, 0.32, 1);
   --drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --night-line: #3a7169;
+  --free: #ffe9c4;
+  --paper: #ffffff;
+  --scrim: rgb(3 22 20 / 0.6);
+  --page: 46rem;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -71,6 +76,7 @@
   --bad-bg: #40191a;
   --focus: #56dccc;
   --shade: 0 10px 28px -14px rgb(0 0 0 / 0.7);
+  --free: #8a6424;
 }
 
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
@@ -92,7 +98,8 @@ time, dd { font-variant-numeric: tabular-nums; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 6px; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.wrap { width: 100%; max-width: 46rem; margin-inline: auto; padding-inline: 1.125rem; }
+@media (min-width: 64rem) { :root { --page: 56rem; } }
+.wrap { width: 100%; max-width: var(--page); margin-inline: auto; padding-inline: 1.125rem; }
 
 /* Knöpfe: .btn (Hauptaktion), .btn.quiet (daneben), .btn.bad (löschen), .link (im Text) */
 .btn {
@@ -141,7 +148,7 @@ dialog.sheet {
   width: min(30rem, 100%); max-width: none; max-height: 92dvh; overflow: auto; overscroll-behavior: contain; margin: auto auto 0; padding: 0;
   border: 0; border-radius: 18px 18px 0 0; background: var(--surface); color: var(--ink);
 }
-dialog.sheet::backdrop { background: rgb(3 22 20 / 0.6); }
+dialog.sheet::backdrop { background: var(--scrim); }
 dialog.sheet[open] { animation: rise 0.38s var(--drawer); }
 .sheet .stack { display: grid; gap: 1rem; }
 .sheet > .stack { padding: 1.5rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom)); }

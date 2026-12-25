@@ -17,8 +17,8 @@ import { Bad, Loading } from './parts'
 
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'tag', label: 'Tag', icon: 'calendar' },
-  { id: 'luecken', label: 'Lücken', icon: 'alert' },
-  { id: 'aufgaben', label: 'Aufgaben', icon: 'check' },
+  { id: 'luecken', label: 'Lücken', icon: 'gate' },
+  { id: 'aufgaben', label: 'Aufgaben', icon: 'list' },
   { id: 'zeitraum', label: 'Zeitraum', icon: 'moon' },
   { id: 'verein', label: 'Verein', icon: 'person' },
 ]
