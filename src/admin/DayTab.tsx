@@ -151,7 +151,7 @@ function AddSheet({ s, busy, onAdd, onClose }: { s: Shift; busy: boolean; onAdd:
     else setWrong(true)
   }
   return (
-    <Sheet title={`Bei ${s.title} eintragen`} onClose={onClose}>
+    <Sheet keepOpen title={`Bei ${s.title} eintragen`} onClose={onClose}>
       <form className="stack" onSubmit={submit}>
         <p>{free(s) ? seatsLeft(free(s)) : 'Alle Plätze sind belegt'}. Nur ein Admin kann diese Person wieder austragen.</p>
         <NameFields value={n} autoFocus onChange={(v) => { set(v); setWrong(false) }} />
@@ -176,7 +176,7 @@ function LeadsSheet({ s, busy, onSave, onClose }: { s: Shift; busy: boolean; onS
     onSave(c, d)
   }
   return (
-    <Sheet title={`${s.title}: Chef festlegen`} onClose={onClose}>
+    <Sheet keepOpen title={`${s.title}: Chef festlegen`} onClose={onClose}>
       <form className="stack" onSubmit={submit}>
         <p>Gilt nur für {longDate(s.date)}. Leere Felder heißen „noch offen“.</p>
         <NameFields prefix="Chef: " value={chief} onChange={(v) => { setChief(v); setWrong(false) }} />
@@ -211,7 +211,7 @@ function EditSheet({ s, busy, onSave, onClose }: { s: Shift; busy: boolean; onSa
     opens: asRef(s.opensAt, s.date), closes: asRef(s.closesAt, s.date),
   }
   return (
-    <Sheet title={`${s.title} an diesem Tag ändern`} onClose={onClose}>
+    <Sheet keepOpen title={`${s.title} an diesem Tag ändern`} onClose={onClose}>
       <p>Gilt nur für {longDate(s.date)}.</p>
       <TaskForm forDay start={start} days={[s.date]} cfg={cfg.prayer} busy={busy} submit="Für diesen Tag speichern" onSave={(d) => onSave(d, cancelled)} onClose={onClose}>
         <label className="check"><input type="checkbox" checked={cancelled} onChange={(e) => setCancelled(e.target.checked)} /><span>Fällt an diesem Tag aus</span></label>

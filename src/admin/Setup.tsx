@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react'
-import { setUp, suggestCode, syncText, textOf } from '../lib/admin-api'
+import { CODE_MIN, setUp, suggestCode, syncText, textOf } from '../lib/admin-api'
 import { normalizeCode } from '../lib/helper-api'
 import { eachDay } from '../lib/time'
 import { Icon } from '../ui/Icon'
@@ -24,7 +24,7 @@ export function Setup({ busy, onSetUp }: { busy: boolean; onSetUp: (action: () =
     e.preventDefault()
     const season = seasonProblem(from, to)
     if (season) return setError(season)
-    if (clean.length < 8) return setError('Der Vereinscode braucht mindestens 8 Zeichen.')
+    if (clean.length < CODE_MIN) return setError('Der Vereinscode braucht mindestens 12 Zeichen.')
     setError('')
     void onSetUp(async () => {
       try { return `Fertig. ${syncText(await setUp(from, to, clean))}` } catch (x) { setError(textOf(x)); throw x }

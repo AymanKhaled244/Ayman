@@ -11,8 +11,9 @@ export function when(s: Shift): string {
 
 const moment = (d: Date, date: string) => (dateKey(d) === date ? `um ${clock(d)} Uhr` : `am ${shortDate(dateKey(d))} um ${clock(d)} Uhr`)
 
-function status(s: Shift, now: Date): { icon: IconName; text: string; need?: boolean } {
+function status(s: Shift, now: Date, mine: boolean): { icon: IconName; text: string; need?: boolean } {
   const gap = free(s)
+  if (mine && !['cancelled', 'past'].includes(shiftState(s, now))) return { icon: 'check', text: 'Du bist eingetragen' }
   switch (shiftState(s, now)) {
     case 'cancelled': return { icon: 'close', text: 'Fällt aus' }
     case 'past': return { icon: 'check', text: 'Vorbei' }
@@ -31,7 +32,7 @@ interface Props {
 export function ShiftRow({ shift: s, uid, now, online, busy, anyBusy, onJoin, onLeave, onSeries, level: H = 'h2' }: Props) {
   const mine = uid in s.people
   const state = shiftState(s, now)
-  const st = status(s, now)
+  const st = status(s, now, mine)
   const canLeave = mine && !s.cancelled && now < s.closesAt && state !== 'past'
   const names = peopleList(s)
   return (
@@ -51,7 +52,8 @@ export function ShiftRow({ shift: s, uid, now, online, busy, anyBusy, onJoin, on
       {!s.cancelled && <p className="row-count"><Niches shift={s} uid={uid} /><span>{taken(s)} von {s.seats} besetzt</span></p>}
       <p className="row-state">
         <span className={st.need ? 'tag need' : 'tag'}><Icon name={st.icon} />{st.text}</span>
-        {state === 'open' && <span className="row-close">Schließt um {clock(s.closesAt)} Uhr, noch {duration(s.closesAt.getTime() - now.getTime())}</span>}
+        {canLeave && <span className="row-close">Austragen geht bis {s.date === dateKey(s.closesAt) && s.date !== dateKey(now) ? `${shortDate(s.date)}, ` : ''}{clock(s.closesAt)} Uhr</span>}
+        {state === 'open' && !mine && <span className="row-close">Schließt um {clock(s.closesAt)} Uhr, noch {duration(s.closesAt.getTime() - now.getTime())}</span>}
       </p>
       {s.hasLeads && !s.cancelled && (
         <dl className="leads">

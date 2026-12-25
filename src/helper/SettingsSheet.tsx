@@ -27,7 +27,7 @@ export function SettingsSheet({ name, onClose }: { name: string; onClose: (messa
     }
   }
   return (
-    <Sheet title="Einstellungen" onClose={() => onClose()}>
+    <Sheet keepOpen title="Einstellungen" onClose={() => onClose()}>
       <form className="stack" onSubmit={save} noValidate>
         <NameFields {...{ first, last, setFirst, setLast }} wrong={wrong} />
         <fieldset className="themes">

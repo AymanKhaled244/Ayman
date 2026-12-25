@@ -109,6 +109,7 @@ test('Uhrzeit nach Gebet setzen: Helfer sehen sie sofort, Einträge bleiben', as
 
   // Schließen vor Öffnen lässt sich nicht speichern
   await page.getByRole('button', { name: 'Bearbeiten von Parken' }).click()
+  await page.getByText(/^Eintragen: Fajr bis Asr/).click()
   await page.getByRole('group', { name: 'Eintragen schließt' }).getByLabel('Gebet', { exact: false }).last().selectOption('fajr')
   await page.getByRole('button', { name: 'Speichern' }).click()
   await expect(page.getByRole('alert')).toContainText('schließen')

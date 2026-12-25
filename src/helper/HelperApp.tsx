@@ -70,6 +70,7 @@ function Plan({ member, onLocked }: { member: Member; onLocked: () => void }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [series, setSeries] = useState<{ id: string; fresh: boolean } | null>(null)
   const [clash, setClash] = useState<{ shift: Shift; others: Shift[] } | null>(null)
+  const [leaving, setLeaving] = useState<Shift | null>(null)
   const [settings, setSettings] = useState(false)
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null)
   const timer = useRef(0)
@@ -98,8 +99,9 @@ function Plan({ member, onLocked }: { member: Member; onLocked: () => void }) {
     setBusy(s.id)
     try {
       await signUp(s.id, name)
-      setWide(true)
-      setSeries({ id: s.id, fresh: true })
+      // Die Serie hängt am heutigen Tag, so steht es auch in den Rules.
+      if (s.date === today) { setWide(true); setSeries({ id: s.id, fresh: true }) }
+      else say(`Du bist bei ${s.title} am ${shortDate(s.date)} eingetragen.`)
     } catch (e) {
       say(PROBLEM_TEXT[e instanceof HelperError ? e.problem : 'unknown'], true)
     } finally {
@@ -108,6 +110,7 @@ function Plan({ member, onLocked }: { member: Member; onLocked: () => void }) {
   }
 
   async function leave(s: Shift) {
+    setLeaving(null)
     setBusy(s.id)
     try {
       await signOff(s.id)
@@ -122,7 +125,7 @@ function Plan({ member, onLocked }: { member: Member; onLocked: () => void }) {
   const row = (s: Shift, level: 'h2' | 'h3' = 'h2') => (
     <ShiftRow
       key={s.id} shift={s} uid={uid} now={now} online={online} busy={busy === s.id} anyBusy={busy !== null} level={level}
-      onJoin={() => join(s)} onLeave={() => leave(s)}
+      onJoin={() => join(s)} onLeave={() => setLeaving(s)}
       onSeries={s.date === today ? () => { setWide(true); setSeries({ id: s.id, fresh: false }) } : undefined}
     />
   )
@@ -135,7 +138,7 @@ function Plan({ member, onLocked }: { member: Member; onLocked: () => void }) {
       <main className="wrap">
         {failed && <p className="note bad" role="alert"><Icon name="alert" /><span>{PROBLEM_TEXT[failed]}</span></p>}
         {!data && !failed && <ul className="rows" aria-busy="true">{[0, 1, 2].map((i) => <li className="row skeleton" key={i}><span /><span /><span /></li>)}</ul>}
-        {data && tab === 'heute' && (todays.length ? <><Summary shifts={todays} now={now} /><ul className="rows">{todays.map((s) => row(s))}</ul></> : <NoDay config={config} today={today} />)}
+        {data && tab === 'heute' && (todays.length ? <><Summary shifts={todays} now={now} /><ul className="rows">{todays.map((s) => row(s))}</ul><Share shifts={todays} now={now} /></> : <NoDay config={config} today={today} />)}
         {data && tab === 'woche' && <Week shifts={shifts.filter((s) => s.date > today)} ready={data.to === to} row={row} />}
         {data && tab === 'meine' && <Mine shifts={mine} row={row} />}
       </main>
@@ -154,6 +157,15 @@ function Plan({ member, onLocked }: { member: Member; onLocked: () => void }) {
           <div className="actions">
             <button className="btn" onClick={() => join(clash.shift, true)}>Trotzdem eintragen</button>
             <button className="btn quiet" onClick={() => setClash(null)}>Abbrechen</button>
+          </div>
+        </Sheet>
+      )}
+      {leaving && (
+        <Sheet title={`Bei ${leaving.title} austragen?`} onClose={() => setLeaving(null)}>
+          <p>{longDate(leaving.date)}. Dein Platz wird wieder frei.</p>
+          <div className="actions">
+            <button className="btn bad" onClick={() => leave(leaving)}>Austragen</button>
+            <button className="btn quiet" onClick={() => setLeaving(null)}>Platz behalten</button>
           </div>
         </Sheet>
       )}
@@ -193,16 +205,17 @@ function DayHead({ today, now, shifts, config, compact, title, onSettings }: {
 }
 
 function Summary({ shifts, now }: { shifts: Shift[]; now: Date }) {
-  const live = shifts.filter((s) => !['cancelled', 'past'].includes(shiftState(s, now)))
-  const gap = live.reduce((n, s) => n + free(s), 0)
-  const open = live.filter((s) => shiftState(s, now) === 'open')
-  const text = `Assalamu alaikum, für heute suchen wir noch Helfer:\n${open.map((s) => `• ${s.title}: noch ${free(s)}`).join('\n')}\n\nEintragen bis ${open[0] ? clock(open[0].closesAt) : ''} Uhr: ${location.origin}`
-  return (
-    <div className="summary">
-      <p>{gap === 0 ? 'Heute sind alle Plätze besetzt.' : gap === 1 ? 'Heute fehlt noch 1 Helfer.' : `Heute fehlen noch ${gap} Helfer.`}</p>
-      {open.length > 0 && <a className="btn quiet" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer"><Icon name="share" />In WhatsApp teilen</a>}
-    </div>
-  )
+  const gap = shifts.filter((s) => !['cancelled', 'past'].includes(shiftState(s, now))).reduce((n, s) => n + free(s), 0)
+  return <p className="summary">{gap === 0 ? 'Heute sind alle Plätze besetzt.' : gap === 1 ? 'Heute fehlt noch 1 Helfer.' : `Heute fehlen noch ${gap} Helfer.`}</p>
+}
+
+/** Nur Aufgaben und Zahlen, keine Namen. */
+function Share({ shifts, now }: { shifts: Shift[]; now: Date }) {
+  const open = shifts.filter((s) => shiftState(s, now) === 'open')
+  if (!open.length) return null
+  const until = new Date(Math.max(...open.map((s) => s.closesAt.getTime())))
+  const text = `Assalamu alaikum, für heute suchen wir noch Helfer:\n${open.map((s) => `• ${s.title}: noch ${free(s)}`).join('\n')}\n\nEintragen bis ${clock(until)} Uhr: ${location.origin}`
+  return <p className="share"><a className="btn quiet" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer"><Icon name="share" />Freie Plätze in WhatsApp teilen</a></p>
 }
 
 function NoDay({ config, today }: { config: AppConfig | null | undefined; today: string }) {

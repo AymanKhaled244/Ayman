@@ -55,7 +55,7 @@ service cloud.firestore {
       allow create, update: if isAdmin()
         && request.resource.data.keys().hasOnly(['code'])
         && request.resource.data.code is string
-        && request.resource.data.code.size() >= 8
+        && request.resource.data.code.size() >= 12
         && request.resource.data.code.size() <= 60;
     }
 
@@ -125,11 +125,13 @@ service cloud.firestore {
       }
 
       // Wer heute eingetragen ist, darf dieselbe Aufgabe für die nächsten 7 Tage gleich mit übernehmen.
+      // `via` muss der heutige Tag sein (dayAt ist 12 Uhr mittags), sonst käme man über früh geöffnete Tage weiter.
       // 170 Stunden = 7 Tage plus Luft für die Zeitumstellung.
       function continues(entry, s) {
         let today = get(/databases/$(database)/documents/shifts/$(entry.via)).data;
         return today.taskId == s.taskId
           && request.auth.uid in today.people
+          && request.time >= today.dayAt - duration.value(13, 'h')
           && request.time >= today.opensAt
           && request.time < today.closesAt
           && s.dayAt > today.dayAt

@@ -43,7 +43,7 @@ Helfer tragen sich von Fajr bis Asr ein. Du kannst das bei jeder Aufgabe ändern
 
 ### Vereinscode ändern
 
-1. Öffne **Verein** und trag den neuen Code ein, mindestens 8 Zeichen. Nimm zwei Wörter und eine Zahl, zum Beispiel nach dem Muster `wort-wort-123`. Schreib nicht den Namen der Moschee.
+1. Öffne **Verein** und tippe auf **Code ändern**. Übernimm den Vorschlag, den die Seite würfelt. Selbst ausgedachte Codes wie der Name der Moschee sind leicht zu erraten.
 2. Speichere und schick den Code in die Helfergruppe.
 
 Danach muss jedes Gerät den neuen Code eingeben. Die Einträge bleiben erhalten. Ändere den Code, wenn er an Fremde geraten ist, und vor jedem Ramadan.

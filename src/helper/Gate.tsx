@@ -14,7 +14,7 @@ export function NameFields({ first, last, setFirst, setLast, wrong }: {
         </div>
         <div className="field">
           <label htmlFor="last">Nachname</label>
-          <input id="last" value={last} onChange={(e) => setLast([...e.target.value.trim()][0]?.toUpperCase() ?? '')} autoComplete="off" autoCapitalize="characters" aria-invalid={wrong} required />
+          <input id="last" value={last} onChange={(e) => setLast(e.target.value)} maxLength={40} autoComplete="off" autoCapitalize="words" aria-invalid={wrong} required />
         </div>
       </div>
       <p className="field"><span className="hint">Vom Nachnamen speichern wir nur den ersten Buchstaben.</span></p>

@@ -26,7 +26,9 @@ test('Ein Tipp trägt ein, dann die nächsten 3 Tage, danach einzeln austragen',
   await expect(p.getByText(/Dein Platz bei Parken ist fest/)).toBeVisible()
   await p.getByRole('link', { name: 'Meine Einsätze' }).click()
   await expect(task(p, 'Parken')).toHaveCount(4)
+  await expect(task(p, 'Parken').nth(1)).toContainText('Du bist eingetragen')
   await task(p, 'Parken').nth(1).getByRole('button', { name: 'austragen' }).click()
+  await p.getByRole('dialog', { name: 'Bei Parken austragen?' }).getByRole('button', { name: 'Austragen' }).click()
   await expect(task(p, 'Parken')).toHaveCount(3)
 })
 
@@ -37,7 +39,7 @@ test('Die ganze Woche: volle Tage werden übersprungen', async ({ browser }) => 
   const p = await helper(browser, 'Ali', 'R')
   await task(p, 'Video').getByRole('button', { name: 'eintragen' }).click()
   await expect(p.getByText('Schon voll:')).toBeVisible()
-  await p.getByRole('button', { name: 'Ganze nächste Woche' }).click()
+  await p.getByRole('button', { name: 'Nächste 7 Tage' }).click()
   await p.getByRole('link', { name: 'Meine Einsätze' }).click()
   await expect(task(p, 'Video')).toHaveCount(7)
   expect(Object.keys((await readShift(days[2]!.id)).people)).toHaveLength(1)
@@ -48,12 +50,15 @@ test('Zwei Browser greifen gleichzeitig nach dem letzten Platz: genau einer beko
     const s = shift('Video', { seats: 2, people: people('Omar T.') })
     await seed([s])
     const [a, b] = await Promise.all([helper(browser, 'Amina', 'K'), helper(browser, 'Zaid', 'M')])
-    const click = (p: typeof a) => task(p, 'Video').getByRole('button', { name: 'eintragen' }).click()
-    await Promise.all([click(a), click(b)])
+    // Ist einer schneller, verschwindet beim anderen der Knopf. Auch dann darf nur einer drin sein.
+    const click = (p: typeof a) => task(p, 'Video').getByRole('button', { name: 'eintragen' }).click({ timeout: 3000 }).then(() => true, () => false)
+    const [hitA, hitB] = await Promise.all([click(a), click(b)])
     const won = (p: typeof a) => p.getByRole('dialog', { name: 'Du bist eingetragen' })
     await expect.poll(async () => (await won(a).count()) + (await won(b).count())).toBe(1)
-    const loser = (await won(a).count()) ? b : a
-    await expect(loser.getByText('Alle Plätze sind belegt.')).toBeVisible()
+    const aWon = (await won(a).count()) === 1
+    const loser = aWon ? b : a
+    if (aWon ? hitB : hitA) await expect(loser.getByText('Alle Plätze sind belegt.')).toBeVisible()
+    await expect(task(loser, 'Video')).toContainText('Voll besetzt')
     expect(Object.keys((await readShift(s.id)).people)).toHaveLength(2)
     await Promise.all([a.context().close(), b.context().close()])
   }
@@ -68,6 +73,7 @@ test('Änderungen erscheinen live, fremde Einträge lassen sich nicht austragen'
   await expect(task(b, 'Essen').getByRole('button', { name: 'austragen' })).toHaveCount(0)
   await a.getByRole('button', { name: /Nur heute|Schließen/ }).click()
   await task(a, 'Essen').getByRole('button', { name: 'austragen' }).click()
+  await a.getByRole('dialog').getByRole('button', { name: 'Austragen' }).click()
   await expect(task(b, 'Essen').getByText('Amina K.')).toHaveCount(0)
 })
 

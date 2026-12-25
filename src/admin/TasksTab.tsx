@@ -1,29 +1,17 @@
 import { useState } from 'react'
 import { type TaskDraft, deleteTask, futureEntries, saveOrder, saveTask, syncText } from '../lib/admin-api'
-import { PRAYER_LABEL } from '../lib/prayer'
 import { DEFAULT_CLOSES, DEFAULT_OPENS } from '../lib/schedule'
 import { eachDay } from '../lib/time'
-import type { Task, TimeRef } from '../lib/types'
+import type { Task } from '../lib/types'
 import { Icon } from '../ui/Icon'
 import { Sheet } from '../ui/Sheet'
-import { TaskForm } from './TaskForm'
+import { TaskForm, refText } from './TaskForm'
 import { firstDay, useAdmin } from './ctx'
 import { Confirm } from './parts'
 
 const BLANK: TaskDraft = {
   title: '', note: '', seats: 2, hasLeads: false, chief: null, deputy: null,
   start: { kind: 'none' }, end: { kind: 'none' }, opens: DEFAULT_OPENS, closes: DEFAULT_CLOSES,
-}
-
-/** "30 Min. vor Maghrib", "18:00 Uhr", "Fajr, 3 Tage vorher" */
-export function refText(r: TimeRef): string {
-  const early = 'daysBefore' in r && r.daysBefore ? `, ${r.daysBefore === 1 ? '1 Tag' : `${r.daysBefore} Tage`} vorher` : ''
-  switch (r.kind) {
-    case 'none': return 'Uhrzeit folgt'
-    case 'clock': return `${r.time} Uhr${early}`
-    case 'prayer': return `${r.offset ? `${Math.abs(r.offset)} Min. ${r.offset < 0 ? 'vor' : 'nach'} ` : ''}${PRAYER_LABEL[r.prayer]}${early}`
-    case 'beforeStart': return `${r.minutes} Min. vor Beginn`
-  }
 }
 
 export function TasksTab() {
@@ -82,7 +70,7 @@ export function TasksTab() {
       )}
 
       {edit && (
-        <Sheet title={edit === 'new' ? 'Neue Aufgabe' : `${edit.title} bearbeiten`} onClose={() => setEdit(null)}>
+        <Sheet keepOpen title={edit === 'new' ? 'Neue Aufgabe' : `${edit.title} bearbeiten`} onClose={() => setEdit(null)}>
           <TaskForm start={edit === 'new' ? BLANK : edit} days={days} cfg={cfg.prayer} busy={busy} submit={busy ? 'Wird gespeichert' : 'Speichern'} onSave={save} onClose={() => setEdit(null)} />
         </Sheet>
       )}

@@ -286,17 +286,31 @@ export function syncText(r: SyncResult): string {
 
 // ---------- Einrichtung ----------
 
-const WORDS = [
-  'dattel', 'laterne', 'garten', 'brunnen', 'granatapfel', 'olive', 'minze', 'honig', 'feige', 'teppich', 'kuppel', 'morgen',
-  'safran', 'mandel', 'kerze', 'fenster', 'wolke', 'regen', 'zimt', 'quelle', 'melone', 'rosine', 'kardamom', 'zeder',
-]
+const WORDS = (
+  'ahorn amsel anker apfel birne blatt blume brot brunnen buche dach dattel distel eiche fahne feder feige fenster flieder fluss ' +
+  'garten gasse granit hafen harfe himmel honig insel kamel kanne kerze kiefer kirsche koffer krone kuppel lampe laterne laub linde ' +
+  'mandel melone minze mond morgen muschel nadel olive perle pinsel quelle regen rosine safran sand schatten segel sommer stein ' +
+  'stern teppich trommel ufer vogel walnuss weide wolke zeder zimt'
+).split(' ')
 
-/** Vorschlag wie "dattel-laterne-482" */
+/** Mindestlänge, steht genauso in firestore.rules. */
+export const CODE_MIN = 12
+
+/**
+ * Vorschlag wie "dattel-laterne-minze-4827". Mehr als 2 Milliarden Möglichkeiten: Wer im kostenlosen Kontingent
+ * durchprobiert (50.000 Versuche am Tag), braucht dafür Jahrzehnte.
+ */
 export function suggestCode(): string {
-  const r = crypto.getRandomValues(new Uint32Array(3))
-  const first = r[0]! % WORDS.length
-  const second = (first + 1 + (r[1]! % (WORDS.length - 1))) % WORDS.length
-  return `${WORDS[first]}-${WORDS[second]}-${100 + (r[2]! % 900)}`
+  const pick = (n: number) => {
+    // Werte über dem letzten Vielfachen von n verwerfen, damit alle Ergebnisse gleich wahrscheinlich sind.
+    const limit = Math.floor(2 ** 32 / n) * n
+    for (;;) {
+      const r = crypto.getRandomValues(new Uint32Array(1))[0]!
+      if (r < limit) return r % n
+    }
+  }
+  const word = () => WORDS[pick(WORDS.length)]
+  return `${word()}-${word()}-${word()}-${1000 + pick(9000)}`
 }
 
 const START: { id: string; title: string; seats: number; note?: string; hasLeads?: boolean }[] = [

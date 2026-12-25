@@ -6,6 +6,17 @@ import { clock, dateKey, shortDate } from '../lib/time'
 import type { Prayer, PrayerConfig, TimeRef } from '../lib/types'
 import { Bad, Field, NO_NAME, NameFields, isEmptyName, joinName, splitName } from './parts'
 
+/** "30 Min. vor Maghrib", "18:00 Uhr", "Fajr, 3 Tage vorher" */
+export function refText(r: TimeRef): string {
+  const early = 'daysBefore' in r && r.daysBefore ? `, ${r.daysBefore === 1 ? '1 Tag' : `${r.daysBefore} Tage`} vorher` : ''
+  switch (r.kind) {
+    case 'none': return 'Uhrzeit folgt'
+    case 'clock': return `${r.time} Uhr${early}`
+    case 'prayer': return `${r.offset ? `${Math.abs(r.offset)} Min. ${r.offset < 0 ? 'vor' : 'nach'} ` : ''}${PRAYER_LABEL[r.prayer]}${early}`
+    case 'beforeStart': return `${r.minutes} Min. vor Beginn`
+  }
+}
+
 export function complete(r: TimeRef): boolean {
   if (r.kind === 'clock') return /^\d\d:\d\d$/.test(r.time) && Number.isFinite(r.daysBefore ?? 0)
   if (r.kind === 'prayer') return Number.isFinite(r.offset) && Number.isFinite(r.daysBefore ?? 0)
@@ -101,6 +112,7 @@ export function TaskForm({ start, days, cfg, forDay, busy, submit, onSave, onClo
   const [chief, setChief] = useState(start.chief ? splitName(start.chief) : NO_NAME)
   const [deputy, setDeputy] = useState(start.deputy ? splitName(start.deputy) : NO_NAME)
   const [error, setError] = useState('')
+  const [windowOpen, setWindowOpen] = useState(false)
   const day = days[0]!
   const on = <K extends keyof TaskDraft>(k: K) => (v: TaskDraft[K]) => { set((x) => ({ ...x, [k]: v })); setError('') }
 
@@ -122,7 +134,7 @@ export function TaskForm({ start, days, cfg, forDay, busy, submit, onSave, onClo
       deputy: forDay ? start.deputy : leads ? names[1] ?? null : null,
     }
     const p = draftProblem(next, days, cfg)
-    if (p) return setError(p)
+    if (p) { if (p.includes('Eintragen')) setWindowOpen(true); return setError(p) }
     onSave(next)
   }
 
@@ -143,8 +155,13 @@ export function TaskForm({ start, days, cfg, forDay, busy, submit, onSave, onClo
       </>}
       <TimeRefEditor label="Beginn" value={d.start} onChange={on('start')} kinds={['none', 'clock', 'prayer']} none="Uhrzeit folgt" preview={show(d.start, 'Helfer sehen „Uhrzeit folgt“.')} />
       <TimeRefEditor label="Ende" value={d.end} onChange={on('end')} kinds={['none', 'clock', 'prayer']} none="Kein Ende angegeben" preview={show(d.end, 'Ohne Ende kann die Seite nicht vor Überschneidungen warnen.')} />
+      <details className="adm-window" open={windowOpen} onToggle={(e) => setWindowOpen(e.currentTarget.open)}>
+        <summary>Eintragen: {refText(d.opens)} bis {refText(d.closes)}</summary>
+        <div className="stack">
       <TimeRefEditor label="Eintragen öffnet" value={d.opens} onChange={on('opens')} kinds={['clock', 'prayer']} deadline preview={show(d.opens, '')} />
       <TimeRefEditor label="Eintragen schließt" value={d.closes} onChange={on('closes')} kinds={['clock', 'prayer', 'beforeStart']} deadline preview={show(d.closes, 'Ohne Beginn schließt das Eintragen zu Asr.')} />
+        </div>
+      </details>
       {children}
       {error && <Bad>{error}</Bad>}
       <div className="actions">

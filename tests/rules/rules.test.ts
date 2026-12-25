@@ -271,6 +271,13 @@ describe('Für die nächsten Tage übernehmen', () => {
     await put('parken', 8)
     await assertFails(next(8, id('parken', 7)))
   })
+  it('verbietet das auch, wenn der künftige Tag schon früher geöffnet hat', async () => {
+    await put('parken', 3, { ...mine, opensAt: ts(NOW - H) })
+    await put('parken', 4)
+    await put('parken', 10)
+    await assertFails(next(4, id('parken', 3)))
+    await assertFails(next(10, id('parken', 3)))
+  })
   it('achtet auf volle und abgesagte künftige Tage', async () => {
     await put('parken', 0, mine)
     await put('parken', 1, { people: { x: person('X Y.'), y: person('Y Y.') } })
@@ -357,9 +364,9 @@ describe('Admin', () => {
       await assertFails(setDoc(ref, shift('neu', 0, over)))
     await assertFails(setDoc(doc(admin(), 'tasks/x'), { title: '', note: '', seats: 1 }))
   })
-  it('setzt nur Codes mit mindestens 8 Zeichen', async () => {
-    await assertFails(setDoc(doc(admin(), 'secrets/access'), { code: 'kurz' }))
-    await assertSucceeds(setDoc(doc(admin(), 'secrets/access'), { code: 'lang-genug' }))
+  it('setzt nur Codes mit mindestens 12 Zeichen', async () => {
+    await assertFails(setDoc(doc(admin(), 'secrets/access'), { code: 'nur-elf-zei' }))
+    await assertSucceeds(setDoc(doc(admin(), 'secrets/access'), { code: 'lang-genug-1' }))
   })
 })
 
@@ -368,7 +375,7 @@ describe('Alles andere', () => {
     for (const db of [admin(), amina(), nobody()]) {
       await assertFails(getDoc(doc(db, 'irgendwas/x')))
       await assertFails(setDoc(doc(db, 'irgendwas/x'), { a: 1 }))
-      await assertFails(setDoc(doc(db, 'secrets/anderes'), { code: 'lang-genug' }))
+      await assertFails(setDoc(doc(db, 'secrets/anderes'), { code: 'lang-genug-1' }))
       await assertFails(setDoc(doc(db, 'shifts', id('parken'), 'unter/x'), { a: 1 }))
     }
   })

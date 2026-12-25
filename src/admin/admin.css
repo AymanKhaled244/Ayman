@@ -6,7 +6,7 @@
 .adm-top { background: var(--night); color: var(--on-night); }
 .adm-top .adm-wrap { display: flex; align-items: center; gap: 0.75rem; min-height: 4rem; padding-block: 0.5rem; }
 .adm-top img { border-radius: 50%; background: #fff; }
-.adm-top p { font-family: var(--head); font-weight: 600; line-height: 1.2; }
+.adm-top p { word-spacing: 0.1em; font-family: var(--head); font-weight: 600; line-height: 1.2; }
 .adm-top span { display: block; font: 400 0.9375rem/1.3 var(--body); color: var(--on-night-soft); }
 .adm-top a { margin-left: auto; padding-block: 0.625rem; color: var(--on-night); font-size: 1rem; text-align: right; }
 .adm-top a:focus-visible { outline-color: var(--dome); }
@@ -110,6 +110,7 @@
 .adm-skeleton div { height: 4.5rem; border-radius: var(--r); background: var(--sunken); animation: adm-breathe 1.6s ease-in-out infinite alternate; }
 @keyframes adm-breathe { to { opacity: 0.5; } }
 
+.adm-window summary { min-height: 2.75rem; padding-block: 0.625rem; color: var(--act); font-weight: 650; cursor: pointer; }
 .adm-toast { border: 0; width: min(30rem, calc(100% - 2rem)); top: auto; bottom: calc(5rem + env(safe-area-inset-bottom)); }
 .adm-toast:not(:popover-open) { display: none; }
 @media (min-width: 48rem) { .adm-toast { bottom: 1.5rem; } }

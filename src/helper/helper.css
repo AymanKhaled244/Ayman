@@ -16,6 +16,7 @@
 .skeleton-head { height: 21rem; }
 
 .arch { position: relative; width: min(100%, 25rem); margin: 0.75rem auto 0; }
+@media (max-width: 40rem) { .arch { width: min(100%, 18rem); } }
 .arch svg { display: block; width: 100%; overflow: visible; }
 .arch path { fill: none; stroke-linecap: round; }
 .arch-line { stroke: #2a5f58; stroke-width: 3; stroke-linecap: butt !important; }
@@ -35,8 +36,8 @@
 .offline { margin-top: 1rem; }
 main.wrap { padding-top: 1.25rem; }
 .lead { color: var(--soft); margin-bottom: 1.25rem; max-width: 60ch; }
-.summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; margin-bottom: 1rem; }
-.summary p { font: 600 1.375rem/1.2 var(--head); word-spacing: 0.14em; }
+.summary { margin-bottom: 0.875rem; font: 600 1.375rem/1.2 var(--head); word-spacing: 0.14em; }
+.share { margin-top: 1.25rem; }
 
 /* Aufgaben: ein durchgehendes Blatt mit Trennlinien */
 .rows { background: var(--surface); border-radius: 20px; box-shadow: var(--shade); overflow: clip; }

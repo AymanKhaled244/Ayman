@@ -1,6 +1,6 @@
 import { type FormEvent, useRef, useState } from 'react'
 import {
-  addAdmin, deleteNames, loadAllShifts, loadShifts, logout, readCode, removeAdmin, restoreBackup, saveCode, suggestCode, textOf, watchTeam,
+  CODE_MIN, addAdmin, deleteNames, loadAllShifts, loadShifts, logout, readCode, removeAdmin, restoreBackup, saveCode, suggestCode, textOf, watchTeam,
 } from '../lib/admin-api'
 import { type Backup, csv, parseBackup, serializeBackup } from '../lib/export'
 import { normalizeCode } from '../lib/helper-api'
@@ -22,7 +22,7 @@ function Code() {
   const [ask, setAsk] = useState(false)
   useWatch(async () => { readCode().then(setCode, (e) => setError(textOf(e))); return () => {} }, [])
   const clean = normalizeCode(next ?? '')
-  const short = next !== null && clean.length < 8
+  const short = next !== null && clean.length < CODE_MIN
 
   return (
     <section>
@@ -35,7 +35,7 @@ function Code() {
         </div>
       </> : (
         <form className="adm-form" onSubmit={(e) => { e.preventDefault(); if (!short) setAsk(true) }}>
-          <Field label="Neuer Vereinscode" hint="Mindestens 8 Zeichen. Groß und klein ist egal." wrong={short ? 'Der Code braucht mindestens 8 Zeichen.' : undefined}>
+          <Field label="Neuer Vereinscode" hint="Mindestens 12 Zeichen. Nimm am besten den Vorschlag, der ist schwer zu erraten. Groß und klein ist egal." wrong={short ? 'Der Code braucht mindestens 12 Zeichen.' : undefined}>
             {(id, d) => <input id={id} aria-describedby={d} aria-invalid={short} maxLength={60} autoComplete="off" autoCapitalize="none" spellCheck={false} value={next} onChange={(e) => setNext(e.target.value)} />}
           </Field>
           <div className="actions">
