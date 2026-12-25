@@ -95,7 +95,8 @@ test('Alle Zustände stehen als Text da', async ({ browser }) => {
   await expect(task(p, 'Voll')).toContainText('Voll besetzt')
   await expect(task(p, 'Zu')).toContainText('Geschlossen, 2 fehlen')
   await expect(task(p, 'Vorbei')).toContainText('Vorbei')
-  await expect(task(p, 'Später')).toContainText('öffnet um')
+  // Ab 23 Uhr liegt die Öffnung am nächsten Tag, dann steht das Datum dabei.
+  await expect(task(p, 'Später')).toContainText(/öffnet (am .+ )?um \d\d:\d\d Uhr/)
   await expect(task(p, 'Abgesagt')).toContainText('Fällt')
   await expect(task(p, 'Ordner')).toContainText('Ali R.')
   await expect(p.getByText('<img src=x onerror=alert(1)>')).toBeVisible()

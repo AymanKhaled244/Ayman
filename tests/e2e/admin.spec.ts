@@ -175,7 +175,8 @@ test('Tag: Person eintragen, Chef festlegen, Aufgabe absagen, Text für WhatsApp
   await page.getByLabel('Nachname, 1. Buchstabe').fill('ö')
   await page.getByRole('dialog').getByRole('button', { name: 'Eintragen' }).click()
   await expect(task(h, 'Video')).toContainText('Jürgen Ö.')
-  await expect(task(h, 'Video')).toContainText('Voll besetzt')
+  // Vor Asr "Voll besetzt", danach "Geschlossen, voll besetzt"
+  await expect(task(h, 'Video')).toContainText(/(Voll|Geschlossen, voll) besetzt/)
 
   await page.getByRole('button', { name: 'Chef festlegen' }).click()
   await page.getByLabel('Chef: Vorname', { exact: true }).fill('Ali')

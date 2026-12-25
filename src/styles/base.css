@@ -18,65 +18,70 @@
   font-display: swap;
 }
 
-/* Farben aus dem Logo: Ring #0b8a7c, Kuppel #12c6b2, Bandende #06302c. Bernstein = Laternenlicht, nur für "hier fehlt jemand". */
+/* Farben der Vereinsseite vereinderzukunft.de: Petrol, Türkis, cremeweißes Papier. Gold heißt nur: hier fehlt jemand. */
 :root {
   color-scheme: light;
-  --night: #06302c;
-  --night-2: #0a423c;
-  --on-night: #f0f8f6;
-  --on-night-soft: #a9cdc7;
-  --dome: #2fd3c0;
-  --bg: #f1f6f4;
+  --night: #082d2b;
+  --night-2: #0b3c39;
+  --night-line: #3f7f78;
+  --sky: radial-gradient(circle at 88% 0, rgb(114 212 198 / 0.12), transparent 24rem), linear-gradient(135deg, #073230, #0b3c39 45%, #0e514c);
+  --on-night: #ffffff;
+  --on-night-soft: #bfe6db;
+  --dome: #2fc3b5;
+  --lamp: #f3d795;
+  --bg: #fbfaf4;
   --surface: #ffffff;
-  --sunken: #e4eeeb;
-  --ink: #0a2522;
-  --soft: #43605b;
-  --line: #c9dbd6;
-  --edge: #6d8a85;
-  --act: #0a766a;
-  --act-hover: #075f55;
+  --sunken: #edf5f1;
+  --ink: #10201d;
+  --soft: #52625d;
+  --line: #dfe6df;
+  --edge: #768a84;
+  --act: #0f726d;
+  --act-hover: #0b5652;
   --on-act: #ffffff;
-  --need: #7a4300;
-  --need-bg: #ffe9c4;
-  --need-line: #d9912b;
+  --need: #6d4a0c;
+  --need-bg: #f8edd3;
+  --need-line: #c19a4e;
+  --free: #f6e6c0;
   --bad: #a1241a;
   --bad-bg: #fde8e5;
-  --focus: #0a766a;
-  --shade: 0 10px 28px -14px rgb(6 48 44 / 0.35);
+  --focus: #0f726d;
+  --paper: #ffffff;
+  --scrim: rgb(6 31 30 / 0.62);
+  --shade: 0 18px 48px -18px rgb(8 45 43 / 0.28);
+  --lift: 0 14px 40px -22px rgb(8 45 43 / 0.3);
   --head: 'Reem Kufi', 'Atkinson', system-ui, sans-serif;
   --body: 'Atkinson', system-ui, sans-serif;
-  --r: 10px;
-  --lamp: #ffd98a;
+  --r: 16px;
+  --panel: 22px;
+  --pill: 1.625rem;
   --out: cubic-bezier(0.23, 1, 0.32, 1);
   --drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  --night-line: #3a7169;
-  --free: #ffe9c4;
-  --paper: #ffffff;
-  --scrim: rgb(3 22 20 / 0.6);
   --page: 46rem;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --night: #041c1a;
-  --night-2: #07302c;
-  --bg: #071b19;
-  --surface: #0d2826;
-  --sunken: #143633;
-  --ink: #e8f3f0;
-  --soft: #a5c2bd;
-  --line: #23443f;
-  --edge: #6f918b;
-  --act: #2cc7b5;
-  --act-hover: #56dccc;
-  --on-act: #03211e;
-  --need: #ffd08a;
-  --need-bg: #3a2a0d;
-  --need-line: #c98a2e;
+  --night: #061f1e;
+  --sky: radial-gradient(circle at 88% 0, rgb(114 212 198 / 0.12), transparent 24rem), linear-gradient(135deg, #061f1e, #082d2b 55%, #0b3c39);
+  --bg: #061f1e;
+  --surface: #0a2c2a;
+  --sunken: #11403c;
+  --ink: #edf5f1;
+  --soft: #a9c9c2;
+  --line: #1d4844;
+  --edge: #6f9a93;
+  --act: #2fc3b5;
+  --act-hover: #72d4c6;
+  --on-act: #05201e;
+  --need: #f3d795;
+  --need-bg: #37301a;
+  --need-line: #d3b06d;
+  --free: #7d6636;
   --bad: #ffb0a6;
   --bad-bg: #40191a;
-  --focus: #56dccc;
-  --shade: 0 10px 28px -14px rgb(0 0 0 / 0.7);
-  --free: #8a6424;
+  --focus: #72d4c6;
+  --shade: 0 18px 48px -18px rgb(0 0 0 / 0.7);
+  --lift: none;
 }
 
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
@@ -104,7 +109,7 @@ time, dd { font-variant-numeric: tabular-nums; }
 /* Knöpfe: .btn (Hauptaktion), .btn.quiet (daneben), .btn.bad (löschen), .link (im Text) */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 3rem; padding: 0.5rem 1.25rem;
-  border: 1.5px solid transparent; border-radius: var(--r); background: var(--act); color: var(--on-act);
+  border: 1.5px solid transparent; border-radius: var(--pill); background: var(--act); color: var(--on-act);
   font-weight: 650; text-decoration: none; cursor: pointer; transition: background-color 0.18s ease-out, scale 0.14s var(--out);
 }
 .btn:active { scale: 0.97; }
@@ -146,7 +151,7 @@ input[type='checkbox'], input[type='radio'] { width: 1.5rem; height: 1.5rem; mar
 /* Dialog: am Handy unten angedockt, in Daumennähe */
 dialog.sheet {
   width: min(30rem, 100%); max-width: none; max-height: 92dvh; overflow: auto; overscroll-behavior: contain; margin: auto auto 0; padding: 0;
-  border: 0; border-radius: 18px 18px 0 0; background: var(--surface); color: var(--ink);
+  border: 0; border-radius: 28px 28px 0 0; background: var(--surface); color: var(--ink);
 }
 dialog.sheet::backdrop { background: var(--scrim); }
 dialog.sheet[open] { animation: rise 0.38s var(--drawer); }
@@ -155,7 +160,7 @@ dialog.sheet[open] { animation: rise 0.38s var(--drawer); }
 .sheet .actions { display: grid; gap: 0.625rem; margin-top: 0.25rem; }
 @keyframes rise { from { translate: 0 100%; } }
 @keyframes settle { from { translate: 0 0.75rem; opacity: 0; } }
-@media (min-width: 40rem) { dialog.sheet { margin: auto; border-radius: 18px; } dialog.sheet[open] { animation: settle 0.24s var(--out); } .sheet > .stack { padding: 1.75rem; } }
+@media (min-width: 40rem) { dialog.sheet { margin: auto; border-radius: 28px; } dialog.sheet[open] { animation: settle 0.24s var(--out); } .sheet > .stack { padding: 1.75rem; } }
 
 .toast {
   position: fixed; inset: auto 1rem calc(1rem + env(safe-area-inset-bottom)); z-index: 10; max-width: 30rem; margin-inline: auto;

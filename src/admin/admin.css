@@ -3,8 +3,8 @@
 .adm-wrap { width: 100%; max-width: 52rem; margin-inline: auto; padding-inline: 1.125rem; }
 .adm h1 { font-size: 1.75rem; }
 
-.adm-top { position: relative; isolation: isolate; background: var(--night); color: var(--on-night); }
-.adm-top::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url('../assets/muster.svg') 50% 0 / 60px; opacity: 0.17; }
+.adm-top { position: relative; isolation: isolate; background: var(--sky); color: var(--on-night); }
+.adm-top::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url('../assets/muster.svg') 50% 0 / 60px; opacity: 0.13; }
 .adm-top .adm-wrap { display: flex; align-items: center; gap: 0.75rem; min-height: 4rem; padding-block: 0.5rem; }
 .adm-top img { border-radius: 50%; background: var(--paper); }
 .adm-top p { word-spacing: 0.1em; font-family: var(--head); font-weight: 600; line-height: 1.2; }
@@ -47,13 +47,14 @@
 .adm-group { font-size: 1.25rem; margin-top: 0.75rem; padding-bottom: 0.625rem; }
 .adm-empty { display: grid; gap: 0.5rem; padding-block: 2rem; }
 
-.adm-rows > li { display: grid; gap: 0.375rem; padding-block: 1.125rem; border-top: 1px solid var(--line); }
-.adm-rows > li:last-child { border-bottom: 1px solid var(--line); }
+.adm-rows { margin-inline: -0.375rem; overflow: clip; border: 1px solid var(--line); border-radius: var(--panel); background: var(--surface); box-shadow: var(--lift); --here: var(--surface); }
+.adm-rows > li { display: grid; gap: 0.375rem; padding: 1.125rem 1rem; }
+.adm-rows > li + li { border-top: 1px solid var(--line); }
 .adm-rows.tight > li { padding-block: 0; }
 .adm-row-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .adm-meta { color: var(--soft); font-size: 1rem; }
-.adm-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.125rem; margin-top: 0.375rem; }
-.adm-row-actions .btn { padding-inline: 0.875rem; }
+.adm-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.875rem; margin-top: 0.375rem; }
+.adm-row-actions .btn { padding-inline: 0.75rem 0.875rem; }
 .adm-row-seats { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.5rem; }
 .adm-tag { display: inline-flex; align-items: center; gap: 0.375rem; flex: none; font-size: 1rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 .adm-tag.need { color: var(--need); }
@@ -75,6 +76,8 @@
 .adm-task > .adm-move { grid-area: move; }
 .adm-task > .adm-row-actions { grid-area: do; }
 @media (min-width: 48rem) {
+  .adm-rows { margin-inline: 0; }
+  .adm-rows > li { padding-inline: 1.5rem; }
   .adm-daypick input { flex: 0 1 12rem; }
   .adm-daypick .share { flex: none; margin-left: auto; }
   .adm-task { grid-template: 'text do move' / 1fr auto auto; align-items: center; column-gap: 1.25rem; }
@@ -88,8 +91,8 @@
 .adm-jump { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 0.75rem; width: 100%; min-height: 4rem; padding: 0.5rem 0; border: 0; background: none; text-align: left; cursor: pointer; }
 .adm-jump:hover b { text-decoration: underline; text-underline-offset: 0.2em; }
 .adm-jump small { display: block; font-size: 1rem; color: var(--soft); }
-.adm-switch { display: grid; grid-template-columns: 1fr 1fr; padding: 0.25rem; border-radius: var(--r); background: var(--sunken); width: 100%; max-width: 24rem; }
-.adm-switch button { min-height: 2.75rem; border: 0; border-radius: var(--r); background: none; font-weight: 650; cursor: pointer; }
+.adm-switch { display: grid; grid-template-columns: 1fr 1fr; padding: 0.25rem; border-radius: 1.75rem; background: var(--sunken); width: 100%; max-width: 24rem; }
+.adm-switch button { min-height: 2.75rem; border: 0; border-radius: var(--pill); background: none; font-weight: 650; cursor: pointer; }
 .adm-switch button[aria-pressed='true'] { background: var(--act); color: var(--on-act); }
 .adm-savebar { position: sticky; bottom: calc(4.5rem + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; gap: 0.625rem; padding: 0.75rem; border-radius: var(--r); background: var(--surface); box-shadow: var(--shade); border: 1px solid var(--line); }
 @media (min-width: 48rem) { .adm-savebar { bottom: 1rem; } }
