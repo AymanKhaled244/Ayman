@@ -1,0 +1,3 @@
+Quelle: https://github.com/tt-a1i/archify
+Commit: f12ba73ab145b6461fd81f23adfa4c603d2d16f8
+Heruntergeladen: 2026-12-25

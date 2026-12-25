@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Allows every call. A session that loaded /autoplan before 2.0.0 still runs this
+# hook on each Read and Agent call, and refuses them all when the file is missing.
+exit 0

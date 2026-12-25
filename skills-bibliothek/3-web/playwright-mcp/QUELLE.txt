@@ -1,0 +1,3 @@
+Quelle: https://github.com/microsoft/playwright-mcp
+Commit: 5c51bcf7ed3e6125c0980dffa02faf5257677779
+Heruntergeladen: 2026-12-25

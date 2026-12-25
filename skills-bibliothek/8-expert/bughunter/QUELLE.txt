@@ -1,0 +1,3 @@
+Quelle: https://github.com/elementalsouls/Claude-BugHunter
+Commit: 09c9e52071ce32380b81dbacc534b80b51c50fec
+Heruntergeladen: 2026-12-25

@@ -1,0 +1,3 @@
+Quelle: https://github.com/zhouxiaoka/autoclip
+Commit: 100b5a175fbc42b214023a9ffa3df6ab3a68d733
+Heruntergeladen: 2026-12-25

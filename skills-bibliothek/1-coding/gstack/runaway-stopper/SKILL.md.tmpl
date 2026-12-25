@@ -1,0 +1,62 @@
+---
+name: runaway-stopper
+preamble-tier: 1
+version: 2.0.0
+description: |
+  See where a Capy crew's money goes without landing work, in dollars, and fix the
+  cause. Use for "are we burning money", "find runaway threads" or "stop runaway
+  jobs". (gstack)
+codex_default_prompt: "Use $runaway-stopper to run this crew's money check, name the waste in dollars, and fix its cause without cutting off running work."
+triggers:
+  - are we burning money
+  - find runaway threads
+  - stop runaway jobs
+  - why is the crew so expensive
+allowed-tools:
+  - Bash
+  - Read
+---
+
+{{PREAMBLE}}
+
+# /runaway-stopper: notice waste, stop new starts, fix the cause
+
+Needs Capy's thread tools; without them, say so and stop. The check is `runaway-stopper/check.js`, one program with no
+model calls. `/captain` runs it before every worker start. The first start also creates "Hourly money check", a small
+thread on a cheap model that runs it once an hour while workers run, so there is nothing to set up.
+
+## What it looks at
+
+Each counts only when a quarter of the owner's daily limit went out in six hours:
+
+- **Finished changes pile up:** more than 10 wait, and the number grew.
+- **Changes are tested again and again:** 30 or more repeated test runs, and over 10 for each change that landed.
+- **Long conversations are stored again:** that alone took the quarter, in threads that did little else.
+
+The Captain gets one message when it begins: the dollars, the threads, the way out. Still so an hour later, no new worker
+starts until it's better, and the owner hears it once, from the hourly thread. The owner also hears, once a day, when the
+limit is used up while workers still run. If nothing landed for that money, the next worker start says so in one line.
+Otherwise the check is silent.
+
+- **It judges waste, never effort.** Review rounds, tokens and a thread's age have no limit here, and none may be added.
+- **It compares with the owner's limit,** never with last week: spending that climbs step by step always looks normal.
+- **It never cuts off running work,** and it can't stop a thread somebody starts without the `/captain` program: Capy has
+  no hook for that.
+- What it can't read about threads or changes never stops a start. Spending it can't read does.
+
+## When it fires
+
+To look without starting anything, run `/captain`'s "Start a worker" program with `{ dir: DIR }` as the last argument.
+
+1. **Changes pile up or are tested again and again:** start nothing new, test the waiting ones together in one run, and land
+   each on the run it has when nothing new touches its files. Close what was replaced.
+2. **Conversations are stored again:** end the turn and let the result wake the thread, send no message that needs nothing,
+   and give new work to a fresh thread with a short brief.
+3. **Nothing lands:** ask which threads are furthest from landing. They save their work and stop at the next safe point.
+
+Never stop a thread in the middle of a merge, a release or a write, and never archive one with an open pull request.
+A failed run is a lead: find out whether the product, the test, the premise or the evidence was wrong before anything
+runs again, and never rerun it unchanged.
+
+**Turn the hourly check off:** archive its thread and set `"watch": "off"` in the Captain Drive's `daily-limit.json`. The
+check before a start stays, because it also keeps the daily limit.

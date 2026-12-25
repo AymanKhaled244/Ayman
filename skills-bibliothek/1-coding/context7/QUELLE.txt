@@ -1,0 +1,3 @@
+Quelle: https://github.com/upstash/context7
+Commit: 65169f9a5c27a3c06b63140202c36fc8a159012c
+Heruntergeladen: 2026-12-25

@@ -1,0 +1,3 @@
+Quelle: https://github.com/thedotmack/claude-mem
+Commit: dc9a64827c64ea9f9a912057445b31485ae1da64
+Heruntergeladen: 2026-12-25

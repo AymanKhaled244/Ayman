@@ -1,0 +1,3 @@
+Quelle: https://github.com/garrytan/gstack
+Commit: ab586066f7d5bbad440d78f3e0c02d6b455def2e
+Heruntergeladen: 2026-12-25

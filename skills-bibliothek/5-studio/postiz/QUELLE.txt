@@ -1,0 +1,3 @@
+Quelle: https://github.com/gitroomhq/postiz-agent
+Commit: b6e9573bae1eaf36361a122b80730a6170477b9c
+Heruntergeladen: 2026-12-25

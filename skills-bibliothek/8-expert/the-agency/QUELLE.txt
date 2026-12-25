@@ -1,0 +1,3 @@
+Quelle: https://github.com/msitarzewski/agency-agents
+Commit: 20fd2f1b9838dca07b0946d2665d101e43c1a465
+Heruntergeladen: 2026-12-25

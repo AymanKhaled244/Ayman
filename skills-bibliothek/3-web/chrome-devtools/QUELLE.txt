@@ -1,0 +1,3 @@
+Quelle: https://github.com/ChromeDevTools/chrome-devtools-mcp
+Commit: 264c4c889c22aea63ea6f0b068f6f547ca756e43
+Heruntergeladen: 2026-12-25

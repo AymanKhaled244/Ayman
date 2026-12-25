@@ -1,0 +1,3 @@
+Quelle: https://github.com/VoltAgent/awesome-claude-code-subagents
+Commit: bb1ae62123a2025aa66124393cca74157f5e15ac
+Heruntergeladen: 2026-12-25

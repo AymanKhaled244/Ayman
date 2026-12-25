@@ -1,0 +1,3 @@
+Quelle: https://github.com/AgriciDaniel/claude-seo
+Commit: 63e1a5905c709e2149f0143d6c29b67892baa140
+Heruntergeladen: 2026-12-25

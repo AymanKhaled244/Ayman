@@ -1,0 +1,3 @@
+Quelle: https://github.com/czlonkowski/n8n-mcp
+Commit: b633d400451723bcf6a14b2e95122b60fd51c522
+Heruntergeladen: 2026-12-25

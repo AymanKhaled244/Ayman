@@ -1,0 +1,3 @@
+Quelle: https://github.com/HKUDS/CLI-Anything
+Commit: 34f519533bc175d2fe287ab8316b0dd99bb9cc43
+Heruntergeladen: 2026-12-25

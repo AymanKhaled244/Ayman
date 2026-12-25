@@ -1,0 +1,3 @@
+Quelle: https://github.com/twentyhq/twenty
+Commit: 9ab8882d93095a514a430b5631cc20a08ea855fc
+Heruntergeladen: 2026-12-25

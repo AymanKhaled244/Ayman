@@ -1,0 +1,3 @@
+Quelle: https://github.com/backnotprop/plannotator
+Commit: 1f2fe60b6f9e828e867d1de1562bf20c32f5a766
+Heruntergeladen: 2026-12-25

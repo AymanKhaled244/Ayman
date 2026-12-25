@@ -1,0 +1,3 @@
+Quelle: https://github.com/pbakaus/impeccable
+Commit: dfc1d237aa85aace4f0a0b5d3dfd14a41626803a
+Heruntergeladen: 2026-12-25

@@ -1,0 +1,3 @@
+Quelle: https://github.com/browser-use/browser-use
+Commit: 68dd14f0b5203a086dac0f50acee6b3322e4bd7f
+Heruntergeladen: 2026-12-25

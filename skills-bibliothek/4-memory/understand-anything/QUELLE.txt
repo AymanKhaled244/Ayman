@@ -1,0 +1,3 @@
+Quelle: https://github.com/KnowifyLab/Understand-Anything
+Commit: 865ea118445ac0455f96ad2b2af037663e428c1b
+Heruntergeladen: 2026-12-25
