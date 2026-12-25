@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BackupError, csv, dayPlanText, parseBackup, serializeBackup } from '../../src/lib/export'
+import { askText, BackupError, csv, dayPlanText, parseBackup, serializeBackup } from '../../src/lib/export'
 import { DEFAULT_PRAYER } from '../../src/lib/prayer'
 import { DEFAULT_CLOSES, DEFAULT_OPENS, buildShift } from '../../src/lib/schedule'
 import type { AppConfig, Shift, Task } from '../../src/lib/types'
@@ -19,7 +19,7 @@ describe('Tagesplan für WhatsApp', () => {
   it('nennt Zeit, Namen in der Reihenfolge der Eintragung und freie Plätze', () => {
     const s = shift({}, { people: { b: { name: 'Yusuf B.', at: at('2027-02-08T09:00:00Z') }, a: { name: 'Amina K.', at: at('2027-02-08T08:00:00Z') } } })
     expect(dayPlanText([s], '2027-02-08')).toBe(
-      '*Helferplan für Montag, 8.\u00a0Februar*\n\n*Essen* (18:00 bis 19:30 Uhr)\nAmina K., Yusuf B.\nNoch 1 Platz frei',
+      'السلام عليكم ورحمة الله تعالى وبركاته\n\n*Helferplan für Montag, 8.\u00a0Februar*\n\n*Essen* (18:00 bis 19:30 Uhr)\nAmina K., Yusuf B.\nNoch 1 Platz frei',
     )
   })
   it('zeigt Chef, Hinweis, fehlende Uhrzeit, Absage und nur den gewählten Tag', () => {
@@ -38,6 +38,10 @@ describe('Tagesplan für WhatsApp', () => {
     expect(dayPlanText([s], '2027-02-08')).toContain('*Essen* (Ganzer Tag)')
     expect(csv([s])).toContain(';Essen;Ganzer Tag;;')
     expect(parseBackup(serializeBackup({ config: cfg, tasks: [], shifts: [s] })).shifts).toEqual([s])
+  })
+  it('ruft mit Salam nach Helfern, ohne Namen', () => {
+    const s = shift({}, { people: { a: { name: 'Amina K.', at: at('2027-02-08T08:00:00Z') } }, closesAt: at('2027-02-08T14:05:00Z') })
+    expect(askText([s], 'https://x.example')).toBe('السلام عليكم ورحمة الله تعالى وبركاته\n\nFür heute suchen wir noch Helfer:\n• Essen: noch 2\n\nEintragen bis 15:05 Uhr: https://x.example')
   })
   it('meldet einen leeren Tag', () => {
     expect(dayPlanText([], '2027-02-08')).toContain('keine Aufgaben')

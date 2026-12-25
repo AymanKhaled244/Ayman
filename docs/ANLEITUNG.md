@@ -143,7 +143,7 @@ Hat jemand den Code geändert, startest du dieselbe Zeile aus Schritt 2 noch ein
 
 **Namen löschen sich nicht von allein.** Dafür bräuchte die Seite einen kostenpflichtigen Dienst. Ein Admin löscht sie nach dem Ramadan von Hand. In Firebase bleiben danach zufällige Gerätekennungen ohne Namen übrig. Du findest sie unter **Authentication > Nutzer**.
 
-**Uhrzeiten der Aufgaben.** Parken und Ordner beginnen zu Isha, Staubsaugen kommt nach Isha, Video und Aufpasser laufen den ganzen Tag. Bei Essen steht noch "Uhrzeit folgt". Ändern kannst du alles unter **Aufgaben**.
+**Uhrzeiten der Aufgaben.** Essen beginnt zum Iftar (Maghrib), Parken und Ordner zu Isha, Staubsaugen kommt nach Isha, Video und Aufpasser laufen den ganzen Tag. Ändern kannst du alles unter **Aufgaben**.
 
 **Gebetszeiten.** Die Seite berechnet sie selbst. Für Ramadan 2027 weichen sie höchstens 2 Minuten vom Mawaqit-Kalender der Moschee ab. Prüfe sie in jedem Jahr neu.
 

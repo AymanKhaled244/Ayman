@@ -9,6 +9,15 @@ export function timeRange(s: Pick<Shift, 'timeText' | 'startAt' | 'endAt'>): str
 
 export const seatsLeft = (n: number) => (n === 1 ? 'Noch 1 Platz frei' : `Noch ${n} Plätze frei`)
 
+/** As-salāmu ʿalaikum wa-raḥmatu llāhi taʿālā wa-barakātuh. Steht allein in der ersten Zeile, damit die Schreibrichtung stimmt. */
+export const SALAM = 'السلام عليكم ورحمة الله تعالى وبركاته'
+
+/** Aufruf an die Gruppe: nur Aufgaben und Zahlen, keine Namen. */
+export function askText(open: Shift[], link: string): string {
+  const until = new Date(Math.max(...open.map((s) => s.closesAt.getTime())))
+  return `${SALAM}\n\nFür heute suchen wir noch Helfer:\n${open.map((s) => `• ${s.title}: noch ${free(s)}`).join('\n')}\n\nEintragen bis ${clock(until)} Uhr: ${link}`
+}
+
 /** Tagesplan zum Einfügen in WhatsApp. Sternchen macht WhatsApp fett. */
 export function dayPlanText(shifts: Shift[], date: string): string {
   const day = shifts.filter((s) => s.date === date).sort((a, b) => a.order - b.order)
@@ -22,7 +31,7 @@ export function dayPlanText(shifts: Shift[], date: string): string {
     lines.push(free(s) ? seatsLeft(free(s)) : 'Voll besetzt')
     return lines.join('\n')
   })
-  return [`*Helferplan für ${longDate(date)}*`, ...(blocks.length ? blocks : ['Für diesen Tag gibt es keine Aufgaben.'])].join('\n\n')
+  return [SALAM, `*Helferplan für ${longDate(date)}*`, ...(blocks.length ? blocks : ['Für diesen Tag gibt es keine Aufgaben.'])].join('\n\n')
 }
 
 /** Excel führt Zellen aus, die wie Formeln anfangen. Ein Hochkomma davor macht sie zu Text. */

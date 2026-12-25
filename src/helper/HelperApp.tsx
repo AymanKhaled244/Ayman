@@ -12,7 +12,7 @@ import { Gate } from './Gate'
 import { SeriesSheet } from './SeriesSheet'
 import { SettingsSheet } from './SettingsSheet'
 import { ShiftRow } from './ShiftRow'
-import { timeRange } from '../lib/export'
+import { askText, timeRange } from '../lib/export'
 import './helper.css'
 
 type Tab = 'heute' | 'woche' | 'meine'
@@ -214,13 +214,10 @@ function Summary({ shifts, now }: { shifts: Shift[]; now: Date }) {
   return <p className="summary">{gap === 0 ? 'Heute sind alle Plätze besetzt.' : gap === 1 ? 'Heute fehlt noch 1 Helfer.' : `Heute fehlen noch ${gap} Helfer.`}</p>
 }
 
-/** Nur Aufgaben und Zahlen, keine Namen. */
 function Share({ shifts, now }: { shifts: Shift[]; now: Date }) {
   const open = shifts.filter((s) => shiftState(s, now) === 'open')
   if (!open.length) return null
-  const until = new Date(Math.max(...open.map((s) => s.closesAt.getTime())))
-  const text = `Assalamu alaikum, für heute suchen wir noch Helfer:\n${open.map((s) => `• ${s.title}: noch ${free(s)}`).join('\n')}\n\nEintragen bis ${clock(until)} Uhr: ${location.origin}`
-  return <p className="share"><a className="btn quiet" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer"><Icon name="share" />In WhatsApp teilen</a></p>
+  return <p className="share"><a className="btn quiet" href={`https://wa.me/?text=${encodeURIComponent(askText(open, location.origin))}`} target="_blank" rel="noopener noreferrer"><Icon name="share" />In WhatsApp teilen</a></p>
 }
 
 function NoDay({ config, today }: { config: AppConfig | null | undefined; today: string }) {

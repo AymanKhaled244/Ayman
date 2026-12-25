@@ -335,12 +335,13 @@ export function suggestCode(): string {
 }
 
 const ISHA: TimeRef = { kind: 'prayer', prayer: 'isha', offset: 0 }
+const IFTAR: TimeRef = { kind: 'prayer', prayer: 'maghrib', offset: 0 }
 const ALL_DAY: TimeRef = { kind: 'text', text: 'Ganzer Tag' }
 
 const START: { id: string; title: string; seats: number; note?: string; hasLeads?: boolean; start?: TimeRef }[] = [
   { id: 'parken', title: 'Parken', seats: 2, start: ISHA },
   { id: 'ordner', title: 'Ordner', seats: 8, note: 'Einteilung vor Ort', hasLeads: true, start: ISHA },
-  { id: 'essen', title: 'Essen', seats: 6 },
+  { id: 'essen', title: 'Essen', seats: 6, start: IFTAR },
   { id: 'staubsaugen', title: 'Staubsaugen', seats: 2, start: { kind: 'text', text: 'Nach Isha' } },
   { id: 'video', title: 'Video', seats: 1, start: ALL_DAY },
   { id: 'aufpasser', title: 'Aufpasser', seats: 2, start: ALL_DAY },
