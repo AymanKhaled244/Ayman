@@ -69,6 +69,8 @@ export interface PrayerConfig {
 export interface AppConfig {
   seasonStart: string
   seasonEnd: string
+  /** Testbetrieb vor dem Ramadan: An diesen Tagen ist Eintragen rund um die Uhr offen. */
+  test?: { from: string; to: string }
   prayer: PrayerConfig
 }
 

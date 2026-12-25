@@ -1,6 +1,6 @@
 import { prayerTimes } from './prayer'
-import { addDays, berlin, dateKey } from './time'
-import type { PrayerConfig, Shift, ShiftState, Task, TimeRef } from './types'
+import { addDays, berlin, dateKey, eachDay } from './time'
+import type { AppConfig, PrayerConfig, Shift, ShiftState, Task, TimeRef } from './types'
 
 export const DEFAULT_OPENS: TimeRef = { kind: 'prayer', prayer: 'fajr', offset: 0 }
 export const DEFAULT_CLOSES: TimeRef = { kind: 'prayer', prayer: 'asr', offset: 0 }
@@ -50,6 +50,16 @@ export function buildShift(task: Task, date: string, cfg: PrayerConfig): ShiftTe
     opensAt: resolveRef(task.opens, date, cfg, startAt) ?? resolveRef(DEFAULT_OPENS, date, cfg)!,
     closesAt: resolveRef(task.closes, date, cfg, startAt) ?? resolveRef(DEFAULT_CLOSES, date, cfg)!,
   }
+}
+
+/** Tage im Testbetrieb. Der echte Zeitraum hat immer Vorrang. */
+export const testDays = ({ test, seasonStart, seasonEnd }: AppConfig) =>
+  test ? eachDay(test.from, test.to).filter((d) => d < seasonStart || d > seasonEnd) : []
+
+/** Wie buildShift, im Testbetrieb aber den ganzen Tag offen. */
+export function planDay(task: Task, date: string, cfg: AppConfig): ShiftTemplate {
+  const open: Partial<Task> = testDays(cfg).includes(date) ? { opens: { kind: 'clock', time: '00:00' }, closes: { kind: 'clock', time: '23:59' } } : {}
+  return buildShift({ ...task, ...open }, date, cfg.prayer)
 }
 
 function clockOf(d: Date) {

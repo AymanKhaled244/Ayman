@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_PRAYER, PRAYERS, prayerTimes } from '../../src/lib/prayer'
-import { DEFAULT_CLOSES, DEFAULT_OPENS, buildShift, free, overlaps, peopleList, resolveRef, shiftId, shiftState } from '../../src/lib/schedule'
+import { DEFAULT_CLOSES, DEFAULT_OPENS, buildShift, free, overlaps, peopleList, planDay, resolveRef, shiftId, shiftState } from '../../src/lib/schedule'
 import { berlin, clock, eachDay } from '../../src/lib/time'
 import type { Shift, Task } from '../../src/lib/types'
 
@@ -106,4 +106,14 @@ describe('overlaps', () => {
 it('peopleList sortiert nach Eintragung', () => {
   const s = shift({}, { people: { x: { name: 'Später S.', at: at('11:00') }, y: { name: 'Früh F.', at: at('10:00') }, z: { name: 'Gerade G.', at: null } } })
   expect(peopleList(s).map((p) => p.name)).toEqual(['Früh F.', 'Später S.', 'Gerade G.'])
+})
+
+describe('Testbetrieb', () => {
+  const cfg = { seasonStart: DAY, seasonEnd: '2027-03-09', prayer: DEFAULT_PRAYER, test: { from: '2027-01-10', to: '2027-02-08' } }
+  const window = (date: string, c = cfg) => { const s = planDay(task, date, c); return `${clock(s.opensAt)} ${clock(s.closesAt)}` }
+  it('öffnet Testtage rund um die Uhr, den Ramadan aber nie', () => {
+    expect(window('2027-01-10')).toBe('00:00 23:59')
+    expect(planDay(task, DAY, cfg)).toEqual(build())
+    expect(window('2027-01-09')).not.toBe('00:00 23:59')
+  })
 })

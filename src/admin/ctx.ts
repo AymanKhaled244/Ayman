@@ -21,7 +21,7 @@ export const useAdmin = () => useContext(Ctx)!
 
 /** Erster Tag, für den Planung noch etwas ändert: heute oder der Beginn des Ramadan. */
 export const firstDay = (cfg: AdminConfig, today = dateKey(new Date())) =>
-  today < cfg.seasonStart ? cfg.seasonStart : today
+  today < cfg.seasonStart && !(cfg.test && today <= cfg.test.to) ? cfg.seasonStart : today
 
 export interface Loaded { shifts: Shift[] | null; error: string }
 

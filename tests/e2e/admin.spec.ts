@@ -28,11 +28,11 @@ async function admin(browser: Browser) {
   await login(page)
   return page
 }
-async function office(browser: Browser) {
+async function office(browser: Browser, start = 0) {
   await wipe()
   const page = await admin(browser)
-  await page.getByLabel('Erster Fastentag').fill(today())
-  await page.getByLabel('Letzter Fastentag').fill(addDays(today(), 29))
+  await page.getByLabel('Erster Fastentag').fill(addDays(today(), start))
+  await page.getByLabel('Letzter Fastentag').fill(addDays(today(), start + 29))
   await page.getByLabel('Vereinscode').fill('Dattel Laterne 482')
   await page.getByRole('button', { name: 'Einrichten' }).click()
   await expect(page.getByRole('navigation', { name: 'Bereiche' })).toBeVisible({ timeout: 20000 })
@@ -93,6 +93,36 @@ test('Einrichten legt 180 Tagespläne an, erneutes Erzeugen und Verschieben lös
   await expect(page.getByText(/außerhalb des Zeitraums mit Einträgen habe ich behalten/)).toBeVisible()
   expect(await entries()).toHaveLength(4)
   expect(await all()).toHaveLength(175)
+})
+
+test('Testbetrieb: Helfer probieren alles aus, danach bleibt nur der Ramadan übrig', async ({ browser }) => {
+  test.setTimeout(60000)
+  const page = await office(browser, 30)
+  const h = await helper(browser, 'Amina', 'K')
+  await expect(h.getByRole('heading', { name: 'Bald geht es los' })).toBeVisible()
+  await nav(page, 'Zeitraum')
+  await page.getByRole('button', { name: 'Testbetrieb starten' }).click()
+  await expect(page.getByText('Der Testbetrieb läuft. Öffne')).toBeVisible()
+  expect(await all()).toHaveLength(180 + 48)
+
+  await expect(h.getByText('Testbetrieb: Probier ruhig alles aus')).toBeVisible()
+  for (const t of ['Parken', 'Ordner', 'Essen', 'Staubsaugen', 'Video', 'Aufpasser']) await expect(task(h, t).getByRole('button', { name: 'eintragen' })).toBeVisible()
+  await task(h, 'Video').getByRole('button', { name: 'eintragen' }).click()
+  await h.getByRole('button', { name: 'Nächste 7 Tage' }).click()
+  await expect(h.getByText(/Dein Platz bei Video ist fest/)).toBeVisible()
+
+  // Neues Erzeugen lässt Testtage und Einträge stehen
+  await page.getByRole('button', { name: 'Tage noch mal erzeugen' }).click()
+  await expect(page.getByText('Alle Tagespläne waren schon aktuell')).toBeVisible()
+  const entries = async () => (await all()).filter((s) => Object.keys(s.people).length).length
+  expect(await entries()).toBe(8)
+
+  await page.getByRole('button', { name: 'Testbetrieb beenden' }).click()
+  await page.getByRole('button', { name: 'Beenden und löschen' }).click()
+  await expect(h.getByRole('heading', { name: 'Bald geht es los' })).toBeVisible()
+  await expect(h.getByText('Testbetrieb: Probier')).toHaveCount(0)
+  expect(await all()).toHaveLength(180)
+  expect(await entries()).toBe(0)
 })
 
 test('Uhrzeit nach Gebet setzen: Helfer sehen sie sofort, Einträge bleiben', async ({ browser }) => {

@@ -116,3 +116,4 @@
 .adm-toast { border: 0; width: min(30rem, calc(100% - 2rem)); top: auto; bottom: calc(5rem + env(safe-area-inset-bottom)); }
 .adm-toast:not(:popover-open) { display: none; }
 @media (min-width: 48rem) { .adm-toast { bottom: 1.5rem; } }
+.adm-trial { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); display: grid; gap: 1rem; justify-items: start; }

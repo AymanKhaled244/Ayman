@@ -11,8 +11,8 @@ import { type Backup, BackupError } from './export'
 import { type Backend, backend, toShift } from './firebase'
 import { PROBLEM_TEXT, normalizeCode, problemOf } from './helper-api'
 import { DEFAULT_PRAYER } from './prayer'
-import { DEFAULT_CLOSES, DEFAULT_OPENS, type ShiftTemplate, buildShift, shiftId, taken } from './schedule'
-import { dateKey, eachDay } from './time'
+import { DEFAULT_CLOSES, DEFAULT_OPENS, SERIES_DAYS, type ShiftTemplate, planDay, shiftId, taken, testDays } from './schedule'
+import { addDays, dateKey, eachDay } from './time'
 import type { AppConfig, Shift, Task, TimeRef } from './types'
 
 /** Fehler mit fertigem Text für die Oberfläche. */
@@ -231,7 +231,7 @@ async function syncOnce(cfg: AppConfig, tasks: Task[], only?: string): Promise<S
   const col = collection(db, 'shifts')
   const snap = await getDocsFromServer(only ? query(col, where('taskId', '==', only)) : query(col, where('date', '>=', today)))
   const existing = new Map(snap.docs.map(toShift).filter((s) => s.date >= today).map((s) => [s.id, s]))
-  const days = eachDay(cfg.seasonStart > today ? cfg.seasonStart : today, cfg.seasonEnd)
+  const days = [...testDays(cfg).filter((d) => d >= today), ...eachDay(cfg.seasonStart > today ? cfg.seasonStart : today, cfg.seasonEnd)]
   const result: SyncResult = { created: 0, updated: 0, removed: 0, custom: 0, kept: [], over: [] }
   const missing: { id: string; data: ShiftTemplate }[] = []
   const updates: Write[] = []
@@ -240,7 +240,7 @@ async function syncOnce(cfg: AppConfig, tasks: Task[], only?: string): Promise<S
     if (only && task.id !== only) continue
     for (const date of days) {
       const id = shiftId(date, task.id)
-      const want = buildShift(task, date, cfg.prayer)
+      const want = planDay(task, date, cfg)
       const have = existing.get(id)
       existing.delete(id)
       if (!have) { missing.push({ id, data: want }); continue }
@@ -405,6 +405,7 @@ export async function deleteTask(taskId: string) {
 
 export async function saveConfig(cfg: AppConfig, tasks: Task[]): Promise<SyncResult> {
   const db = await online()
+  if (cfg.test && cfg.test.to >= cfg.seasonStart && cfg.test.from <= cfg.seasonEnd) throw new AdminError('In diesem Zeitraum läuft noch der Testbetrieb. Beende ihn zuerst.')
   await setDoc(doc(db, 'config', 'app'), { seasonStart: cfg.seasonStart, seasonEnd: cfg.seasonEnd, prayer: cfg.prayer }, { merge: true })
   return syncDays(cfg, tasks)
 }
@@ -446,7 +447,7 @@ export async function resetDay(s: Shift, task: Task, cfg: AppConfig) {
   const db = await online()
   await runTransaction(db, async (tx) => {
     const ref = doc(db, 'shifts', s.id)
-    const want = buildShift(task, s.date, cfg.prayer)
+    const want = planDay(task, s.date, cfg)
     want.seats = Math.max(want.seats, taken(toShift(await tx.get(ref))))
     tx.update(ref, { ...want, cancelled: false, custom: false, leadsCustom: false })
   })
@@ -492,6 +493,26 @@ export async function restoreBackup(b: Backup) {
     ...b.shifts.map(({ id, ...s }): Write => ({ ref: doc(db, 'shifts', id), data: s, mode: 'set' })),
     { ref: doc(db, 'config', 'app'), data: { ...b.config }, mode: 'set' },
   ])
+}
+
+/** Heute und die nächsten 7 Tage zum Ausprobieren, so weit reicht auch die Übernahme für Helfer. */
+export async function startTest(cfg: AppConfig, tasks: Task[]): Promise<SyncResult> {
+  const from = dateKey(new Date())
+  const test = { from, to: addDays(from, SERIES_DAYS) }
+  if (test.to >= cfg.seasonStart && from <= cfg.seasonEnd) throw new AdminError('Dafür ist der Ramadan zu nah. Der Testbetrieb geht nur, wenn noch mehr als eine Woche Zeit ist.')
+  await updateDoc(doc(await online(), 'config', 'app'), { test })
+  return syncDays({ ...cfg, test }, tasks)
+}
+
+/** Löscht die Testtage samt Einträgen. Der Ramadan selbst bleibt unberührt. */
+export async function endTest(cfg: AppConfig) {
+  const db = await online()
+  const days = testDays(cfg)
+  if (days.length) {
+    const snap = await getDocsFromServer(query(collection(db, 'shifts'), where('date', '>=', days[0]), where('date', '<=', days.at(-1))))
+    await writeAll(db, snap.docs.filter((d) => days.includes(d.data().date)).map((d): Write => ({ ref: d.ref, mode: 'delete' })))
+  }
+  await updateDoc(doc(db, 'config', 'app'), { test: deleteField() })
 }
 
 /** Namen aus vergangenen Tagen und die Geräteliste löschen. Kommende Tage bleiben, wie sie sind. */

@@ -23,6 +23,10 @@ Den Admin-Bereich öffnest du mit der Adresse der Seite und `/admin` dahinter. E
 
 Der Beginn verschiebt sich um einen Tag? Ändere den Zeitraum und erzeuge die Tage noch einmal. Einträge bleiben dabei erhalten. Tage, die du von Hand geändert hast, bleiben auch so.
 
+### Vorher ausprobieren
+
+Tippe unter **Zeitraum** auf **Testbetrieb starten**. Heute und die nächsten 7 Tage bekommen dann alle Aufgaben, und Eintragen geht den ganzen Tag statt nur bis Asr. Bist du fertig, tippe auf **Testbetrieb beenden**. Das löscht alle Test-Einträge, der Plan für den Ramadan bleibt.
+
 ### Uhrzeiten eintragen
 
 1. Öffne **Aufgaben** und wähle die Aufgabe.

@@ -137,6 +137,7 @@ function Plan({ member, onLocked }: { member: Member; onLocked: () => void }) {
       <DayHead today={today} now={now} shifts={todays} config={config ?? null} compact={tab !== 'heute'} title={tab === 'heute' ? longDate(today) : tab === 'woche' ? 'Die nächsten 7 Tage' : 'Meine Einsätze'} onSettings={() => setSettings(true)} />
       {!online && <div className="wrap"><p className="note need offline" role="status"><Icon name="offline" /><span>Du bist offline. Du siehst den letzten Stand, Eintragen geht erst wieder mit Internet.</span></p></div>}
       <main className="wrap">
+        {config?.test && today <= config.test.to && <p className="note need trial"><Icon name="alert" /><span>Testbetrieb: Probier ruhig alles aus. Diese Einträge löschen wir später.</span></p>}
         {failed && <p className="note bad" role="alert"><Icon name="alert" /><span>{PROBLEM_TEXT[failed]}</span></p>}
         {!data && !failed && <ul className="rows" aria-busy="true">{[0, 1, 2].map((i) => <li className="row skeleton" key={i}><span /><span /><span /></li>)}</ul>}
         {data && tab === 'heute' && (todays.length ? <><Summary shifts={todays} now={now} /><ul className="rows">{todays.map((s) => row(s))}</ul><Share shifts={todays} now={now} /></> : <NoDay config={config} today={today} />)}
