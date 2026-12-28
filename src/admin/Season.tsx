@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react'
-import { endTest, saveConfig, startTest, syncDays, syncText } from '../lib/admin-api'
+import { syncText } from '../lib/admin-api'
+import { CALENDAR_URL } from '../lib/mawaqit'
 import { DEFAULT_PRAYER, PRAYERS, PRAYER_LABEL, prayerTimes } from '../lib/prayer'
 import { clock, dateKey, eachDay, longDate, shortDate } from '../lib/time'
 import type { Prayer } from '../lib/types'
@@ -10,8 +11,8 @@ import { Bad, Confirm, Field } from './parts'
 
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0')
 
-export function SeasonTab() {
-  const { cfg, tasks, run, busy } = useAdmin()
+export function Season() {
+  const { cfg, tasks, office, run, busy } = useAdmin()
   const [from, setFrom] = useState(cfg.seasonStart)
   const [to, setTo] = useState(cfg.seasonEnd)
   const [adjust, setAdjust] = useState(cfg.prayer.adjust)
@@ -24,14 +25,13 @@ export function SeasonTab() {
   const save = (e: FormEvent) => {
     e.preventDefault()
     if (wrong) return
-    void run(async () => `Gespeichert. ${syncText(await saveConfig({ ...cfg, seasonStart: from, seasonEnd: to, prayer: { ...cfg.prayer, adjust } }, tasks))}`)
+    void run(async () => `Gespeichert. ${syncText(await office.saveConfig({ ...cfg, seasonStart: from, seasonEnd: to, prayer: { ...cfg.prayer, adjust } }, tasks))}`)
   }
 
   return (
-    <>
     <form className="adm-form" onSubmit={save}>
-      <h1>Zeitraum</h1>
       <section>
+        <h2>Zeitraum</h2>
         <p>Beim Speichern entsteht für jeden Tag ein Plan. Vorhandene Einträge bleiben, auch wenn du das Datum verschiebst.</p>
         <div className="adm-two">
           <Field label="Erster Fastentag">{(id) => <input id={id} type="date" required value={from} onChange={(e) => setFrom(e.target.value)} />}</Field>
@@ -43,7 +43,7 @@ export function SeasonTab() {
 
       <section>
         <h2>Gebetszeiten</h2>
-        <p>Die Zeiten kommen aus dem Mawaqit-Kalender der Moschee. Ändert er sich, korrigierst du sie hier in Minuten.</p>
+        <p>Die Zeiten kommen aus dem <a href={CALENDAR_URL} target="_blank" rel="noopener noreferrer">Mawaqit-Kalender der Moschee</a>, Stand Dezember 2026. Ändert er sich, korrigierst du sie hier in Minuten.</p>
         <table className="adm-prayers">
           <thead><tr><th scope="col">Gebet</th><th scope="col">Am {shortDate(day)}</th><th scope="col">Korrektur in Min.</th></tr></thead>
           <tbody>
@@ -67,30 +67,28 @@ export function SeasonTab() {
 
       <div className="actions">
         <button className="btn" disabled={busy || !!wrong || !dirty} aria-busy={busy}>{busy ? 'Pläne werden angelegt' : dirty ? 'Speichern und Tage erzeugen' : 'Alles gespeichert'}</button>
-        <button type="button" className="btn quiet" disabled={busy || dirty} onClick={() => run(async () => syncText(await syncDays(cfg, tasks)))}>Tage noch mal erzeugen</button>
+        <button type="button" className="btn quiet" disabled={busy || dirty} onClick={() => run(async () => syncText(await office.syncDays(cfg, tasks)))}>Tage noch mal erzeugen</button>
       </div>
     </form>
-    <Trial />
-    </>
   )
 }
 
-function Trial() {
-  const { cfg, tasks, run, busy } = useAdmin()
+export function Trial() {
+  const { cfg, tasks, office, run, busy } = useAdmin()
   const [ask, setAsk] = useState(false)
   return (
-    <section className="adm-trial">
+    <section>
       <h2>Testbetrieb</h2>
       {cfg.test ? <>
         <p className="note need"><Icon name="alert" /><span>Der Testbetrieb {cfg.test.to < dateKey(new Date()) ? 'ist abgelaufen' : 'läuft'}: {longDate(cfg.test.from)} bis {longDate(cfg.test.to)}.</span></p>
         <button className="btn bad" disabled={busy} onClick={() => setAsk(true)}>Testbetrieb beenden</button>
       </> : <>
-        <p>Probier den Plan vor dem Ramadan aus. Heute und die nächsten 7 Tage bekommen alle Aufgaben, und Eintragen geht den ganzen Tag. Helfer brauchen trotzdem den Vereinscode.</p>
-        <button className="btn quiet" disabled={busy} aria-busy={busy} onClick={() => run(async () => { await startTest(cfg, tasks); return 'Der Testbetrieb läuft. Öffne jetzt die Helferansicht.' })}>Testbetrieb starten</button>
+        <p>Probier den Plan vor dem Ramadan aus. Heute und die nächsten 7 Tage bekommen alle Aufgaben, und Eintragen geht den ganzen Tag.</p>
+        <button className="btn quiet" disabled={busy} aria-busy={busy} onClick={() => run(async () => { await office.startTest(cfg, tasks); return 'Der Testbetrieb läuft. Öffne jetzt die Helferansicht.' })}>Testbetrieb starten</button>
       </>}
       {ask && cfg.test && (
         <Confirm title="Testbetrieb beenden?" action="Beenden und löschen" busy={busy} onClose={() => setAsk(false)} onYes={async () => {
-          if (await run(async () => { await endTest(cfg); return 'Der Testbetrieb ist beendet, die Test-Einträge sind gelöscht.' })) setAsk(false)
+          if (await run(async () => { await office.endTest(cfg); return 'Der Testbetrieb ist beendet, die Test-Einträge sind gelöscht.' })) setAsk(false)
         }}>
           <p>Du löschst alle Einträge vom {longDate(cfg.test.from)} bis {longDate(cfg.test.to)}. Der Plan für den Ramadan bleibt.</p>
         </Confirm>

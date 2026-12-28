@@ -1,14 +1,18 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import { type AdminConfig, watchAdminShifts } from '../lib/admin-api'
+import type { AdminConfig, Office } from '../lib/admin-api'
 import { dateKey } from '../lib/time'
-import type { Shift, Task } from '../lib/types'
+import { useWatch } from '../ui/hooks'
+import type { Message, Shift, Task } from '../lib/types'
 
-export type Tab = 'tag' | 'luecken' | 'aufgaben' | 'zeitraum' | 'verein'
+export type Tab = 'tag' | 'wichtig' | 'feedback' | 'aufgaben' | 'mehr'
 
 export interface AdminCtx {
   cfg: AdminConfig
   tasks: Task[]
-  uid: string
+  /** Datenbank-Funktionen der gewählten Webseite */
+  office: Office
+  /** "Hauptseite" oder wie die andere heißt */
+  label: string
   date: string
   goDay: (date: string) => void
   /** Aktion ausführen, Knöpfe sperren, Ergebnis oder Fehler melden. Gibt true zurück, wenn sie geklappt hat. */
@@ -27,17 +31,27 @@ export interface Loaded { shifts: Shift[] | null; error: string }
 
 /** Lädt nur den gefragten Zeitraum, das schont das kostenlose Kontingent. */
 export function useShifts(from: string, to: string): Loaded {
+  const { office } = useAdmin()
   const [got, set] = useState<Loaded & { key: string }>({ key: '', shifts: null, error: '' })
   const key = `${from}/${to}`
   useEffect(() => {
     let stop: (() => void) | undefined
     let gone = false
-    void watchAdminShifts(
+    void office.watchAdminShifts(
       from, to,
       (shifts) => { if (!gone) set({ key, shifts, error: '' }) },
       (error) => { if (!gone) set({ key, shifts: null, error }) },
     ).then((s) => { if (gone) s(); else stop = s })
     return () => { gone = true; stop?.() }
-  }, [key])
+  }, [key, office])
   return got.key === key ? got : { shifts: null, error: '' }
+}
+
+/** Mitteilungen oder Zettel, live */
+export function useTexts(name: 'messages' | 'feedback') {
+  const { office } = useAdmin()
+  const [texts, setTexts] = useState<Message[] | null>(null)
+  const [error, setError] = useState('')
+  useWatch(() => office.watchTexts(name, setTexts, setError), [office, name])
+  return { texts, error }
 }

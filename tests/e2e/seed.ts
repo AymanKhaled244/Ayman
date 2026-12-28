@@ -1,11 +1,15 @@
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing'
 import { type Browser, type Page, expect } from '@playwright/test'
 import { Timestamp, deleteField, doc, getDoc, setDoc, updateDoc, writeBatch } from 'firebase/firestore'
+import { CALENDAR } from '../../src/lib/mawaqit'
 import { DEFAULT_PRAYER } from '../../src/lib/prayer'
 import { addDays, berlin, dateKey } from '../../src/lib/time'
 
 export const PROJECT = 'demo-helferplan'
-export const CODE = 'dattel-laterne-482'
+/** Zwei Webseiten aus demselben Code, siehe seiten.mjs */
+export const HAUPT = 'areas/haupt'
+export const ZWEI = 'areas/x7k2m9q4w8e1r5t3'
+export const SITE2 = 'http://127.0.0.1:5005'
 export const today = () => dateKey(new Date())
 const min = (m: number) => Timestamp.fromMillis(Date.now() + m * 60000)
 
@@ -33,40 +37,42 @@ export function shift(taskId: string, extra: Record<string, unknown> = {}, day =
   return {
     id: `${date}_${taskId}`,
     data: {
-      date, dayAt: Timestamp.fromDate(berlin(date, '12:00')), taskId, title: taskId, note: '', seats: 2, order: 1, hasLeads: false, chief: null, deputy: null,
-      startAt: null, endAt: null, opensAt: shiftTime(-120), closesAt: shiftTime(180), cancelled: false, custom: false, leadsCustom: false, people: {}, ...extra,
+      date, dayAt: Timestamp.fromDate(berlin(date, '12:00')), taskId, title: taskId, note: '', seats: 2, order: 1, timeText: null,
+      startAt: null, endAt: null, opensAt: shiftTime(-120), closesAt: shiftTime(180), cancelled: false, custom: false, people: {}, ...extra,
     },
   }
+}
+
+export function areas(b: ReturnType<typeof writeBatch>, db: any) {
+  b.set(doc(db, HAUPT), { order: 0, label: 'Hauptseite', name: 'Verein der Zukunft', url: 'http://127.0.0.1:5000' })
+  b.set(doc(db, ZWEI), { order: 1, label: 'Zweite', name: 'Zweite Seite', url: SITE2 })
 }
 
 export async function seed(shifts: ReturnType<typeof shift>[]) {
   await wipe()
   await raw(async (db) => {
     const b = writeBatch(db)
-    b.set(doc(db, 'secrets/access'), { code: CODE })
-    b.set(doc(db, 'config/app'), { seasonStart: today(), seasonEnd: addDays(today(), 29), prayer: DEFAULT_PRAYER })
-    for (const s of shifts) b.set(doc(db, 'shifts', s.id), s.data)
+    areas(b, db)
+    b.set(doc(db, HAUPT, 'config/app'), { seasonStart: today(), seasonEnd: addDays(today(), 29), prayer: DEFAULT_PRAYER, calendar: CALENDAR })
+    for (const s of shifts) b.set(doc(db, HAUPT, 'shifts', s.id), s.data)
     await b.commit()
   })
 }
 
-export const patch = (id: string, data: Record<string, unknown>) => raw((db) => updateDoc(doc(db, 'shifts', id), data))
-export const readShift = (id: string) => raw(async (db) => (await getDoc(doc(db, 'shifts', id))).data()!)
+export const patch = (id: string, data: Record<string, unknown>) => raw((db) => updateDoc(doc(db, HAUPT, 'shifts', id), data))
+export const readShift = (id: string) => raw(async (db) => (await getDoc(doc(db, HAUPT, 'shifts', id))).data()!)
 export { deleteField, min, setDoc, doc }
 
-/** Neues Gerät: eigener Browser-Kontext, Code und Namen eingeben. */
-export async function helper(browser: Browser, first: string, last: string, options = {}): Promise<Page> {
+/** Neues Gerät: eigener Browser-Kontext, nur der Name. */
+export async function helper(browser: Browser, name: string, options = {}, url = '/'): Promise<Page> {
   const page = await (await browser.newContext(options)).newPage()
-  await page.goto('/')
-  await enter(page, first, last)
+  await page.goto(url)
+  await enter(page, name)
   await expect(page.getByRole('navigation', { name: 'Ansicht' })).toBeVisible()
   return page
 }
-export async function enter(page: Page, first: string, last: string, code = CODE) {
-  await page.getByLabel('Vereinscode', { exact: true }).fill(code)
-  await page.getByLabel('Vorname').fill(first)
-  await page.getByLabel('Nachname').fill(last)
-  await page.getByRole('checkbox').check()
-  await page.getByRole('button', { name: 'Weiter zum Plan' }).click()
+export async function enter(page: Page, name: string) {
+  await page.getByLabel('Dein Name').fill(name)
+  await page.getByRole('button', { name: 'Zu den Aufgaben' }).click()
 }
 export const task = (page: Page, title: string) => page.locator(`[data-task="${title}"]`)

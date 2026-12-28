@@ -67,7 +67,7 @@ const SHIFT_KEYS = [
   'timeText', 'startAt', 'endAt', 'opensAt', 'closesAt', 'cancelled', 'custom', 'people',
 ] as const satisfies readonly (keyof Shift)[]
 
-/** Enthält Aufgaben, Zeitraum und Einträge. Vereinscode und Geräteliste bleiben draußen. */
+/** Enthält Aufgaben, Zeitraum und Einträge. Die Geräteliste bleibt draußen. */
 export function serializeBackup(b: Backup, now = new Date()): string {
   const shifts = b.shifts.map((s) => Object.fromEntries(SHIFT_KEYS.map((k) => [k, s[k]])))
   return JSON.stringify({ format: FORMAT, savedAt: now.toISOString(), config: b.config, tasks: b.tasks, shifts }, null, 1)

@@ -1,74 +1,136 @@
 import { readFileSync } from 'node:fs'
 import { type Browser, type Page, expect, test } from '@playwright/test'
-import { collection, doc, getDocs, setDoc } from 'firebase/firestore'
+import { collection, doc, getDocs, setDoc, writeBatch } from 'firebase/firestore'
+import { DEFAULT_PRAYER, prayerTimes } from '../../src/lib/prayer'
 import { addDays } from '../../src/lib/time'
-import { helper, raw, readShift, seed, shift, task, today, wipe } from './seed'
+import { HAUPT, SITE2, ZWEI, areas, helper, raw, readShift, seed, shift, task, today, wipe } from './seed'
 
-const AUTH = 'http://127.0.0.1:9099'
-const MAIL = 'orga@example.org'
+const AUTH = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo'
 const PASS = 'ein-langes-passwort'
 
-async function account(email: string): Promise<string> {
-  const r = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: PASS, returnSecureToken: true }) })
-  return (await r.json()).localId
+/** Legt das gemeinsame Konto an, wie es sonst online-stellen.mjs macht. */
+async function account(email = 'leitung@demo-helferplan.web.app', allowed = true) {
+  const r = await fetch(AUTH, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: PASS, returnSecureToken: true }) })
+  const { localId } = await r.json()
+  if (allowed) await raw((db) => setDoc(doc(db, 'admins', localId), { at: new Date() }))
 }
-const grant = (uid: string, email: string) => raw((db) => setDoc(doc(db, 'admins', uid), { email }))
-const invite = (code: string) => raw((db) => setDoc(doc(db, 'invites', code), { until: new Date(Date.now() + 86400000) }))
-
-async function login(page: Page, email = MAIL) {
-  await page.goto('/admin')
-  await page.getByLabel('E-Mail').fill(email)
-  await page.getByLabel('Passwort').fill(PASS)
+async function login(page: Page, password = PASS) {
+  await page.getByLabel('Passwort').fill(password)
   await page.getByRole('button', { name: 'Anmelden' }).click()
 }
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link', { name }).click()
-async function admin(browser: Browser) {
-  await grant(await account(MAIL), MAIL)
-  const page = await (await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] })).newPage()
-  await login(page)
-  return page
-}
 async function office(browser: Browser, start = 0) {
   await wipe()
-  const page = await admin(browser)
+  await raw(async (db) => { const b = writeBatch(db); areas(b, db); await b.commit() })
+  await account()
+  const page = await (await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] })).newPage()
+  await page.goto('/leitung')
+  await login(page)
   await page.getByLabel('Erster Fastentag').fill(addDays(today(), start))
   await page.getByLabel('Letzter Fastentag').fill(addDays(today(), start + 29))
-  await page.getByLabel('Vereinscode').fill('Dattel Laterne 482')
   await page.getByRole('button', { name: 'Einrichten' }).click()
   await expect(page.getByRole('navigation', { name: 'Bereiche' })).toBeVisible({ timeout: 20000 })
   return page
 }
-const all = () => raw(async (db) => (await getDocs(collection(db, 'shifts'))).docs.map((d) => ({ id: d.id, ...(d.data() as any) })))
+const all = (area = HAUPT) => raw(async (db) => (await getDocs(collection(db, area, 'shifts'))).docs.map((d) => ({ id: d.id, ...(d.data() as any) })))
 /** Fenster offen halten, egal zu welcher Uhrzeit der Test läuft. */
-const openToday = (id: string) => raw((db) => setDoc(doc(db, 'shifts', `${today()}_${id}`), { opensAt: new Date(Date.now() - 3600000), closesAt: new Date(Date.now() + 3600000) }, { merge: true }))
+const openToday = (id: string) => raw((db) => setDoc(doc(db, HAUPT, 'shifts', `${today()}_${id}`), { opensAt: new Date(Date.now() - 3600000), closesAt: new Date(Date.now() + 3600000) }, { merge: true }))
 
-test('Kein Zugang ohne Einladung, mit Link sofort drin, auch wenn das Konto schon da ist', async ({ browser }) => {
+test('Leitung im Footer: falsches Passwort kommt nicht rein, richtiges sofort', async ({ browser }) => {
   await seed([shift('Essen')])
-  await account('fremd@example.org')
-  const page = await (await browser.newContext()).newPage()
-  await login(page, 'fremd@example.org')
-  await expect(page.getByRole('heading', { name: 'Dir fehlt noch die Freigabe' })).toBeVisible()
-  await page.getByLabel('Einladungscode').fill('geraten-geraten-geraten-1234')
-  await page.getByRole('button', { name: 'Einladung einlösen' }).click()
-  await expect(page.getByText('Diese Einladung gilt nicht mehr')).toBeVisible()
-  await invite('ahorn-birne-dattel-1234')
-  await page.getByLabel('Einladungscode').fill('ahorn-birne-dattel-1234')
-  await page.getByRole('button', { name: 'Einladung einlösen' }).click()
+  await account()
+  await account('fremd@example.org', false)
+  const page = await helper(browser, 'Amina K')
+  const link = page.getByRole('contentinfo').getByRole('link', { name: 'Leitung' })
+  await expect(link).toHaveCSS('text-decoration-line', 'underline')
+  await link.click()
+  await expect(page.getByRole('textbox')).toHaveCount(1)
+  await login(page, 'falsch-geraten')
+  await expect(page.getByRole('alert')).toContainText('Das Passwort stimmt nicht.')
+  await expect(page.getByRole('navigation', { name: 'Bereiche' })).toHaveCount(0)
+  await login(page)
   await expect(page.getByRole('navigation', { name: 'Bereiche' })).toBeVisible()
+  // Der Login der Leitung ändert nichts am eigenen Helfernamen
+  await page.getByRole('link', { name: 'Zur Seite' }).click()
+  await expect(page.getByRole('banner')).toContainText('Amina K.')
+})
 
-  // Neues Konto und ein Konto aus einem früheren Versuch: beide Male reicht der Link
-  await account('alt@example.org')
-  for (const [email, code] of [['Neu@example.org', 'ahorn-birne-dattel-2345'], ['alt@example.org', 'ahorn-birne-dattel-3456']] as const) {
-    await invite(code)
-    const p = await (await browser.newContext()).newPage()
-    await p.goto(`/admin#einladung=${code}`)
-    await expect(p.getByLabel('Einladungscode')).toHaveValue(code)
-    await p.getByLabel('E-Mail').fill(email)
-    await p.getByLabel('Passwort').fill(PASS)
-    await p.getByRole('button', { name: 'Konto anlegen' }).click()
-    await expect(p.getByRole('navigation', { name: 'Bereiche' })).toBeVisible()
-    await expect.poll(() => new URL(p.url()).hash).toBe('')
+test('Ein Bereich steuert beide Seiten, Mitteilungen und Feedback bleiben getrennt', async ({ browser }) => {
+  test.setTimeout(60000)
+  await seed([shift('Essen')])
+  await raw(async (db) => {
+    await setDoc(doc(db, HAUPT, 'tasks/essen'), { title: 'Essen', note: '', seats: 6, order: 0, start: { kind: 'none' }, end: { kind: 'none' }, opens: { kind: 'clock', time: '00:00' }, closes: { kind: 'clock', time: '23:59' } })
+    await setDoc(doc(db, HAUPT, 'feedback/f1'), { text: 'Zettel Hauptseite', at: new Date() })
+    await setDoc(doc(db, ZWEI, 'feedback/f2'), { text: 'Zettel Zweite', at: new Date() })
+  })
+  await account()
+  const page = await (await browser.newContext()).newPage()
+  await page.goto('/leitung')
+  await login(page)
+  const site = (name: string) => page.getByRole('group', { name: 'Webseite wählen' }).getByRole('button', { name })
+  await expect(site('Hauptseite')).toHaveAttribute('aria-pressed', 'true')
+  // Die zweite Seite hat beim ersten Login dieselben Aufgaben und Tage bekommen
+  expect(await all(ZWEI)).toHaveLength(30)
+  const [a, b] = await Promise.all([helper(browser, 'Omar T'), helper(browser, 'Maryam L', {}, SITE2)])
+  await expect(task(b, 'Essen')).toContainText('0 von 6 Helferinnen')
+
+  const write = async (text: string) => {
+    await nav(page, 'Wichtig')
+    await page.getByRole('button', { name: 'Neue Mitteilung' }).click()
+    await page.getByLabel('Text').fill(text)
+    await page.getByRole('button', { name: 'Speichern' }).click()
+    await expect(page.getByRole('listitem').filter({ hasText: text })).toBeVisible()
   }
+  await write('Nur für die Hauptseite')
+  await site('Zweite').click()
+  await write('Nur für die zweite')
+  await expect(page.getByText('Nur für die Hauptseite')).toHaveCount(0)
+  await expect(a.getByRole('region', { name: 'Wichtig' })).toContainText('Nur für die Hauptseite')
+  await expect(b.getByRole('region', { name: 'Wichtig' })).toContainText('Nur für die zweite')
+  await expect(a.getByText('Nur für die zweite')).toHaveCount(0)
+  await expect(b.getByText('Nur für die Hauptseite')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Bearbeiten' }).click()
+  await page.getByLabel('Text').fill('Geändert')
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect(b.getByRole('region', { name: 'Wichtig' })).toContainText('Geändert')
+  await page.getByRole('button', { name: 'Löschen' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Löschen' }).click()
+  await expect(b.getByRole('region', { name: 'Wichtig' })).toHaveCount(0)
+
+  await nav(page, 'Feedback')
+  await expect(page.getByText('Zettel Hauptseite')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Löschen: Zettel Zweite' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Löschen' }).click()
+  await expect(page.getByText('Hier hängt noch kein Zettel.')).toBeVisible()
+  await site('Hauptseite').click()
+  await expect(page.getByText('Zettel Hauptseite', { exact: true })).toBeVisible()
+
+  // Neue Aufgabe nur auf der zweiten Seite
+  await site('Zweite').click()
+  await nav(page, 'Aufgaben')
+  await page.getByRole('button', { name: 'Neue Aufgabe' }).click()
+  await page.getByLabel('Name der Aufgabe').fill('Kinderbetreuung')
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect(task(b, 'Kinderbetreuung')).toBeVisible()
+  await expect(task(a, 'Kinderbetreuung')).toHaveCount(0)
+  expect(await all()).toHaveLength(1)
+})
+
+test('Neue Gebetszeiten kommen beim Login von selbst in alle Tage, Einträge bleiben', async ({ browser }) => {
+  await seed([shift('essen', { title: 'Essen', seats: 6, people: { a_1: { name: 'Hanna W.', at: new Date() } } }, 1)])
+  await raw(async (db) => {
+    await setDoc(doc(db, HAUPT, 'config/app'), { calendar: 'alt' }, { merge: true })
+    await setDoc(doc(db, HAUPT, 'tasks/essen'), { title: 'Essen', note: '', seats: 6, order: 0, start: { kind: 'prayer', prayer: 'maghrib', offset: 0 }, end: { kind: 'none' }, opens: { kind: 'prayer', prayer: 'fajr', offset: 0 }, closes: { kind: 'prayer', prayer: 'asr', offset: 0 } })
+  })
+  await account()
+  const page = await (await browser.newContext()).newPage()
+  await page.goto('/leitung')
+  await login(page)
+  await expect(page.getByRole('navigation', { name: 'Bereiche' })).toBeVisible({ timeout: 20000 })
+  const s = await readShift(`${addDays(today(), 1)}_essen`)
+  expect(s.startAt.toMillis()).toBe(prayerTimes(addDays(today(), 1), DEFAULT_PRAYER).maghrib.getTime())
+  expect(s.people.a_1.name).toBe('Hanna W.')
 })
 
 test('Einrichten legt 180 Tagespläne an, erneutes Erzeugen und Verschieben löscht keine Einträge', async ({ browser }) => {
@@ -76,12 +138,12 @@ test('Einrichten legt 180 Tagespläne an, erneutes Erzeugen und Verschieben lös
   const page = await office(browser)
   expect(await all()).toHaveLength(180)
   await openToday('essen')
-  const h = await helper(browser, 'Amina', 'K')
+  const h = await helper(browser, 'Amina K')
   await task(h, 'Essen').getByRole('button', { name: 'eintragen' }).click()
   await h.getByRole('button', { name: 'Nächste 3 Tage' }).click()
   await expect(h.getByText(/Dein Platz bei Essen ist fest/)).toBeVisible()
 
-  await nav(page, 'Zeitraum')
+  await nav(page, 'Mehr')
   await page.getByRole('button', { name: 'Tage noch mal erzeugen' }).click()
   await expect(page.getByRole('status').filter({ hasText: /Tagespläne|aktuell/ })).toBeVisible()
   const entries = async () => (await all()).filter((s) => Object.keys(s.people).length).map((s) => s.id).sort()
@@ -98,9 +160,9 @@ test('Einrichten legt 180 Tagespläne an, erneutes Erzeugen und Verschieben lös
 test('Testbetrieb: Helfer probieren alles aus, danach bleibt nur der Ramadan übrig', async ({ browser }) => {
   test.setTimeout(60000)
   const page = await office(browser, 30)
-  const h = await helper(browser, 'Amina', 'K')
+  const h = await helper(browser, 'Amina K')
   await expect(h.getByRole('heading', { name: 'Bald geht es los' })).toBeVisible()
-  await nav(page, 'Zeitraum')
+  await nav(page, 'Mehr')
   await page.getByRole('button', { name: 'Testbetrieb starten' }).click()
   await expect(page.getByText('Der Testbetrieb läuft. Öffne')).toBeVisible()
   expect(await all()).toHaveLength(180 + 48)
@@ -128,7 +190,7 @@ test('Testbetrieb: Helfer probieren alles aus, danach bleibt nur der Ramadan üb
 test('Uhrzeit nach Gebet setzen: Helfer sehen sie sofort, Einträge bleiben', async ({ browser }) => {
   const page = await office(browser)
   await openToday('essen')
-  const h = await helper(browser, 'Yusuf', 'B')
+  const h = await helper(browser, 'Yusuf B')
   await expect(task(h, 'Essen')).toContainText(/ab \d\d:\d\d Uhr/)
   const plan = await readShift(`${today()}_essen`)
   expect(plan.startAt.toMillis()).toBeLessThan((await readShift(`${today()}_parken`)).startAt.toMillis())
@@ -167,22 +229,15 @@ test('Uhrzeit nach Gebet setzen: Helfer sehen sie sofort, Einträge bleiben', as
   expect(await readShift(`${addDays(today(), 5)}_essen`)).toMatchObject({ timeText: 'Nach dem Gebet', startAt: null, endAt: null })
 })
 
-test('Tag: Person eintragen, Chef festlegen, Aufgabe absagen, Text für WhatsApp', async ({ browser }) => {
+test('Tag: Person eintragen, Aufgabe absagen, Text für WhatsApp', async ({ browser }) => {
   const page = await office(browser)
-  const h = await helper(browser, 'Amina', 'K')
+  const h = await helper(browser, 'Amina K')
   await page.getByRole('button', { name: 'Person eintragen bei Video' }).click()
-  await page.getByLabel('Vorname').fill('Jürgen')
-  await page.getByLabel('Nachname, 1. Buchstabe').fill('ö')
+  await page.getByRole('dialog').getByLabel('Name').fill('Jürgen özil')
   await page.getByRole('dialog').getByRole('button', { name: 'Eintragen' }).click()
   await expect(task(h, 'Video')).toContainText('Jürgen Ö.')
-  // Vor Asr "Voll besetzt", danach "Geschlossen, voll besetzt"
-  await expect(task(h, 'Video')).toContainText(/(Voll|Geschlossen, voll) besetzt/)
-
-  await page.getByRole('button', { name: 'Chef festlegen' }).click()
-  await page.getByLabel('Chef: Vorname', { exact: true }).fill('Ali')
-  await page.getByLabel('Nachname, 1. Buchstabe').first().fill('R')
-  await page.getByRole('button', { name: 'Speichern' }).click()
-  await expect(task(h, 'Ordner')).toContainText('Ali R.')
+  // Vor Asr "Voll", danach "Geschlossen, voll"
+  await expect(task(h, 'Video')).toContainText(/Voll|Geschlossen, voll/)
 
   await page.getByRole('button', { name: 'Tag ändern bei Aufpasser' }).click()
   await page.getByLabel('Fällt an diesem Tag aus').check()
@@ -194,24 +249,23 @@ test('Tag: Person eintragen, Chef festlegen, Aufgabe absagen, Text für WhatsApp
   await expect(page.getByText('Kopiert')).toBeVisible()
   const text = await page.evaluate(() => navigator.clipboard.readText())
   expect(text).toContain('Jürgen Ö.')
-  expect(text).toContain('Ali R.')
   await page.getByRole('button', { name: 'Schließen', exact: true }).click()
 
   await page.getByRole('button', { name: 'Jürgen Ö. bei Video austragen' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Austragen' }).click()
-  await expect(task(h, 'Video')).toContainText('0 von 1 besetzt')
+  await expect(task(h, 'Video')).toContainText('0 von 1 Helfern')
 
-  await nav(page, 'Lücken')
+  await page.getByRole('heading', { name: 'Wo fehlt noch jemand?' }).click()
   await expect(page.getByText(/Es fehlen noch \d+ Leute/)).toBeVisible()
 })
 
-test('Verein: Export, Sicherung einspielen, Code ändern, Namen löschen, Team', async ({ browser }) => {
+test('Mehr: Export, Sicherung einspielen, Namen löschen, Passwort ändern', async ({ browser }) => {
   test.setTimeout(60000)
   const page = await office(browser)
   const past = shift('essen', { title: 'Essen', seats: 6, people: { a_1: { name: 'Hanna W.', at: new Date() } } }, -3)
-  await raw((db) => setDoc(doc(db, 'shifts', past.id), past.data))
-  await raw((db) => setDoc(doc(db, 'shifts', `${today()}_essen`), { people: { a_2: { name: '=Bilal S.', at: new Date() } } }, { merge: true }))
-  await nav(page, 'Verein')
+  await raw((db) => setDoc(doc(db, HAUPT, 'shifts', past.id), past.data))
+  await raw((db) => setDoc(doc(db, HAUPT, 'shifts', `${today()}_essen`), { people: { a_2: { name: '=Bilal S.', at: new Date() } } }, { merge: true }))
+  await nav(page, 'Mehr')
 
   const load = async (name: string) => {
     const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name, exact: true }).click()])
@@ -232,30 +286,20 @@ test('Verein: Export, Sicherung einspielen, Code ändern, Namen löschen, Team',
   await expect(page.getByText(/Tagespläne sind wiederhergestellt/)).toBeVisible({ timeout: 20000 })
   expect((await readShift(past.id)).people.a_1.name).toBe('Hanna W.')
 
-  await page.getByRole('button', { name: 'Code ändern' }).click()
-  await page.getByLabel('Neuer Vereinscode').fill('Neuer Code 2027')
-  await page.getByRole('button', { name: 'Weiter' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Code ändern' }).click()
-  await expect(page.locator('.adm-code')).toHaveText('neuer-code-2027')
-
-  await page.getByRole('button', { name: 'Admin einladen' }).click()
-  await page.getByRole('button', { name: 'Link kopieren' }).click()
-  const link = await page.evaluate(() => navigator.clipboard.readText())
-  expect(link).toMatch(/\/admin#einladung=[a-z]+-[a-z]+-[a-z]+-\d{4}$/)
-  const second = await (await browser.newContext()).newPage()
-  await second.goto(link)
-  await second.getByLabel('E-Mail').fill('zweite@example.org')
-  await second.getByLabel('Passwort').fill(PASS)
-  await second.getByRole('button', { name: 'Konto anlegen' }).click()
-  await expect(second.getByRole('navigation', { name: 'Bereiche' })).toBeVisible()
-  await expect(page.getByText('zweite@example.org', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Link kopieren' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: `Entfernen von ${MAIL}` })).toHaveCount(0)
-
-  // Wer entfernt wird, ist sofort draußen
-  await page.getByRole('button', { name: 'Entfernen von zweite@example.org' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Entfernen' }).click()
-  await expect(second.getByRole('heading', { name: 'Dir fehlt noch die Freigabe' })).toBeVisible()
+  // Neues Passwort: das alte gilt nicht mehr
+  await page.getByRole('button', { name: 'Passwort ändern' }).click()
+  await page.getByLabel('Altes Passwort').fill(PASS)
+  await page.getByLabel('Neues Passwort').fill('zu-kurz')
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('mindestens 12 Zeichen')
+  await page.getByLabel('Neues Passwort').fill('dattel laterne minze olive')
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click()
+  await expect(page.getByText('Das neue Passwort gilt ab sofort')).toBeVisible()
+  await page.getByRole('button', { name: 'Abmelden' }).click()
+  await login(page)
+  await expect(page.getByRole('alert')).toContainText('Das Passwort stimmt nicht.')
+  await login(page, 'dattel laterne minze olive')
+  await expect(page.getByRole('navigation', { name: 'Bereiche' })).toBeVisible()
 })
 
 test('Alle Bereiche passen auf den Bildschirm, keine Fehler in der Konsole', async ({ browser }, info) => {
@@ -264,7 +308,7 @@ test('Alle Bereiche passen auf den Bildschirm, keine Fehler in der Konsole', asy
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
   page.on('pageerror', (e) => errors.push(e.message))
   const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
-  for (const t of ['Tag', 'Lücken', 'Aufgaben', 'Zeitraum', 'Verein']) {
+  for (const t of ['Tag', 'Wichtig', 'Feedback', 'Aufgaben', 'Mehr']) {
     await nav(page, t)
     await page.waitForTimeout(400)
     await fits()

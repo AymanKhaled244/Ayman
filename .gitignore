@@ -17,3 +17,6 @@ playwright-report/
 .env.local
 *serviceAccount*.json
 .projekt
+firebase.test.json
+firebase.deploy.json
+dist-seiten/

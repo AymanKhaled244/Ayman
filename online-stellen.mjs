@@ -1,16 +1,35 @@
 #!/usr/bin/env node
 // Stellt den Helferplan online. Beim ersten Mal legt das Skript alles in Firebase an, danach spielt es nur die neue Fassung ein.
 // Gedacht für die Google Cloud Shell (shell.cloud.google.com), dort ist alles Nötige schon installiert.
+//
+//   node online-stellen.mjs                         neue Fassung einspielen
+//   node online-stellen.mjs --passwort              neues Passwort für die Leitung
+//   node online-stellen.mjs --einspielen=DATEI      eine Sicherung zurückspielen
+//   node online-stellen.mjs --adresse=meine-zweite-seite --name="Name der Seite" --knopf=Kurzname --menschen=Helferinnen
+//                                                   einmalig: eine weitere Webseite anlegen
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { parseArgs } from 'node:util'
+import { hosting, makeSite } from './seiten.mjs'
+import { convert, isOld } from './umzug.mjs'
 
 const NOTE = '.projekt' // merkt sich die Projekt-ID, liegt nicht in Git
 const say = (text) => console.log(`\n== ${text}`)
 const stop = (text) => { console.error(`\nAbgebrochen: ${text}`); process.exit(1) }
 const run = (cmd, ...args) => execFileSync(cmd, args, { stdio: 'inherit' })
 const read = (cmd, ...args) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
-const ask = (question) => execFileSync('bash', ['-c', 'read -r -p "$0 " x; printf %s "$x"', question], { encoding: 'utf8', stdio: ['inherit', 'pipe', 'inherit'] }).trim()
+const ask = (question, hidden = false) => {
+  const text = execFileSync('bash', ['-c', `read -r ${hidden ? '-s' : ''} -p "$0 " x; printf %s "$x"`, question], { encoding: 'utf8', stdio: ['inherit', 'pipe', 'inherit'] })
+  if (hidden) console.log('')
+  return text.trim()
+}
+
+const { values: arg } = parseArgs({ options: { passwort: { type: 'boolean' }, einspielen: { type: 'string' }, adresse: { type: 'string' }, name: { type: 'string' }, knopf: { type: 'string' }, menschen: { type: 'string' } } })
+for (const k of ['name', 'knopf', 'menschen']) if (arg[k] !== undefined && !/^[\p{L}\d .'’-]{2,60}$/u.test(arg[k])) stop(`--${k} darf nur Buchstaben, Ziffern und Leerzeichen enthalten.`)
+if (arg.adresse !== undefined && !/^[a-z0-9][a-z0-9-]{4,28}[a-z0-9]$/.test(arg.adresse)) stop('--adresse darf nur kleine Buchstaben, Ziffern und Bindestriche enthalten, 6 bis 30 Zeichen.')
+if (arg.adresse && !arg.name) stop('Zu --adresse gehört auch --name="Name der Seite".')
 
 const [major, minor] = process.versions.node.split('.').map(Number)
 if (major < 22 || (major === 22 && minor < 12)) stop(`Node.js ${process.versions.node} ist zu alt, nötig ist 22.12 oder neuer. In der Cloud Shell hilft: nvm install 22`)
@@ -42,35 +61,166 @@ if (!apps.length) {
   apps = firebaseJson('apps:list', 'WEB')
 }
 
+// ---------- Datenbank direkt ansprechen, mit den Rechten des angemeldeten Google-Kontos ----------
+
+const { FIRESTORE_EMULATOR_HOST: dbTest, FIREBASE_AUTH_EMULATOR_HOST: authTest } = process.env
+const root = `projects/${project}/databases/(default)/documents`
+const DB = `${dbTest ? `http://${dbTest}` : 'https://firestore.googleapis.com'}/v1/`
+const AUTH = `${authTest ? `http://${authTest}/identitytoolkit.googleapis.com` : 'https://identitytoolkit.googleapis.com'}/v1/projects/${project}/accounts`
+const headers = () => ({ authorization: `Bearer ${read('gcloud', 'auth', 'print-access-token')}`, 'x-goog-user-project': project, 'content-type': 'application/json' })
+let auth = headers()
+async function call(url, method = 'GET', body, allow = []) {
+  const r = await fetch(url, { method, headers: auth, ...(body ? { body: JSON.stringify(body) } : {}) })
+  const data = await r.json().catch(() => ({}))
+  if (!r.ok && !allow.includes(r.status)) throw new Error(`${method} ${url.replace(/\?.*/, '').split('/').slice(-3).join('/')}: ${r.status} ${data.error?.message ?? ''}`)
+  return { ok: r.ok, status: r.status, data }
+}
+const url = (path) => `${DB}${root}/${path.split('/').map(encodeURIComponent).join('/')}`
+
+/** Alle Dokumente, auch die in den Bereichen der einzelnen Webseiten */
+async function readAll(parent = '') {
+  const base = parent ? url(parent) : `${DB}${root}`
+  const ids = []
+  for (let token = ''; ;) {
+    const { data } = await call(`${base}:listCollectionIds`, 'POST', { pageSize: 100, ...(token ? { pageToken: token } : {}) })
+    ids.push(...(data.collectionIds ?? []))
+    if (!(token = data.nextPageToken)) break
+  }
+  const docs = []
+  for (const id of ids) {
+    for (let token = ''; ;) {
+      const { data } = await call(`${base}/${encodeURIComponent(id)}?pageSize=300${token ? `&pageToken=${encodeURIComponent(token)}` : ''}`)
+      for (const d of data.documents ?? []) docs.push({ path: d.name.slice(d.name.indexOf('/documents/') + 11), fields: d.fields ?? {} })
+      if (!(token = data.nextPageToken)) break
+    }
+  }
+  if (!parent) for (const area of docs.filter((d) => /^areas\/[^/]+$/.test(d.path))) docs.push(...await readAll(area.path))
+  return docs
+}
+async function each(list, work) {
+  const rest = [...list]
+  await Promise.all(Array.from({ length: 8 }, async () => { for (let x; (x = rest.shift());) await work(x) }))
+}
+const put = (d) => call(url(d.path), 'PATCH', { fields: d.fields })
+const text = (v) => ({ stringValue: v })
+
+async function backUp() {
+  const docs = await readAll()
+  if (!docs.length) return docs
+  const dir = `${homedir()}/helferplan-sicherungen`
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  const file = `${dir}/${project}-${new Date().toISOString().slice(0, 19).replaceAll(':', '-')}.json`
+  writeFileSync(file, JSON.stringify({ project, documents: docs }), { mode: 0o600 })
+  if (JSON.parse(readFileSync(file, 'utf8')).documents.length !== docs.length) stop('Die Sicherung ließ sich nicht zurücklesen. Es wurde nichts verändert.')
+  console.log(`${docs.length} Dokumente gesichert: ${file}`)
+  return docs
+}
+
+say('Datenbank sichern')
+let docs = []
+try {
+  // 404 heißt: Das Projekt ist neu und hat noch keine Datenbank.
+  const probe = await call(`${DB}${root}:listCollectionIds`, 'POST', { pageSize: 1 }, [404])
+  docs = probe.status === 404 ? [] : await backUp()
+  if (!docs.length) console.log('Noch keine Daten vorhanden.')
+} catch (e) {
+  stop(`Die Sicherung hat nicht geklappt, deshalb habe ich nichts verändert. (${e.message})`)
+}
+
+if (arg.einspielen) {
+  const saved = JSON.parse(readFileSync(arg.einspielen, 'utf8'))
+  if (saved.project !== project) stop('Diese Sicherung gehört zu einem anderen Projekt.')
+  say(`${saved.documents.length} Dokumente zurückspielen`)
+  await each(saved.documents, put)
+  say('Fertig')
+  process.exit(0)
+}
+
+// ---------- Webseiten ----------
+
+const area = (d) => ({ id: d.path.split('/')[1], ...Object.fromEntries(Object.entries(d.fields).map(([k, v]) => [k, v.stringValue ?? Number(v.integerValue)])) })
+const sites = docs.filter((d) => /^areas\/[^/]+$/.test(d.path)).map(area).sort((a, b) => a.order - b.order)
+if (!sites.length) sites.push({ id: 'haupt', order: 0, site: project, label: 'Hauptseite', name: 'Verein der Zukunft', people: 'Helfern', url: `https://${project}.web.app` })
+if (arg.adresse) {
+  let s = sites.find((x) => x.site === arg.adresse)
+  if (!s) {
+    say('Weitere Adresse anlegen')
+    const have = firebaseJson('hosting:sites:list').sites.map((x) => x.name.split('/').pop())
+    if (!have.includes(arg.adresse)) {
+      try { firebase('hosting:sites:create', arg.adresse) } catch { stop(`Die Adresse ${arg.adresse}.web.app geht nicht, wahrscheinlich ist sie vergeben. Nimm eine andere. An deiner Seite wurde nichts verändert.`) }
+    }
+    sites.push(s = { id: randomBytes(10).toString('hex'), order: sites.length, site: arg.adresse, url: `https://${arg.adresse}.web.app` })
+  }
+  Object.assign(s, { name: arg.name, label: arg.knopf ?? s.label ?? arg.name, people: arg.menschen ?? s.people ?? 'Helfern' })
+}
+
 say('Seite bauen')
 run('npm', 'run', 'build')
 // Diese Angaben sind öffentlich, jeder Browser bekommt sie. Den Schutz übernehmen die Regeln in firestore.rules.
-writeFileSync('dist/firebase-config.json', JSON.stringify(firebaseJson('apps:sdkconfig', 'WEB', apps[0].appId).sdkConfig))
+const sdk = firebaseJson('apps:sdkconfig', 'WEB', apps[0].appId).sdkConfig
+sites.forEach((s) => makeSite('dist', `dist-seiten/${s.site}`, { area: s.id, name: s.name, people: s.people }, sdk))
+writeFileSync('firebase.deploy.json', JSON.stringify({ ...JSON.parse(readFileSync('firebase.json', 'utf8')), hosting: hosting(sites.map((s) => ({ site: s.site, folder: `dist-seiten/${s.site}` }))) }, null, 2))
+
+// Das Passwort vor dem Hochladen fragen: Danach soll nichts mehr auf eine Eingabe warten.
+const mail = `leitung@${project}.web.app`
+auth = headers()
+const account = async () => (await call(`${AUTH}:lookup`, 'POST', { email: [mail] }, [400, 404])).data.users?.[0]?.localId
+const admins = docs.filter((d) => d.path.startsWith('admins/')).map((d) => d.path.slice(7))
+let uid = await account().catch(() => undefined)
+let password = ''
+if (arg.passwort || !uid || !admins.includes(uid)) {
+  say('Passwort für die Leitung')
+  console.log('Denk dir ein gemeinsames Passwort aus, mindestens 12 Zeichen, am besten vier zufällige Wörter. Beim Tippen siehst du nichts, das ist normal.')
+  for (;;) {
+    password = ask('Neues Passwort:', true)
+    if (password.length < 12) { console.log('Zu kurz, es müssen mindestens 12 Zeichen sein.'); if (!password) stop('Kein Passwort eingegeben. An deiner Seite wurde nichts verändert.'); continue }
+    if (ask('Noch einmal zur Kontrolle:', true) === password) break
+    console.log('Die beiden stimmen nicht überein. Noch mal von vorn.')
+  }
+}
 
 say('Datenbank, Anmeldung, Regeln und Seite hochladen')
-firebase('deploy')
+firebase('deploy', '--config', 'firebase.deploy.json')
+auth = headers()
 
-say('Admin prüfen')
-const emulator = process.env.FIRESTORE_EMULATOR_HOST
-const documents = `${emulator ? `http://${emulator}` : 'https://firestore.googleapis.com'}/v1/projects/${project}/databases/(default)/documents`
-const headers = { authorization: `Bearer ${read('gcloud', 'auth', 'print-access-token')}`, 'x-goog-user-project': project, 'content-type': 'application/json' }
-async function firestore(url, options) {
-  const r = await fetch(url, { headers, ...options })
-  if (!r.ok) stop(`Die Seite ist online, aber der Admin fehlt noch (Fehler ${r.status}). Starte das Skript noch einmal.`)
-  return r.json()
-}
-const site = `https://${project}.web.app`
-const known = (await firestore(`${documents}/admins`)).documents ?? []
-// Bis Dezember 2026 standen hier E-Mail-Adressen. Diese Einträge wirken nicht mehr und kommen weg.
-const old = known.filter((d) => d.name.includes('@'))
-for (const d of old) await firestore(`${documents}/admins/${encodeURIComponent(d.name.split('/').pop())}`, { method: 'DELETE' })
-let invite = ''
-if (known.length === old.length) {
-  invite = randomBytes(12).toString('hex')
-  const until = new Date(Date.now() + 7 * 86400000).toISOString()
-  await firestore(`${documents}/invites/${invite}`, { method: 'PATCH', body: JSON.stringify({ fields: { until: { timestampValue: until } } }) })
+const again = 'Starte dasselbe noch einmal, es macht dort weiter, wo es aufgehört hat.'
+try {
+  await each(sites, (s) => put({ path: `areas/${s.id}`, fields: { order: { integerValue: String(s.order) }, site: text(s.site), label: text(s.label), name: text(s.name), people: text(s.people), url: text(s.url) } }))
+
+  if (docs.some(isOld)) {
+    say('Bisherige Einträge übernehmen')
+    // Seit der Sicherung kann noch jemand etwas eingetragen haben. Ab jetzt sperren die neuen Regeln die alte Stelle.
+    const before = await readAll()
+    const wanted = convert(before)
+    await each(wanted, async (d) => {
+      // Nur anlegen, nie überschreiben: 409 heißt, ein früherer Versuch hat es schon übernommen.
+      const r = await call(`${url(d.path)}?currentDocument.exists=false`, 'PATCH', { fields: d.fields }, [400, 409])
+      if (!r.ok && !/exist/i.test(r.data.error?.message ?? '')) throw new Error(r.data.error?.message)
+    })
+    const now = new Map((await readAll()).map((d) => [d.path, d]))
+    const lost = wanted.filter((d) => !now.has(d.path))
+    if (lost.length) throw new Error(`${lost.length} Dokumente fehlen am neuen Platz, das Alte bleibt deshalb stehen.`)
+    const names = (list) => list.reduce((n, d) => n + Object.keys(d.fields.people?.mapValue?.fields ?? {}).length, 0)
+    await each(before.filter(isOld), (d) => call(url(d.path), 'DELETE'))
+    console.log(`Übernommen: ${wanted.filter((d) => d.path.includes('/shifts/')).length} Tagespläne mit ${names(wanted)} Einträgen.`)
+  }
+
+  if (password) {
+    uid ??= await account()
+    if (uid) await call(`${AUTH}:update`, 'POST', { localId: uid, password, validSince: String(Math.floor(Date.now() / 1000)) })
+    else uid = (await call(AUTH, 'POST', { email: mail, password })).data.localId
+    await put({ path: `admins/${uid}`, fields: { at: { timestampValue: new Date().toISOString() } } })
+    // Die persönlichen Admin-Konten von früher gibt es nicht mehr.
+    for (const old of admins.filter((a) => a !== uid)) {
+      await call(url(`admins/${old}`), 'DELETE')
+      await call(`${AUTH}:delete`, 'POST', { localId: old }, [400, 404])
+    }
+  }
+} catch (e) {
+  stop(`Die Seite ist hochgeladen, aber noch nicht fertig eingerichtet. ${again} (${e.message})`)
 }
 
 say('Fertig')
-console.log(`Helfer:     ${site}\nOrga-Team:  ${site}/admin`)
-if (invite) console.log(`\nÖffne diesen Link und leg damit dein Admin-Konto an. Er gilt einmal und 7 Tage. Zeig ihn niemandem.\nWarte noch etwa 2 Minuten, bis Google alles verteilt hat:\n\n${site}/admin#einladung=${invite}\n`)
+for (const s of sites) console.log(`${s.label.padEnd(12)} ${s.url}`)
+console.log(`${'Leitung'.padEnd(12)} ${sites[0].url}/leitung`)
+console.log('\nMelde dich jetzt einmal bei der Leitung an. Dabei bekommen neue Seiten ihre Aufgaben und alle Tage die aktuellen Gebetszeiten.')

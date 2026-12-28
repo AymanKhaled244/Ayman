@@ -1,0 +1,5 @@
+/* Das einzige kräftig gelbe Feld der Seite */
+.important { display: grid; gap: 0.625rem; padding: 1rem; border-radius: var(--panel); background: var(--lamp); color: var(--ink); }
+.important h2 { display: flex; align-items: center; gap: 0.5rem; font-size: 1.375rem; }
+.important li + li { margin-top: 0.625rem; padding-top: 0.625rem; border-top: 1px solid rgb(16 32 29 / 0.25); }
+.important p { white-space: pre-line; font-weight: 550; }

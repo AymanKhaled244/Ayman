@@ -1,0 +1,35 @@
+/* Karte: eine Aufgabe an einem Tag. Helfer und Leitung sehen dieselben Teile. */
+.cards { display: grid; gap: 0.875rem; }
+.card { display: grid; gap: 0.75rem; align-content: start; padding: 1.125rem 1rem; border: 1px solid var(--line); border-radius: var(--panel); background: var(--surface); box-shadow: var(--lift); }
+.card.mine { border: 2px solid var(--act); padding: calc(1.125rem - 1px) calc(1rem - 1px); }
+.card.is-past, .card.is-cancelled { background: var(--sunken); box-shadow: none; }
+.card h2, .card h3 { font-size: 1.5rem; }
+.card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.5rem 0.75rem; }
+.card-when { margin-top: 0.125rem; font-variant-numeric: tabular-nums; }
+.card-note, .card-hint { color: var(--soft); }
+.card-hint { font-size: 1rem; }
+
+.state { display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.25rem 0.75rem; border-radius: 999px; font-size: 1rem; font-weight: 700; background: var(--sunken); color: var(--soft); }
+.state.need { background: var(--free); color: var(--need); }
+.state.full { background: var(--act); color: var(--on-act); }
+.is-past .state, .is-cancelled .state { background: var(--surface); }
+
+.meter { display: grid; gap: 0.375rem; }
+.meter p { font-weight: 650; font-variant-numeric: tabular-nums; }
+.meter svg { display: block; width: 100%; height: 0.625rem; border-radius: 999px; overflow: hidden; fill: var(--need-line); }
+.meter rect:first-child { fill: var(--free); }
+.meter.full svg, .is-past .meter svg { fill: var(--act); }
+.is-past .meter rect:first-child, .is-upcoming .meter rect:first-child { fill: var(--line); }
+.is-upcoming .meter svg { fill: var(--act); }
+.meter .fill { transition: width 0.4s var(--out); }
+
+.people ul { display: grid; }
+.people li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding-block: 0.375rem; border-top: 1px solid var(--line); }
+.people li.me { margin-inline: -0.5rem; padding-inline: 0.5rem; border-color: transparent; border-radius: 10px; background: var(--sunken); color: var(--act-hover); font-weight: 700; }
+.people li.me + li { border-top-color: transparent; }
+.people summary { display: flex; align-items: center; gap: 0.375rem; min-height: 2.75rem; color: var(--act); font-weight: 600; cursor: pointer; list-style: none; border-top: 1px solid var(--line); }
+.people summary::-webkit-details-marker { display: none; }
+.people .less, .people [open] .more { display: none; }
+.people [open] .less { display: inline; }
+.people summary .icon { transition: rotate 0.18s ease-out; }
+.people [open] summary .icon { rotate: 180deg; }

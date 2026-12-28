@@ -1,22 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
-import { HelperError, type Member, PROBLEM_TEXT, type Problem, signOff, signUp, watchConfig, watchMember, watchShifts } from '../lib/helper-api'
+import { HelperError, type Member, PROBLEM_TEXT, type Problem, signOff, signUp, watchConfig, watchMember, watchMessages, watchShifts } from '../lib/helper-api'
+import { site } from '../lib/firebase'
 import { DEFAULT_PRAYER, prayerTimes } from '../lib/prayer'
 import { SERIES_DAYS, free, overlaps, shiftState } from '../lib/schedule'
-import { addDays, clock, dateKey, duration, longDate, shortDate } from '../lib/time'
-import type { AppConfig, Shift } from '../lib/types'
+import { addDays, clock, dateKey, longDate, shortDate } from '../lib/time'
+import type { AppConfig, Message, Shift } from '../lib/types'
 import { Icon, type IconName } from '../ui/Icon'
+import { Important } from '../ui/Important'
 import { Sheet } from '../ui/Sheet'
 import { useNow, useOnline, useWatch } from '../ui/hooks'
-import { DayArch } from './DayArch'
-import { Gate } from './Gate'
+import { Board } from './Board'
+import { Gate, NameSheet } from './Gate'
 import { SeriesSheet } from './SeriesSheet'
-import { SettingsSheet } from './SettingsSheet'
-import { ShiftRow } from './ShiftRow'
+import { TaskCard } from './TaskCard'
 import { askText, timeRange } from '../lib/export'
 import './helper.css'
 
-type Tab = 'heute' | 'woche' | 'meine'
-const TABS: [Tab, string, IconName][] = [['heute', 'Heute', 'clock'], ['woche', 'Woche', 'calendar'], ['meine', 'Meine Einsätze', 'person']]
+type Tab = 'heute' | 'woche' | 'meine' | 'feedback'
+const TABS: [Tab, string, IconName][] = [['heute', 'Heute', 'clock'], ['woche', 'Woche', 'calendar'], ['meine', 'Meine', 'person'], ['feedback', 'Feedback', 'pin']]
+const TITLE: Record<Tab, string> = { heute: '', woche: 'Die nächsten 7 Tage', meine: 'Meine Einsätze', feedback: 'Feedback' }
 const tabFromHash = (): Tab => TABS.find(([t]) => `#${t}` === location.hash)?.[0] ?? 'heute'
 
 function useTab() {
@@ -32,7 +34,6 @@ function useTab() {
 export function HelperApp() {
   const [member, setMember] = useState<Member | null>()
   const [problem, setProblem] = useState<Problem | null>(null)
-  const [codeChanged, setCodeChanged] = useState(false)
   const [round, setRound] = useState(0)
   useWatch(() => watchMember(setMember, setProblem).catch((e) => { setProblem(e instanceof HelperError ? e.problem : navigator.onLine ? 'config' : 'offline'); return () => {} }), [round])
 
@@ -45,48 +46,48 @@ export function HelperApp() {
     </main>
   )
   if (member === undefined) return <Loading />
-  if (!member || codeChanged) return <Gate codeChanged={codeChanged} onEntered={() => { setCodeChanged(false); setRound((r) => r + 1) }} />
-  return <Plan key={round} member={member} onLocked={() => setCodeChanged(true)} />
+  if (!member) return <Gate onEntered={() => setRound((r) => r + 1)} />
+  return <Plan key={round} member={member} />
 }
 
 function Loading() {
   return (
     <div aria-busy="true">
       <div className="day-head skeleton-head" />
-      <div className="wrap"><p className="vh" role="status">Der Plan lädt.</p><ul className="rows">{[0, 1, 2].map((i) => <li className="row skeleton" key={i}><span /><span /><span /></li>)}</ul></div>
+      <div className="wrap"><p className="vh" role="status">Der Plan lädt.</p><ul className="cards">{[0, 1, 2].map((i) => <li className="card skeleton" key={i}><span /><span /><span /></li>)}</ul></div>
     </div>
   )
 }
 
-function Plan({ member, onLocked }: { member: Member; onLocked: () => void }) {
+function Plan({ member }: { member: Member }) {
   const { uid, name } = member
   const now = useNow()
   const online = useOnline()
   const tab = useTab()
   const today = dateKey(now)
-  const [wide, setWide] = useState(tab !== 'heute')
+  const [wide, setWide] = useState(tab === 'woche' || tab === 'meine')
   const [config, setConfig] = useState<AppConfig | null>()
   const [data, setData] = useState<{ shifts: Shift[]; to: string } | null>(null)
   const [failed, setFailed] = useState<Problem | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [series, setSeries] = useState<{ id: string; fresh: boolean } | null>(null)
   const [clash, setClash] = useState<{ shift: Shift; others: Shift[] } | null>(null)
-  const [leaving, setLeaving] = useState<Shift | null>(null)
-  const [settings, setSettings] = useState(false)
-  const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null)
+  const [messages, setMessages] = useState<Message[]>([])
+  const [naming, setNaming] = useState(false)
+  const [toast, setToast] = useState<Toast | null>(null)
   const timer = useRef(0)
 
   // Heute reicht zum Start. Die nächsten Tage lädt die Seite erst, wenn sie jemand braucht, das spart Lesezugriffe.
-  useEffect(() => { if (tab !== 'heute') setWide(true) }, [tab])
+  useEffect(() => { if (tab === 'woche' || tab === 'meine') setWide(true) }, [tab])
   const to = wide ? addDays(today, SERIES_DAYS) : today
-  const denied = (p: Problem) => (p === 'denied' ? onLocked() : setFailed(p))
-  useWatch(() => watchConfig(setConfig, denied), [])
-  useWatch(() => watchShifts(today, to, (shifts) => { setData({ shifts, to }); setFailed(null) }, denied), [today, to])
+  useWatch(() => watchConfig(setConfig, setFailed), [])
+  useWatch(() => watchMessages(setMessages, setFailed), [])
+  useWatch(() => watchShifts(today, to, (shifts) => { setData({ shifts, to }); setFailed(null) }, setFailed), [today, to])
 
-  const say = (text: string, bad = false) => {
+  const say = (text: string, bad = false, undo?: () => void) => {
     clearTimeout(timer.current)
-    setToast({ text, bad })
-    timer.current = window.setTimeout(() => setToast(null), bad ? 8000 : 5000)
+    setToast({ text, bad, undo })
+    timer.current = window.setTimeout(() => setToast(null), bad || undo ? 8000 : 5000)
   }
 
   const shifts = data?.shifts ?? []
@@ -111,12 +112,27 @@ function Plan({ member, onLocked }: { member: Member; onLocked: () => void }) {
     }
   }
 
+  /** Ein Tipp trägt aus. Wer sich vertippt hat, holt den Platz mit „Rückgängig“ zurück, solange ihn niemand nimmt. */
   async function leave(s: Shift) {
-    setLeaving(null)
+    const via = s.people[uid]?.via
     setBusy(s.id)
     try {
       await signOff(s.id)
-      say(`Du bist bei ${s.title} am ${shortDate(s.date)} ausgetragen.`)
+      const back = new Date() >= s.opensAt || via
+      say(`Du bist bei ${s.title} ausgetragen.`, false, back ? () => void undo(s, via) : undefined)
+    } catch (e) {
+      say(PROBLEM_TEXT[e instanceof HelperError ? e.problem : 'unknown'], true)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function undo(s: Shift, via?: string) {
+    setToast(null)
+    setBusy(s.id)
+    try {
+      await signUp(s.id, name, new Date() >= s.opensAt ? undefined : via)
+      say(`Du bist wieder bei ${s.title} eingetragen.`)
     } catch (e) {
       say(PROBLEM_TEXT[e instanceof HelperError ? e.problem : 'unknown'], true)
     } finally {
@@ -125,9 +141,9 @@ function Plan({ member, onLocked }: { member: Member; onLocked: () => void }) {
   }
 
   const row = (s: Shift, level: 'h2' | 'h3' = 'h2') => (
-    <ShiftRow
+    <TaskCard
       key={s.id} shift={s} uid={uid} now={now} online={online} busy={busy === s.id} anyBusy={busy !== null} level={level} sameClose={s.date === today && sameClose}
-      onJoin={() => join(s)} onLeave={() => setLeaving(s)}
+      onJoin={() => join(s)} onLeave={() => leave(s)}
       onSeries={s.date === today ? () => { setWide(true); setSeries({ id: s.id, fresh: false }) } : undefined}
     />
   )
@@ -135,24 +151,25 @@ function Plan({ member, onLocked }: { member: Member; onLocked: () => void }) {
 
   return (
     <div className="app">
-      <DayHead today={today} now={now} shifts={todays} config={config ?? null} compact={tab !== 'heute'} title={tab === 'heute' ? longDate(today) : tab === 'woche' ? 'Die nächsten 7 Tage' : 'Meine Einsätze'} onSettings={() => setSettings(true)} />
+      <Head today={today} now={now} shifts={todays} config={config ?? null} tab={tab} name={name} onName={() => setNaming(true)} />
       {!online && <div className="wrap"><p className="note need offline" role="status"><Icon name="offline" /><span>Du bist offline. Du siehst den letzten Stand, Eintragen geht erst wieder mit Internet.</span></p></div>}
       <main className="wrap">
-        {config?.test && today <= config.test.to && <p className="note need trial"><Icon name="alert" /><span>Testbetrieb: Probier ruhig alles aus. Diese Einträge löschen wir später.</span></p>}
+        {tab !== 'feedback' && <Important messages={messages} />}
+        {config?.test && today <= config.test.to && <p className="note trial"><Icon name="alert" /><span>Testbetrieb: Probier ruhig alles aus. Diese Einträge löschen wir später.</span></p>}
         {failed && <p className="note bad" role="alert"><Icon name="alert" /><span>{PROBLEM_TEXT[failed]}</span></p>}
-        {!data && !failed && <ul className="rows" aria-busy="true">{[0, 1, 2].map((i) => <li className="row skeleton" key={i}><span /><span /><span /></li>)}</ul>}
-        {data && tab === 'heute' && (todays.length ? <><ul className="rows">{todays.map((s) => row(s))}</ul><Share shifts={todays} now={now} /></> : <NoDay config={config} today={today} />)}
+        {!data && !failed && tab !== 'feedback' && <ul className="cards" aria-busy="true">{[0, 1, 2].map((i) => <li className="card skeleton" key={i}><span /><span /><span /></li>)}</ul>}
+        {data && tab === 'heute' && (todays.length ? <><ul className="cards">{todays.map((s) => row(s))}</ul><Share shifts={todays} now={now} /></> : <NoDay config={config} today={today} />)}
         {data && tab === 'woche' && <Week shifts={shifts.filter((s) => s.date > today)} ready={data.to === to} row={row} />}
         {data && tab === 'meine' && <Mine shifts={mine} row={row} />}
+        {tab === 'feedback' && <Board now={now} online={online} />}
       </main>
       <footer className="wrap foot">
-        <p>Dein Name im Plan: <strong>{name}</strong></p>
-        <nav aria-label="Rechtliches"><a href="/impressum">Impressum</a><a href="/datenschutz">Datenschutz</a><a href="/admin">Orga-Team</a></nav>
+        <nav aria-label="Rechtliches"><a href="/impressum">Impressum</a><a href="/datenschutz">Datenschutz</a><a href="/leitung">Leitung</a></nav>
       </footer>
       <nav className="tabs" aria-label="Ansicht">
         {TABS.map(([t, label, icon]) => <a key={t} href={`#${t}`} aria-current={tab === t ? 'page' : undefined}><Icon name={icon} />{label}</a>)}
       </nav>
-      <div aria-live="polite" className="toasts">{toast && <p className="toast"><Icon name={toast.bad ? 'alert' : 'check'} /><span>{toast.text}</span></p>}</div>
+      <div aria-live="polite" className="toasts">{toast && <p className="toast"><Icon name={toast.bad ? 'alert' : 'check'} /><span>{toast.text}</span>{toast.undo && <button onClick={toast.undo}>Rückgängig</button>}</p>}</div>
 
       {clash && (
         <Sheet title="Zur gleichen Zeit eingetragen" onClose={() => setClash(null)}>
@@ -163,47 +180,37 @@ function Plan({ member, onLocked }: { member: Member; onLocked: () => void }) {
           </div>
         </Sheet>
       )}
-      {leaving && (
-        <Sheet title={`Bei ${leaving.title} austragen?`} onClose={() => setLeaving(null)}>
-          <p>{longDate(leaving.date)}. Dein Platz wird wieder frei.</p>
-          <div className="actions">
-            <button className="btn bad" onClick={() => leave(leaving)}>Austragen</button>
-            <button className="btn quiet" onClick={() => setLeaving(null)}>Platz behalten</button>
-          </div>
-        </Sheet>
-      )}
       {seriesShift && <SeriesSheet today={seriesShift} shifts={shifts} uid={uid} name={name} fresh={series!.fresh} ready={data!.to === to && wide} onClose={(m) => { setSeries(null); if (m) say(m) }} />}
-      {settings && <SettingsSheet name={name} onClose={(m) => { setSettings(false); if (m) say(m) }} />}
+      {naming && <NameSheet name={name} onClose={(m) => { setNaming(false); if (m) say(m) }} />}
     </div>
   )
 }
 
-function DayHead({ today, now, shifts, config, compact, title, onSettings }: {
-  today: string; now: Date; shifts: Shift[]; config: AppConfig | null; compact: boolean; title: string; onSettings: () => void
+interface Toast { text: string; bad?: boolean; undo?: () => void }
+
+function Head({ today, now, shifts, config, tab, name, onName }: {
+  today: string; now: Date; shifts: Shift[]; config: AppConfig | null; tab: Tab; name: string; onName: () => void
 }) {
   const p = prayerTimes(today, config?.prayer ?? DEFAULT_PRAYER)
   const live = shifts.filter((s) => !s.cancelled)
   const opens = live.length ? new Date(Math.min(...live.map((s) => s.opensAt.getTime()))) : p.fajr
   const closes = live.length ? new Date(Math.max(...live.map((s) => s.closesAt.getTime()))) : p.asr
-  const until = Math.abs(closes.getTime() - p.asr.getTime()) < 60000 ? `bis Asr, ${clock(closes)}` : `bis ${clock(closes)} Uhr`
+  const asr = Math.abs(closes.getTime() - p.asr.getTime()) < 60000
   return (
     <header className="day-head">
       <div className="wrap">
         <div className="brand">
           <img src="/logo.png" alt="" width="52" height="52" />
-          <span>Verein der Zukunft</span>
-          <button className="gear" onClick={onSettings} aria-label="Einstellungen"><Icon name="settings" /></button>
+          <div><p>{site().name}</p><p className="who">{name}<button onClick={onName}>Name ändern</button></p></div>
         </div>
-        <div className="head-main">
-        <div><h1>{title}</h1>{!compact && live.length > 0 && <Summary shifts={shifts} now={now} />}</div>
-        {!compact && live.length > 0 && (
-          <DayArch now={now} fajr={p.fajr} maghrib={p.maghrib} opens={opens} closes={closes}>
-            {now < opens ? <><span>Eintragen öffnet in</span><strong>{duration(opens.getTime() - now.getTime())}</strong></>
-              : now < closes ? <><span>Eintragen geht noch</span><strong>{duration(closes.getTime() - now.getTime())}</strong><span>{until}</span></>
-                : <><strong>Geschlossen</strong><span>Morgen ab Fajr geht es weiter</span></>}
-          </DayArch>
-        )}
-        </div>
+        <h1>{TITLE[tab] || longDate(today)}</h1>
+        {tab === 'heute' && live.length > 0 && <>
+          <Summary shifts={shifts} now={now} />
+          <dl className="times">
+            <div><dt>Eintragen</dt><dd>{now < opens ? `ab ${clock(opens)} Uhr` : now < closes ? `bis ${asr ? 'Asr, ' : ''}${clock(closes)} Uhr` : 'morgen ab Fajr'}</dd></div>
+            <div><dt>Iftar</dt><dd>{clock(p.maghrib)} Uhr</dd></div>
+          </dl>
+        </>}
       </div>
     </header>
   )
@@ -234,17 +241,17 @@ function groupByDay(shifts: Shift[]): [string, Shift[]][] {
 
 function Week({ shifts, ready, row }: { shifts: Shift[]; ready: boolean; row: (s: Shift, level: 'h3') => React.ReactNode }) {
   const byDay = groupByDay(shifts)
-  if (!ready) return <ul className="rows" aria-busy="true">{[0, 1, 2].map((i) => <li className="row skeleton" key={i}><span /><span /><span /></li>)}</ul>
-  if (!byDay.length) return <div className="empty"><h2>Noch keine Aufgaben</h2><p>Für die nächsten 7 Tage hat das Orga-Team nichts geplant.</p></div>
+  if (!ready) return <ul className="cards" aria-busy="true">{[0, 1, 2].map((i) => <li className="card skeleton" key={i}><span /><span /><span /></li>)}</ul>
+  if (!byDay.length) return <div className="empty"><h2>Noch keine Aufgaben</h2><p>Für die nächsten 7 Tage hat die Leitung nichts geplant.</p></div>
   return (
     <>
-      <p className="lead">Eintragen geht am selben Tag. Für mehrere Tage trägst du dich heute ein und tippst auf „Auch nächste Tage“.</p>
+      <p className="lead">Für mehrere Tage trägst du dich heute ein und tippst auf „Auch nächste Tage“.</p>
       {byDay.map(([date, list], i) => {
         const gap = list.reduce((n, s) => n + (s.cancelled ? 0 : free(s)), 0)
         return (
           <details className="day" key={date} open={i === 0}>
-            <summary><h2>{longDate(date)}</h2><span className={gap ? 'tag need' : 'tag'}>{!gap && <Icon name="check" />}{gap ? `${gap} frei` : 'Voll'}</span><Icon name="down" /></summary>
-            <ul className="rows">{list.map((s) => row(s, 'h3'))}</ul>
+            <summary><h2>{longDate(date)}</h2><span className={gap ? 'state need' : 'state full'}>{gap ? `${gap} fehlen` : 'Voll'}</span><Icon name="down" /></summary>
+            <ul className="cards">{list.map((s) => row(s, 'h3'))}</ul>
           </details>
         )
       })}
@@ -255,5 +262,5 @@ function Week({ shifts, ready, row }: { shifts: Shift[]; ready: boolean; row: (s
 function Mine({ shifts, row }: { shifts: Shift[]; row: (s: Shift, level: 'h3') => React.ReactNode }) {
   if (!shifts.length) return <div className="empty"><h2>Du bist noch nirgends eingetragen</h2><p>Such dir unter „Heute“ eine Aufgabe aus.</p><a className="btn" href="#heute">Zu den Aufgaben</a></div>
   const byDay = groupByDay(shifts)
-  return <>{byDay.map(([date, list]) => <section className="mine-day" key={date}><h2>{longDate(date)}</h2><ul className="rows">{list.map((s) => row(s, 'h3'))}</ul></section>)}</>
+  return <>{byDay.map(([date, list]) => <section className="mine-day" key={date}><h2>{longDate(date)}</h2><ul className="cards">{list.map((s) => row(s, 'h3'))}</ul></section>)}</>
 }

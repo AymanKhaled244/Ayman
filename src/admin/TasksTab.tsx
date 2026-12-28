@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { type TaskDraft, deleteTask, futureEntries, saveOrder, saveTask, syncText } from '../lib/admin-api'
+import { type TaskDraft, syncText } from '../lib/admin-api'
 import { DEFAULT_CLOSES, DEFAULT_OPENS } from '../lib/schedule'
 import { eachDay } from '../lib/time'
 import type { Task } from '../lib/types'
@@ -15,7 +15,7 @@ const BLANK: TaskDraft = {
 }
 
 export function TasksTab() {
-  const { cfg, tasks, run, busy } = useAdmin()
+  const { cfg, tasks, office, run, busy } = useAdmin()
   const [edit, setEdit] = useState<Task | 'new' | null>(null)
   const [del, setDel] = useState<{ task: Task; entries: number } | null>(null)
   const [order, setOrder] = useState<string[] | null>(null)
@@ -36,7 +36,7 @@ export function TasksTab() {
   }
   const save = async (d: TaskDraft) => {
     const id = edit === 'new' ? undefined : edit?.id
-    if (await run(async () => `${d.title} ist gespeichert. ${syncText(await saveTask(cfg, tasks, d, id))}`)) setEdit(null)
+    if (await run(async () => `${d.title} ist gespeichert. ${syncText(await office.saveTask(cfg, tasks, d, id))}`)) setEdit(null)
   }
 
   return (
@@ -59,14 +59,14 @@ export function TasksTab() {
             </div>
             <div className="adm-row-actions">
               <button className="btn quiet" onClick={() => setEdit(t)}><Icon name="edit" />Bearbeiten<span className="vh"> von {t.title}</span></button>
-              <button className="link bad" disabled={busy} onClick={() => run(async () => setDel({ task: t, entries: await futureEntries(t.id) }))}>Löschen<span className="vh"> von {t.title}</span></button>
+              <button className="link bad" disabled={busy} onClick={() => run(async () => setDel({ task: t, entries: await office.futureEntries(t.id) }))}>Löschen<span className="vh"> von {t.title}</span></button>
             </div>
           </li>
         ))}
       </ul>
       {order && (
         <div className="adm-savebar">
-          <button className="btn" disabled={busy} aria-busy={busy} onClick={async () => { if (await run(async () => { await saveOrder(cfg, list); return 'Neue Reihenfolge gespeichert.' })) setOrder(null) }}>Reihenfolge speichern</button>
+          <button className="btn" disabled={busy} aria-busy={busy} onClick={async () => { if (await run(async () => { await office.saveOrder(cfg, list); return 'Neue Reihenfolge gespeichert.' })) setOrder(null) }}>Reihenfolge speichern</button>
           <button className="btn quiet" disabled={busy} onClick={() => setOrder(null)}>Verwerfen</button>
         </div>
       )}
@@ -78,7 +78,7 @@ export function TasksTab() {
       )}
       {del && (
         <Confirm title={`${del.task.title} löschen?`} action="Aufgabe löschen" busy={busy} onClose={() => setDel(null)} onYes={async () => {
-          if (await run(async () => { await deleteTask(del.task.id); return `${del.task.title} ist gelöscht.` })) setDel(null)
+          if (await run(async () => { await office.deleteTask(del.task.id); return `${del.task.title} ist gelöscht.` })) setDel(null)
         }}>
           <p>{del.entries ? `Ab heute gehen dabei ${del.entries === 1 ? '1 Eintrag' : `${del.entries} Einträge`} verloren. Sag den Leuten Bescheid.` : 'Ab heute ist hier niemand eingetragen.'} Vergangene Tage bleiben in der Übersicht.</p>
         </Confirm>

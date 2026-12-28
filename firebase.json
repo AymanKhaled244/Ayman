@@ -71,7 +71,7 @@
         ]
       },
       {
-        "source": "/@(index.html|sw.js|manifest.webmanifest|firebase-config.json|admin|impressum|datenschutz)",
+        "source": "/@(index.html|sw.js|manifest.webmanifest|firebase-config.json|leitung|admin|impressum|datenschutz)",
         "headers": [
           {
             "key": "Cache-Control",

@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { type Access, type AdminConfig, textOf, watchAccess, watchAdminConfig, watchTasks } from '../lib/admin-api'
+import { type Access, type AdminConfig, type Area, officeOf, prepare, textOf, watchAccess, watchAreas } from '../lib/admin-api'
+import { site } from '../lib/firebase'
 import { dateKey } from '../lib/time'
 import type { Task } from '../lib/types'
 import { Icon, type IconName } from '../ui/Icon'
 import { useOnline, useWatch } from '../ui/hooks'
-import { ClubTab } from './ClubTab'
 import { DayTab } from './DayTab'
-import { GapsTab } from './GapsTab'
+import { FeedbackTab } from './FeedbackTab'
 import { Gate } from './Gate'
-import { SeasonTab } from './SeasonTab'
+import { NoticesTab } from './NoticesTab'
+import { SettingsTab } from './SettingsTab'
 import { Setup } from './Setup'
 import { TasksTab } from './TasksTab'
 import './admin.css'
@@ -17,10 +18,10 @@ import { Bad, Loading } from './parts'
 
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'tag', label: 'Tag', icon: 'calendar' },
-  { id: 'luecken', label: 'Lücken', icon: 'gate' },
+  { id: 'wichtig', label: 'Wichtig', icon: 'alert' },
+  { id: 'feedback', label: 'Feedback', icon: 'pin' },
   { id: 'aufgaben', label: 'Aufgaben', icon: 'list' },
-  { id: 'zeitraum', label: 'Zeitraum', icon: 'moon' },
-  { id: 'verein', label: 'Verein', icon: 'person' },
+  { id: 'mehr', label: 'Mehr', icon: 'settings' },
 ]
 
 interface Say { text: string; bad: boolean }
@@ -46,27 +47,57 @@ export function AdminApp() {
   const [error, setError] = useState('')
   const online = useOnline()
   useWatch(() => watchAccess((a) => { setAccess(a); setError('') }, setError), [])
-  useEffect(() => { document.title = 'Orga-Team | Verein der Zukunft' }, [])
+  useEffect(() => { document.title = `Leitung | ${site().name}` }, [])
 
   return (
     <div className="adm">
       <header className="adm-top">
         <div className="adm-wrap">
           <img src="/icon-192.png" alt="" width="40" height="40" />
-          <p>Verein der Zukunft<span>Helferplan, Orga-Team</span></p>
-          <a href="/">Helferansicht</a>
+          <p>Leitung<span>Ramadan-Helferplan</span></p>
+          <a href="/">Zur Seite</a>
         </div>
       </header>
       {!online && <p className="adm-offline" role="status"><Icon name="offline" />Du bist offline. Ändern geht erst wieder mit Internet.</p>}
       {error ? <Broken text={error} />
         : !access ? <main className="adm-wrap adm-main"><Loading /></main>
-          : access.kind === 'admin' ? <Office key={access.uid} uid={access.uid} />
-            : <main className="adm-wrap"><Gate access={access} /></main>}
+          : access.kind === 'admin' ? <Desk key={access.uid} />
+            : <main className="adm-wrap"><Gate /></main>}
     </div>
   )
 }
 
-function Office({ uid }: { uid: string }) {
+/** Ein Login, alle Webseiten. Der Umschalter steht immer ganz oben. */
+function Desk() {
+  const [areas, setAreas] = useState<Area[]>()
+  const [area, setArea] = useState(site().area)
+  const [ready, setReady] = useState(false)
+  const [error, setError] = useState('')
+  useWatch(() => watchAreas(setAreas, setError), [])
+  const started = useRef(false)
+  useEffect(() => {
+    if (!areas || started.current) return
+    started.current = true
+    prepare(areas).catch((e) => setError(textOf(e))).finally(() => setReady(true))
+  }, [areas])
+  if (error) return <Broken text={error} />
+  if (!areas || !ready) return <main className="adm-wrap adm-main"><p role="status">Einen Moment, ich bereite den Plan vor. Lass die Seite offen.</p><Loading /></main>
+  const here = areas.find((a) => a.id === area) ?? areas[0]
+  if (!here) return <Broken text="Es ist noch keine Seite eingerichtet." />
+  return (
+    <>
+      {areas.length > 1 && (
+        <div className="adm-sites" role="group" aria-label="Webseite wählen">
+          <div className="adm-wrap">{areas.map((a) => <button key={a.id} aria-pressed={a.id === here.id} onClick={() => setArea(a.id)}>{a.id === here.id && <Icon name="check" />}{a.label}</button>)}</div>
+        </div>
+      )}
+      <Office key={here.id} area={here} />
+    </>
+  )
+}
+
+function Office({ area }: { area: Area }) {
+  const [office] = useState(() => officeOf(area.id))
   const [cfg, setCfg] = useState<AdminConfig | null>()
   const [tasks, setTasks] = useState<Task[]>()
   const [error, setError] = useState('')
@@ -77,8 +108,8 @@ function Office({ uid }: { uid: string }) {
   const [settingUp, setSettingUp] = useState(false)
   const working = useRef(false)
   const tab = useHash()
-  useWatch(() => watchAdminConfig(setCfg, setError), [])
-  useWatch(() => watchTasks(setTasks, setError), [])
+  useWatch(() => office.watchAdminConfig(setCfg, setError), [])
+  useWatch(() => office.watchTasks(setTasks, setError), [])
 
   useEffect(() => {
     if (!say) return
@@ -104,13 +135,13 @@ function Office({ uid }: { uid: string }) {
   }, [])
   const goDay = useCallback((date: string) => { setPicked(date); if (readTab() !== 'tag') location.hash = 'tag' }, [])
   const date = picked || (cfg ? firstDay(cfg) : '')
-  const ctx = useMemo<AdminCtx | null>(() => (cfg && tasks ? { cfg, tasks, uid, date, goDay, run, busy } : null), [cfg, tasks, uid, date, goDay, run, busy])
+  const ctx = useMemo<AdminCtx | null>(() => (cfg && tasks ? { cfg, tasks, office, label: area.label, date, goDay, run, busy } : null), [cfg, tasks, office, area.label, date, goDay, run, busy])
 
   if (error) return <Broken text={error} />
   if (cfg === null || settingUp) {
     return (
       <main className="adm-wrap">
-        <Setup busy={busy} onSetUp={async (action) => { setSettingUp(true); const ok = await run(action); setSettingUp(false); return ok }} />
+        <Setup office={office} busy={busy} onSetUp={async (action) => { setSettingUp(true); const ok = await run(action); setSettingUp(false); return ok }} />
         <Toast say={say} />
       </main>
     )
@@ -126,12 +157,12 @@ function Office({ uid }: { uid: string }) {
         </div>
       </nav>
       <main className="adm-wrap adm-main">
-        {remind && tab !== 'verein' && <p className="note need"><Icon name="alert" /><span>Der Ramadan ist vorbei. <a href="#verein">Lösch jetzt die Namen der Helfer.</a></span></p>}
+        {remind && tab !== 'mehr' && <p className="note need"><Icon name="alert" /><span>Der Ramadan ist vorbei. <a href="#mehr">Lösch jetzt die Namen der Helfer.</a></span></p>}
         {tab === 'tag' && <DayTab />}
-        {tab === 'luecken' && <GapsTab />}
+        {tab === 'wichtig' && <NoticesTab />}
+        {tab === 'feedback' && <FeedbackTab />}
         {tab === 'aufgaben' && <TasksTab />}
-        {tab === 'zeitraum' && <SeasonTab key={`${ctx.cfg.seasonStart}/${ctx.cfg.seasonEnd}`} />}
-        {tab === 'verein' && <ClubTab />}
+        {tab === 'mehr' && <SettingsTab />}
       </main>
       <Toast say={say} />
     </Ctx.Provider>

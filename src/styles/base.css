@@ -99,7 +99,8 @@ time, dd { font-variant-numeric: tabular-nums; }
   .btn.bad:not(:disabled):hover { background: var(--bad-bg); }
 }
 .btn[aria-busy='true'] { cursor: progress; }
-.btn.wide { width: 100%; }
+.btn.wide, .btn.big { width: 100%; }
+.btn.big { min-height: 3.5rem; font-size: 1.1875rem; }
 .link { background: none; border: 0; padding: 0.625rem 0; min-height: 2.75rem; color: var(--act); font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1.5px; cursor: pointer; }
 .link.bad { color: var(--bad); }
 

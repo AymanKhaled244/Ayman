@@ -1,15 +1,16 @@
 import { type FormEvent, useState } from 'react'
-import { type TaskDraft, addPerson, overrideDay, removePerson, resetDay } from '../lib/admin-api'
+import type { TaskDraft } from '../lib/admin-api'
 import { dayPlanText, seatsLeft, timeRange } from '../lib/export'
-import { buildShift, free, peopleList, taken } from '../lib/schedule'
+import { buildShift, free, shiftState, taken } from '../lib/schedule'
 import { addDays, clock, dateKey, longDate } from '../lib/time'
 import type { Shift, TimeRef } from '../lib/types'
-import { Niches } from '../helper/Niches'
 import { Icon } from '../ui/Icon'
 import { Sheet } from '../ui/Sheet'
+import { Meter, Names, Status } from '../ui/TaskParts'
+import { Gaps } from './Gaps'
 import { TaskForm } from './TaskForm'
 import { firstDay, useAdmin, useShifts } from './ctx'
-import { Bad, Confirm, CopyButton, Loading, NO_NAME, NameFields, joinName } from './parts'
+import { Bad, Confirm, CopyButton, Field, Loading, cleanName } from './parts'
 
 type Open =
   | { kind: 'add' | 'edit' | 'reset'; id: string }
@@ -17,7 +18,7 @@ type Open =
   | { kind: 'share' }
 
 export function DayTab() {
-  const { cfg, tasks, date, goDay, run, busy } = useAdmin()
+  const { cfg, tasks, office, date, goDay, run, busy } = useAdmin()
   const { shifts, error } = useShifts(date, date)
   const [open, setOpen] = useState<Open | null>(null)
   const today = dateKey(new Date())
@@ -29,7 +30,7 @@ export function DayTab() {
   const gaps = shifts?.filter((s) => !s.cancelled && free(s) > 0) ?? []
   const rest = shifts?.filter((s) => !gaps.includes(s)) ?? []
   const missing = gaps.reduce((n, s) => n + free(s), 0)
-  const rows = (list: Shift[]) => <ul className="adm-rows">{list.map((s) => <Row key={s.id} s={s} onOpen={setOpen} />)}</ul>
+  const rows = (list: Shift[]) => <ul className="cards">{list.map((s) => <Row key={s.id} s={s} onOpen={setOpen} />)}</ul>
 
   return (
     <>
@@ -51,7 +52,7 @@ export function DayTab() {
       {error ? <Bad>{error}</Bad> : !shifts ? <Loading /> : !shifts.length ? (
         <div className="adm-empty">
           <h2>Kein Plan für diesen Tag</h2>
-          <p>{date < cfg.seasonStart || date > cfg.seasonEnd ? `Der Ramadan geht vom ${longDate(cfg.seasonStart)} bis ${longDate(cfg.seasonEnd)}.` : 'Leg im Bereich „Aufgaben“ eine Aufgabe an oder erzeuge die Tage unter „Zeitraum“ neu.'}</p>
+          <p>{date < cfg.seasonStart || date > cfg.seasonEnd ? `Der Ramadan geht vom ${longDate(cfg.seasonStart)} bis ${longDate(cfg.seasonEnd)}.` : 'Leg im Bereich „Aufgaben“ eine Aufgabe an oder erzeuge die Tage unter „Mehr“ neu.'}</p>
         </div>
       ) : <>
         {gaps.length > 0 && <section>
@@ -64,23 +65,25 @@ export function DayTab() {
         </section>}
       </>}
 
+      <details className="adm-next"><summary><h2>Wo fehlt noch jemand?</h2><Icon name="down" /></summary><Gaps /></details>
+
       {open?.kind === 'share' && shifts && <ShareSheet text={dayPlanText(shifts, date)} onClose={close} />}
-      {open?.kind === 'add' && current && <AddSheet s={current} busy={busy} onClose={close} onAdd={(name) => act(() => addPerson(current.id, name), `${name} ist bei ${current.title} eingetragen.`)} />}
+      {open?.kind === 'add' && current && <AddSheet s={current} busy={busy} onClose={close} onAdd={(name) => act(() => office.addPerson(current.id, name), `${name} ist bei ${current.title} eingetragen.`)} />}
       {open?.kind === 'remove' && current && (
-        <Confirm title={`${open.name} austragen?`} action="Austragen" busy={busy} onClose={close} onYes={() => act(() => removePerson(current.id, open.key), `${open.name} ist ausgetragen.`)}>
+        <Confirm title={`${open.name} austragen?`} action="Austragen" busy={busy} onClose={close} onYes={() => act(() => office.removePerson(current.id, open.key), `${open.name} ist ausgetragen.`)}>
           <p>Der Platz bei {current.title} am {longDate(date)} wird wieder frei.</p>
         </Confirm>
       )}
       {open?.kind === 'reset' && current && (
         <Confirm title="Zurück auf Standard?" action="Zurücksetzen" busy={busy} onClose={close} onYes={() => {
           const task = tasks.find((t) => t.id === current.taskId)
-          if (task) void act(() => resetDay(current, task, cfg), `${current.title} läuft an diesem Tag wieder wie sonst.`)
+          if (task) void act(() => office.resetDay(current, task, cfg), `${current.title} läuft an diesem Tag wieder wie sonst.`)
         }}>
           <p>{current.title} bekommt am {longDate(date)} wieder die Angaben aus dem Bereich „Aufgaben“. Eingetragene Helfer bleiben.</p>
         </Confirm>
       )}
       {open?.kind === 'edit' && current && <EditSheet s={current} busy={busy} onClose={close} onSave={(d, cancelled) => act(
-        () => overrideDay(current.id, buildShift({ ...d, id: current.taskId, order: current.order }, date, cfg.prayer), cancelled),
+        () => office.overrideDay(current.id, buildShift({ ...d, id: current.taskId, order: current.order }, date, cfg.prayer), cancelled),
         `${d.title} ist für diesen Tag geändert.`,
       )} />}
     </>
@@ -89,33 +92,22 @@ export function DayTab() {
 
 function Row({ s, onOpen }: { s: Shift; onOpen: (o: Open) => void }) {
   const { tasks } = useAdmin()
-  const people = peopleList(s)
   const n = free(s)
+  const now = new Date()
   return (
-    <li className="adm-shift">
-      <div className="adm-row-head">
+    <li className={`card is-${shiftState(s, now)}`} data-task={s.title}>
+      <div className="card-head">
         <div>
           <h3>{s.title}</h3>
-          <p className="adm-meta">{timeRange(s)}{s.custom ? ', für diesen Tag geändert' : ''}</p>
-          {s.note && <p className="adm-meta">{s.note}</p>}
+          <p className="card-when">{timeRange(s)}{s.custom ? ', für diesen Tag geändert' : ''}</p>
         </div>
+        <Status shift={s} now={now} />
       </div>
-      <p className="adm-row-seats">
-        {!s.cancelled && <><Niches shift={s} uid="" now={new Date()} /><span className="vh">{taken(s)} von {s.seats} besetzt</span></>}
-        {s.cancelled
-          ? <span className="adm-tag"><Icon name="close" />Fällt aus</span>
-          : n > 0 ? <span className="adm-tag need">{n === 1 ? '1 fehlt' : `${n} fehlen`}</span> : <span className="adm-tag"><Icon name="check" />Voll</span>}
-      </p>
-      {people.length > 0 && (
-        <ul className="adm-people">
-          {people.map((p) => (
-            <li key={p.key}>
-              <span>{p.name}</span>
-              <button onClick={() => onOpen({ kind: 'remove', id: s.id, key: p.key, name: p.name })}><Icon name="close" /><span className="vh">{p.name} bei {s.title} austragen</span></button>
-            </li>
-          ))}
-        </ul>
-      )}
+      {s.note && <p className="card-note">{s.note}</p>}
+      {!s.cancelled && <Meter shift={s} />}
+      <Names shift={s} extra={(key, name) => (
+        <button className="adm-x" onClick={() => onOpen({ kind: 'remove', id: s.id, key, name })}><Icon name="close" /><span className="vh">{name} bei {s.title} austragen</span></button>
+      )} />
       <div className="adm-row-actions">
         {!s.cancelled && n > 0 && <button className="btn quiet" onClick={() => onOpen({ kind: 'add', id: s.id })}><Icon name="plus" />Person eintragen<span className="vh"> bei {s.title}</span></button>}
         <button className="link" onClick={() => onOpen({ kind: 'edit', id: s.id })}>Tag ändern<span className="vh"> bei {s.title}</span></button>
@@ -140,20 +132,21 @@ function ShareSheet({ text, onClose }: { text: string; onClose: () => void }) {
 }
 
 function AddSheet({ s, busy, onAdd, onClose }: { s: Shift; busy: boolean; onAdd: (name: string) => void; onClose: () => void }) {
-  const [n, set] = useState(NO_NAME)
+  const [text, setText] = useState('')
   const [wrong, setWrong] = useState(false)
+  const name = cleanName(text)
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    const name = joinName(n)
     if (name) onAdd(name)
     else setWrong(true)
   }
   return (
     <Sheet keepOpen title={`Bei ${s.title} eintragen`} onClose={onClose}>
       <form className="stack" onSubmit={submit}>
-        <p>{free(s) ? seatsLeft(free(s)) : 'Alle Plätze sind belegt'}. Nur ein Admin kann diese Person wieder austragen.</p>
-        <NameFields value={n} autoFocus onChange={(v) => { set(v); setWrong(false) }} />
-        {wrong && <Bad>Trag den Vornamen und einen Buchstaben vom Nachnamen ein.</Bad>}
+        <p>{free(s) ? seatsLeft(free(s)) : 'Alle Plätze sind belegt'}. Nur die Leitung kann diese Person wieder austragen.</p>
+        <Field label="Name" hint={name ? `Im Plan steht: ${name}` : 'Vom Nachnamen bleibt nur der erste Buchstabe.'} wrong={wrong ? 'Schreib den Namen nur mit Buchstaben.' : undefined}>
+          {(id, d) => <input id={id} aria-describedby={d} aria-invalid={wrong} maxLength={60} autoComplete="off" autoCapitalize="words" autoFocus value={text} onChange={(e) => { setText(e.target.value); setWrong(false) }} />}
+        </Field>
         <div className="actions">
           <button className="btn" disabled={busy} aria-busy={busy}>Eintragen</button>
           <button type="button" className="btn quiet" onClick={onClose}>Abbrechen</button>

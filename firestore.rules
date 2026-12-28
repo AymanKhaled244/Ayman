@@ -4,170 +4,168 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ---------- Wer fragt? ----------
-
-    // Admin ist, wessen Konto in /admins steht. Hinein kommt man nur mit einem Einladungslink:
-    // den ersten erzeugt online-stellen.mjs, weitere ein Admin.
+    // Leitung ist, wessen Konto in /admins steht. Hinein schreibt nur online-stellen.mjs.
     function isAdmin() {
       return request.auth != null
         && request.auth.token.get('email', '') != ''
         && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
-    function clubCode() {
-      return get(/databases/$(database)/documents/secrets/access).data.code;
-    }
-
-    function member() {
-      return get(/databases/$(database)/documents/members/$(request.auth.uid)).data;
-    }
-
-    // Ändert der Admin den Code, passt der gespeicherte nicht mehr und das Gerät muss ihn neu eingeben.
-    function isMember() {
-      return request.auth != null && member().code == clubCode();
-    }
-
-    // Vorname und ein Buchstabe: "Amina K."
-    function validName(n) {
-      return n is string && n.size() <= 40 && n.matches("^\\p{L}[\\p{L}\\p{M} '’-]{0,29} \\p{L}\\.$");
-    }
-
-    // ---------- Helfer ----------
-
-    match /members/{uid} {
-      allow get: if request.auth != null && request.auth.uid == uid;
-      allow read, delete: if isAdmin();
-      allow delete: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null
-        && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['code', 'name', 'consent', 'at'])
-        && validName(request.resource.data.name)
-        && request.resource.data.consent == true
-        && request.resource.data.at == request.time
-        && request.resource.data.code is string
-        && request.resource.data.code == clubCode();
-    }
-
-    // Der Vereinscode: nur Admins lesen ihn. Helfer schicken ihren Code, die Rules vergleichen.
-    match /secrets/access {
-      allow read: if isAdmin();
-      allow create, update: if isAdmin()
-        && request.resource.data.keys().hasOnly(['code'])
-        && request.resource.data.code is string
-        && request.resource.data.code.size() >= 12
-        && request.resource.data.code.size() <= 60;
-    }
-
-    match /config/app {
-      allow get: if isAdmin() || isMember();
-      allow create, update: if isAdmin();
-    }
-
-    // ---------- Admins ----------
-
     match /admins/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Jede Webseite hat ihren eigenen Bereich. Die Hauptseite heißt "haupt", jede weitere hat eine zufällige Kennung,
+    // die nur ihre eigene Seite kennt. Auflisten kann die Bereiche nur die Leitung.
+    match /areas/{area} {
       allow read: if isAdmin();
-      // Einladung einlösen: Sie muss gelten und im selben Schritt verschwinden, damit sie nur einmal wirkt.
-      allow create: if request.auth != null
-        && request.auth.uid == uid
-        && request.auth.token.get('email', '') != ''
-        && request.resource.data.keys().hasOnly(['email', 'invite', 'at'])
-        && request.resource.data.email == request.auth.token.email
-        && request.resource.data.at == request.time
-        && validInvite(request.resource.data.invite)
-        && get(/databases/$(database)/documents/invites/$(request.resource.data.invite)).data.until > request.time
-        && !existsAfter(/databases/$(database)/documents/invites/$(request.resource.data.invite));
-      // Niemand sperrt sich selbst aus.
-      allow delete: if isAdmin() && request.auth.uid != uid;
-    }
 
-    function validInvite(code) {
-      return code is string && code.matches('^[a-z0-9-]{16,60}$');
-    }
-
-    match /invites/{code} {
-      allow read: if isAdmin();
-      allow create: if isAdmin() && validInvite(code)
-        && request.resource.data.keys().hasOnly(['until'])
-        && request.resource.data.until is timestamp
-        && request.resource.data.until <= request.time + duration.value(8, 'd');
-      // Beim Einlösen löscht der neue Admin seine eigene Einladung.
-      allow delete: if isAdmin()
-        || (request.auth != null && getAfter(/databases/$(database)/documents/admins/$(request.auth.uid)).data.invite == code);
-    }
-
-    match /tasks/{taskId} {
-      allow read, delete: if isAdmin();
-      allow create, update: if isAdmin()
-        && request.resource.data.title is string
-        && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 60
-        && request.resource.data.note is string && request.resource.data.note.size() <= 200
-        && request.resource.data.seats is int
-        && request.resource.data.seats >= 0 && request.resource.data.seats <= 60;
-    }
-
-    // ---------- Aufgaben pro Tag ----------
-
-    match /shifts/{shiftId} {
-      allow read: if isAdmin() || isMember();
-      allow delete: if isAdmin();
-      allow create, update: if isAdmin() && validShift(request.resource.data, shiftId);
-      allow update: if isMember() && (joins() || leaves());
-
-      function validShift(s, id) {
-        return s.date is string && s.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-          && s.taskId is string && id == s.date + '_' + s.taskId
-          && s.title is string && s.title.size() >= 1 && s.title.size() <= 60
-          && s.note is string && s.note.size() <= 200
-          && s.seats is int && s.seats >= 0 && s.seats <= 60
-          && s.people is map && s.people.size() <= s.seats
-          && s.dayAt is timestamp && s.opensAt is timestamp && s.closesAt is timestamp
-          && (s.get('timeText', null) == null || (s.timeText is string && s.timeText.size() <= 40))
-          && s.cancelled is bool;
+      function member() {
+        return get(/databases/$(database)/documents/areas/$(area)/members/$(request.auth.uid)).data;
       }
 
-      // Helfer dürfen nur ihren eigenen Schlüssel in `people` anfassen.
-      function onlyMine() {
-        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['people'])
-          && request.resource.data.people.diff(resource.data.people).affectedKeys().hasOnly([request.auth.uid]);
+      // Hat dieses Gerät in diesem Bereich seinen Namen gesagt?
+      function isMember() {
+        return request.auth != null && exists(/databases/$(database)/documents/areas/$(area)/members/$(request.auth.uid));
       }
 
-      function joins() {
-        let s = resource.data;
-        let entry = request.resource.data.people[request.auth.uid];
-        return onlyMine()
-          && !(request.auth.uid in s.people)
-          && entry.keys().hasOnly(['name', 'at', 'via'])
-          // Sonst könnte jemand beliebig große Daten im Tagesdokument ablegen.
-          && (!('via' in entry) || (entry.via is string && entry.via.size() <= 100))
-          && entry.name == member().name
-          && entry.at == request.time
-          && request.resource.data.people.size() <= s.seats
-          && s.cancelled == false
-          && request.time < s.closesAt
-          && (request.time >= s.opensAt || continues(entry, s));
+      // "Amina" oder "Amina K."
+      function validName(n) {
+        return n is string && n.size() <= 40 && n.matches("^\\p{L}[\\p{L}\\p{M} '’-]{0,29}( \\p{L}\\.)?$");
       }
 
-      // Wer heute eingetragen ist, darf dieselbe Aufgabe für die nächsten 7 Tage gleich mit übernehmen.
-      // `via` muss der heutige Tag sein (dayAt ist 12 Uhr mittags), sonst käme man über früh geöffnete Tage weiter.
-      // 170 Stunden = 7 Tage plus Luft für die Zeitumstellung.
-      function continues(entry, s) {
-        let today = get(/databases/$(database)/documents/shifts/$(entry.via)).data;
-        return today.taskId == s.taskId
-          && request.auth.uid in today.people
-          && request.time >= today.dayAt - duration.value(13, 'h')
-          && request.time >= today.opensAt
-          && request.time < today.closesAt
-          && s.dayAt > today.dayAt
-          && s.dayAt <= today.dayAt + duration.value(170, 'h');
+      match /members/{uid} {
+        allow get: if request.auth != null && request.auth.uid == uid;
+        allow read, delete: if isAdmin();
+        allow delete: if request.auth != null && request.auth.uid == uid;
+        allow create, update: if request.auth != null
+          && request.auth.uid == uid
+          && exists(/databases/$(database)/documents/areas/$(area))
+          && request.resource.data.keys().hasOnly(['name', 'consent', 'at'])
+          && validName(request.resource.data.name)
+          && request.resource.data.consent == true
+          && request.resource.data.at == request.time;
       }
 
-      function leaves() {
-        return onlyMine()
-          && request.auth.uid in resource.data.people
-          && !(request.auth.uid in request.resource.data.people)
-          && request.time < resource.data.closesAt;
+      match /config/app {
+        allow get: if isAdmin() || isMember();
+        allow create, update: if isAdmin();
+      }
+
+      match /tasks/{taskId} {
+        allow read, delete: if isAdmin();
+        allow create, update: if isAdmin()
+          && request.resource.data.keys().hasOnly(['title', 'note', 'seats', 'order', 'start', 'end', 'opens', 'closes'])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 60
+          && request.resource.data.note is string && request.resource.data.note.size() <= 200
+          && request.resource.data.seats is int
+          && request.resource.data.seats >= 0 && request.resource.data.seats <= 60;
+      }
+
+      // ---------- Wichtige Mitteilungen ----------
+
+      match /messages/{id} {
+        allow read: if isAdmin() || isMember();
+        allow delete: if isAdmin();
+        allow create, update: if isAdmin()
+          && request.resource.data.keys().hasOnly(['text', 'at'])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 500
+          && request.resource.data.at is timestamp;
+      }
+
+      // ---------- Feedback, anonym ----------
+
+      // Der Zettel enthält nur Text und Zeit. Wer schreibt, benutzt eine eigene Kennung, die mit keinem Namen verbunden ist.
+      match /feedback/{id} {
+        allow read: if isAdmin() || isMember();
+        allow delete: if isAdmin();
+        allow create: if request.auth != null
+          && exists(/databases/$(database)/documents/areas/$(area))
+          && request.resource.data.keys().hasOnly(['text', 'at'])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 100
+          && request.resource.data.text.matches('(?s).*\\S.*')
+          && request.resource.data.at == request.time
+          // Im selben Schritt muss die Bremse mitlaufen, und sie gilt nur für genau diesen einen Zettel.
+          && getAfter(/databases/$(database)/documents/areas/$(area)/brakes/$(request.auth.uid)).data == {'at': request.time, 'note': id};
+      }
+
+      // Ein Zettel pro Gerät alle 10 Minuten. Lesen kann das niemand, auch nicht die Leitung.
+      match /brakes/{uid} {
+        allow create, update: if request.auth != null
+          && request.auth.uid == uid
+          && exists(/databases/$(database)/documents/areas/$(area))
+          && request.resource.data.keys().hasOnly(['at', 'note'])
+          && request.resource.data.at == request.time
+          && request.resource.data.note is string && request.resource.data.note.size() <= 40
+          && (resource == null || request.time > resource.data.at + duration.value(10, 'm'));
+      }
+
+      // ---------- Aufgaben pro Tag ----------
+
+      match /shifts/{shiftId} {
+        allow read: if isAdmin() || isMember();
+        allow delete: if isAdmin();
+        allow create, update: if isAdmin() && validShift(request.resource.data, shiftId);
+        allow update: if isMember() && (joins() || leaves());
+
+        function validShift(s, id) {
+          return s.keys().hasOnly(['date', 'dayAt', 'taskId', 'title', 'note', 'seats', 'order', 'timeText', 'startAt', 'endAt', 'opensAt', 'closesAt', 'cancelled', 'custom', 'people'])
+            && s.date is string && s.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && s.taskId is string && id == s.date + '_' + s.taskId
+            && s.title is string && s.title.size() >= 1 && s.title.size() <= 60
+            && s.note is string && s.note.size() <= 200
+            && s.seats is int && s.seats >= 0 && s.seats <= 60
+            && s.people is map && s.people.size() <= s.seats
+            && s.dayAt is timestamp && s.opensAt is timestamp && s.closesAt is timestamp
+            && (s.get('timeText', null) == null || (s.timeText is string && s.timeText.size() <= 40))
+            && s.cancelled is bool;
+        }
+
+        // Helfer dürfen nur ihren eigenen Schlüssel in `people` anfassen.
+        function onlyMine() {
+          return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['people'])
+            && request.resource.data.people.diff(resource.data.people).affectedKeys().hasOnly([request.auth.uid]);
+        }
+
+        function joins() {
+          let s = resource.data;
+          let entry = request.resource.data.people[request.auth.uid];
+          return onlyMine()
+            && !(request.auth.uid in s.people)
+            && entry.keys().hasOnly(['name', 'at', 'via'])
+            // Sonst könnte jemand beliebig große Daten im Tagesdokument ablegen.
+            && (!('via' in entry) || (entry.via is string && entry.via.size() <= 100))
+            && entry.name == member().name
+            && entry.at == request.time
+            && request.resource.data.people.size() <= s.seats
+            && s.cancelled == false
+            && request.time < s.closesAt
+            && (request.time >= s.opensAt || continues(entry, s));
+        }
+
+        // Wer heute eingetragen ist, darf dieselbe Aufgabe für die nächsten 7 Tage gleich mit übernehmen.
+        // `via` muss der heutige Tag sein (dayAt ist 12 Uhr mittags), sonst käme man über früh geöffnete Tage weiter.
+        // 170 Stunden = 7 Tage plus Luft für die Zeitumstellung.
+        function continues(entry, s) {
+          let today = get(/databases/$(database)/documents/areas/$(area)/shifts/$(entry.via)).data;
+          return today.taskId == s.taskId
+            && request.auth.uid in today.people
+            && request.time >= today.dayAt - duration.value(13, 'h')
+            && request.time >= today.opensAt
+            && request.time < today.closesAt
+            && s.dayAt > today.dayAt
+            && s.dayAt <= today.dayAt + duration.value(170, 'h');
+        }
+
+        function leaves() {
+          return onlyMine()
+            && request.auth.uid in resource.data.people
+            && !(request.auth.uid in request.resource.data.people)
+            && request.time < resource.data.closesAt;
+        }
       }
     }
   }

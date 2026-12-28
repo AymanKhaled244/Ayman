@@ -6,10 +6,11 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:test": "vite build --mode emulator --outDir dist-test/build && node seiten.mjs",
     "emulators": "firebase emulators:start --project demo-helferplan",
     "test:unit": "vitest run --dir tests/unit",
     "test:rules": "firebase emulators:exec --only firestore --project demo-helferplan \"vitest run --dir tests/rules\"",
-    "test:e2e": "vite build --mode emulator --outDir dist-test && firebase emulators:exec --only firestore,auth,hosting --config firebase.test.json --project demo-helferplan \"playwright test --trace off\"",
+    "test:e2e": "npm run build:test && firebase emulators:exec --only firestore,auth,hosting --config firebase.test.json --project demo-helferplan \"playwright test --trace off\"",
     "test": "npm run test:unit && npm run test:rules && npm run test:e2e"
   },
   "dependencies": {

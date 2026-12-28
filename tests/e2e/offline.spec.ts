@@ -6,7 +6,7 @@ test.use({ serviceWorkers: 'allow' })
 test('Startet ohne Netz mit dem letzten Stand', async ({ page }) => {
   await seed([shift('Essen', { seats: 6, people: people('Bilal S.') })])
   await page.goto('/')
-  await enter(page, 'Amina', 'K')
+  await enter(page, 'Amina K')
   await expect(page.getByText('Bilal S.')).toBeVisible()
   await page.evaluate(() => navigator.serviceWorker.ready)
   await page.reload()

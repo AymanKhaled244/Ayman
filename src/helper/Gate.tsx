@@ -1,83 +1,76 @@
 import { type FormEvent, useState } from 'react'
-import { HelperError, NAME_RE, PROBLEM_TEXT, displayName, enter } from '../lib/helper-api'
+import { site } from '../lib/firebase'
+import { HelperError, NAME_RE, PROBLEM_TEXT, displayName, saveName } from '../lib/helper-api'
 import { Icon } from '../ui/Icon'
-import { GATE } from './DayArch'
+import { Sheet } from '../ui/Sheet'
 
-export function NameFields({ first, last, setFirst, setLast, wrong }: {
-  first: string; last: string; setFirst: (v: string) => void; setLast: (v: string) => void; wrong: boolean
-}) {
-  return (
-    <>
-      <div className="name-fields">
-        <div className="field">
-          <label htmlFor="first">Vorname</label>
-          <input id="first" value={first} onChange={(e) => setFirst(e.target.value)} maxLength={30} autoComplete="given-name" aria-invalid={wrong} required />
-        </div>
-        <div className="field">
-          <label htmlFor="last">Nachname</label>
-          <input id="last" value={last} onChange={(e) => setLast(e.target.value)} maxLength={40} autoComplete="off" autoCapitalize="words" aria-invalid={wrong} required />
-        </div>
-      </div>
-      <p className="field"><span className="hint">Vom Nachnamen speichern wir nur den ersten Buchstaben.</span></p>
-      {wrong && <p className="field"><span className="wrong">Schreib deinen Vornamen nur mit Buchstaben, dazu einen Buchstaben vom Nachnamen.</span></p>}
-    </>
-  )
-}
+/** Kielbogen, wie die Kuppel im Logo */
+const ARCH = 'M14 226V128C14 76 72 58 114 38 142 25 160 15 170 2 180 15 198 25 226 38 268 58 326 76 326 128V900H14z'
 
-/** Einmalig: Code und Name. Danach erkennt die Seite das Gerät wieder. */
-export function Gate({ codeChanged, onEntered }: { codeChanged: boolean; onEntered: () => void }) {
-  const [code, setCode] = useState('')
-  const [first, setFirst] = useState('')
-  const [last, setLast] = useState('')
-  const [consent, setConsent] = useState(false)
+function useName(start: string, onSaved: (name: string) => void) {
+  const [text, setText] = useState(start)
   const [error, setError] = useState('')
-  const [badName, setBadName] = useState(false)
   const [busy, setBusy] = useState(false)
-
+  const name = displayName(text)
+  const ok = NAME_RE.test(name)
   async function submit(e: FormEvent) {
     e.preventDefault()
-    const name = displayName(first, last)
-    if (!code.trim()) return setError('Gib zuerst den Vereinscode ein.')
-    setBadName(!NAME_RE.test(name))
-    setError('')
-    if (!NAME_RE.test(name)) return
-    if (!consent) return setError('Setz bitte den Haken, damit wir deinen Namen zeigen dürfen.')
+    if (!ok) return setError(text.trim() ? 'Schreib deinen Namen nur mit Buchstaben.' : 'Schreib zuerst deinen Namen.')
     setBusy(true)
     try {
-      await enter(code, name)
-      onEntered()
+      await saveName(name)
+      onSaved(name)
     } catch (x) {
       setError(PROBLEM_TEXT[x instanceof HelperError ? x.problem : 'unknown'])
-    } finally {
       setBusy(false)
     }
   }
+  const field = (
+    <div className="field">
+      <label htmlFor="name">Dein Name</label>
+      <input id="name" value={text} onChange={(e) => { setText(e.target.value); setError('') }} maxLength={60} autoComplete="name" autoCapitalize="words" aria-invalid={!!error} aria-describedby="name-hint" />
+      <span className="hint" id="name-hint" aria-live="polite">{ok ? <>Im Plan steht: <strong>{name}</strong></> : 'Vom Nachnamen zeigen wir nur den ersten Buchstaben.'}</span>
+    </div>
+  )
+  const problem = <p role="alert">{error && <span className="note bad"><Icon name="alert" /><span>{error}</span></span>}</p>
+  return { field, problem, submit, busy }
+}
 
+/** Einmalig: nur der Name. Danach erkennt die Seite das Gerät wieder. */
+export function Gate({ onEntered }: { onEntered: () => void }) {
+  const { field, problem, submit, busy } = useName('', onEntered)
   return (
     <div className="gate">
       <header className="gate-head">
-        <svg className="gate-arch" viewBox="0 0 340 226" aria-hidden="true"><path d={`${GATE}V900H14z`} /></svg>
+        <svg className="gate-arch" viewBox="0 0 340 226" aria-hidden="true"><path d={ARCH} /></svg>
         <img src="/logo.png" alt="Logo: Al Mustaqbal Moschee, Verein der Zukunft e.V." width="136" height="136" />
         <h1>Ramadan-Helferplan</h1>
-        <p>Verein der Zukunft</p>
+        <p>{site().name}</p>
       </header>
       <main className="gate-body">
         <form onSubmit={submit} noValidate>
-          {codeChanged && <p className="note"><Icon name="lock" /><span>Der Vereinscode ist neu. Gib ihn einmal ein, dann geht es weiter.</span></p>}
-          <div className="field">
-            <label htmlFor="code">Vereinscode</label>
-            <input id="code" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={60} required aria-describedby="code-hint" />
-            <span className="hint" id="code-hint">Den Code bekommst du vom Orga-Team.</span>
-          </div>
-          <NameFields {...{ first, last, setFirst, setLast }} wrong={badName} />
-          <label className="check">
-            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-            <span>Alle mit dem Vereinscode dürfen meinen Namen im Plan sehen. Mehr dazu im <a href="/datenschutz">Datenschutz</a>.</span>
-          </label>
-          <p role="alert">{error && <span className="note bad"><Icon name="alert" /><span>{error}</span></span>}</p>
-          <button className="btn wide" disabled={busy} aria-busy={busy}>{busy ? 'Moment …' : 'Weiter zum Plan'}</button>
+          {field}
+          {problem}
+          <button className="btn big" disabled={busy} aria-busy={busy}>{busy ? 'Moment …' : 'Zu den Aufgaben'}</button>
+          <p className="hint">Mit dem Tipp auf „Zu den Aufgaben“ bist du einverstanden, dass dein Name im Plan steht. Jeder mit der Adresse dieser Seite kann ihn dort lesen. Mehr im <a href="/datenschutz">Datenschutz</a>.</p>
         </form>
       </main>
     </div>
+  )
+}
+
+export function NameSheet({ name, onClose }: { name: string; onClose: (message?: string) => void }) {
+  const { field, problem, submit, busy } = useName(name.replace(/\.$/, ''), (n) => onClose(n === name ? undefined : `Du heißt jetzt ${n}. Das gilt für neue Einträge.`))
+  return (
+    <Sheet keepOpen title="Name ändern" onClose={() => onClose()}>
+      <form className="stack" onSubmit={submit} noValidate>
+        {field}
+        {problem}
+        <div className="actions">
+          <button className="btn" disabled={busy} aria-busy={busy}>Speichern</button>
+          <button type="button" className="btn quiet" onClick={() => onClose()}>Abbrechen</button>
+        </div>
+      </form>
+    </Sheet>
   )
 }

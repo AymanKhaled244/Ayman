@@ -7,7 +7,8 @@ import { Icon } from '../ui/Icon'
 import { firstDay, useAdmin, useShifts } from './ctx'
 import { Bad, Loading } from './parts'
 
-export function GapsTab() {
+/** Klappt unter dem Tag auf: Wo fehlt in den nächsten Tagen jemand? */
+export function Gaps() {
   const { cfg, goDay } = useAdmin()
   const [all, setAll] = useState(false)
   const from = firstDay(cfg)
@@ -21,19 +22,18 @@ export function GapsTab() {
 
   return (
     <>
-      <h1>Lücken</h1>
       <div className="adm-switch" role="group" aria-label="Zeitraum">
         <button aria-pressed={!all} onClick={() => setAll(false)}>7 Tage</button>
         <button aria-pressed={all} onClick={() => setAll(true)}>Ganzer Ramadan</button>
       </div>
-      {from > cfg.seasonEnd ? <p className="note"><Icon name="calendar" /><span>Dieser Ramadan ist vorbei. Den nächsten legst du unter „Zeitraum“ an.</span></p>
+      {from > cfg.seasonEnd ? <p className="note"><Icon name="calendar" /><span>Dieser Ramadan ist vorbei. Den nächsten legst du unter „Mehr“ an.</span></p>
         : error ? <Bad>{error}</Bad> : !shifts ? <Loading /> : !gaps.length ? (
           <p className="note" role="status"><Icon name="check" /><span>{shifts.length ? 'In dieser Zeit sind alle Plätze besetzt.' : 'Für diese Zeit gibt es noch keine Pläne.'}</span></p>
         ) : <>
           <p>{missing === 1 ? 'Es fehlt noch 1 Person' : `Es fehlen noch ${missing} Leute`} {all ? 'im ganzen Ramadan' : from === dateKey(now) ? 'in den nächsten 7 Tagen' : 'in den ersten 7 Tagen'}. Tipp auf eine Aufgabe, um den Tag zu öffnen.</p>
           {[...days].map(([date, list]) => (
             <section key={date}>
-              <h2 className="adm-group">{date === dateKey(now) ? `Heute, ${longDate(date)}` : longDate(date)}</h2>
+              <h3 className="adm-group">{date === dateKey(now) ? `Heute, ${longDate(date)}` : longDate(date)}</h3>
               <ul className="adm-rows tight">
                 {list.map((s) => (
                   <li key={s.id}>
