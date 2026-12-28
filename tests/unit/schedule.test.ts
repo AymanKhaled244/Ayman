@@ -6,24 +6,30 @@ import type { Shift, Task } from '../../src/lib/types'
 
 const DAY = '2027-02-08'
 const task: Task = {
-  id: 'essen', title: 'Essen', note: '', seats: 2, order: 1, hasLeads: false, chief: 'Yusuf A.', deputy: null,
+  id: 'essen', title: 'Essen', note: '', seats: 2, order: 1,
   start: { kind: 'none' }, end: { kind: 'none' }, opens: DEFAULT_OPENS, closes: DEFAULT_CLOSES,
 }
 const build = (over: Partial<Task> = {}, date = DAY) => buildShift({ ...task, ...over }, date, DEFAULT_PRAYER)
 const shift = (over: Partial<Task> = {}, extra: Partial<Shift> = {}): Shift => ({
-  id: shiftId(DAY, over.id ?? 'essen'), ...build(over), people: {}, cancelled: false, custom: false, leadsCustom: false, ...extra,
+  id: shiftId(DAY, over.id ?? 'essen'), ...build(over), people: {}, cancelled: false, custom: false, ...extra,
 })
 const at = (time: string, date = DAY) => berlin(date, time)
-const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3))
 
 describe('Gebetszeiten', () => {
   it.each([
     ['2027-02-08', '05:47 07:26 12:33 15:01 17:30 18:56'],
     ['2027-02-22', '05:26 07:03 12:32 15:18 17:52 19:17'],
     ['2027-03-09', '04:55 06:32 12:29 15:36 18:17 19:41'],
-  ])('weichen am %s höchstens 2 Minuten vom Moscheekalender ab', (date, times) => {
+    ['2028-02-29', '05:13 06:50 12:31 15:26 18:03 19:27'],
+  ])('stimmen am %s auf die Minute mit dem Mawaqit-Kalender der Moschee', (date, times) => {
     const t = prayerTimes(date, DEFAULT_PRAYER)
-    times.split(' ').forEach((want, i) => expect(Math.abs(minutes(clock(t[PRAYERS[i]!])) - minutes(want))).toBeLessThanOrEqual(2))
+    expect(PRAYERS.map((p) => clock(t[p])).join(' ')).toBe(times)
+  })
+  it('springen bei der Zeitumstellung mit, auch wenn sie auf einen anderen Tag fällt als im Kalender', () => {
+    // 2027 stellt die Uhr am 28.3. und am 31.10. um, im Kalender steht der 29.3. und der 25.10.
+    expect(clock(prayerTimes('2027-03-27', DEFAULT_PRAYER).fajr)).toBe('04:15')
+    expect(clock(prayerTimes('2027-03-28', DEFAULT_PRAYER).fajr)).toBe('05:12')
+    expect(clock(prayerTimes('2027-10-26', DEFAULT_PRAYER).fajr)).toBe('06:05')
   })
   it('stehen an jedem Tag des Jahres in der richtigen Reihenfolge', () => {
     for (const d of eachDay('2027-01-01', '2027-12-31')) {
@@ -63,9 +69,7 @@ describe('resolveRef und buildShift', () => {
     const s = build({ start: { kind: 'clock', time: '22:00' }, end: { kind: 'clock', time: '01:00' } })
     expect(s.endAt).toEqual(at('01:00', '2027-02-09'))
   })
-  it('übernimmt Leitung nur bei Aufgaben mit Leitung und nie Einträge', () => {
-    expect(build().chief).toBeNull()
-    expect(build({ hasLeads: true }).chief).toBe('Yusuf A.')
+  it('übernimmt nie Einträge', () => {
     expect(build()).not.toHaveProperty('people')
   })
 })

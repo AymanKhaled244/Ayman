@@ -6,12 +6,12 @@ import type { AppConfig, Shift, Task } from '../../src/lib/types'
 
 const cfg: AppConfig = { seasonStart: '2027-02-08', seasonEnd: '2027-03-09', prayer: DEFAULT_PRAYER }
 const task = (o: Partial<Task>): Task => ({
-  id: 'essen', title: 'Essen', note: '', seats: 3, order: 1, hasLeads: false, chief: null, deputy: null,
+  id: 'essen', title: 'Essen', note: '', seats: 3, order: 1,
   start: { kind: 'clock', time: '18:00' }, end: { kind: 'clock', time: '19:30' }, opens: DEFAULT_OPENS, closes: DEFAULT_CLOSES, ...o,
 })
 const shift = (t: Partial<Task>, o: Partial<Shift> = {}, date = '2027-02-08'): Shift => {
   const full = task(t)
-  return { ...buildShift(full, date, cfg.prayer), id: `${date}_${full.id}`, cancelled: false, custom: false, leadsCustom: false, people: {}, ...o }
+  return { ...buildShift(full, date, cfg.prayer), id: `${date}_${full.id}`, cancelled: false, custom: false, people: {}, ...o }
 }
 const at = (iso: string) => new Date(iso)
 
@@ -22,13 +22,13 @@ describe('Tagesplan für WhatsApp', () => {
       'السلام عليكم ورحمة الله تعالى وبركاته\n\n*Helferplan für Montag, 8.\u00a0Februar*\n\n*Essen* (18:00 bis 19:30 Uhr)\nAmina K., Yusuf B.\nNoch 1 Platz frei',
     )
   })
-  it('zeigt Chef, Hinweis, fehlende Uhrzeit, Absage und nur den gewählten Tag', () => {
+  it('zeigt Hinweis, fehlende Uhrzeit, Absage und nur den gewählten Tag', () => {
     const text = dayPlanText([
-      shift({ id: 'ordner', title: 'Ordner', order: 2, seats: 8, note: 'Einteilung vor Ort', hasLeads: true, chief: 'Bilal S.', start: { kind: 'none' }, end: { kind: 'none' } }),
+      shift({ id: 'ordner', title: 'Ordner', order: 2, seats: 8, note: 'Einteilung vor Ort', start: { kind: 'none' }, end: { kind: 'none' } }),
       shift({ id: 'video', title: 'Video', order: 3 }, { cancelled: true }),
       shift({ id: 'parken', title: 'Parken' }, {}, '2027-02-09'),
     ], '2027-02-08')
-    expect(text).toContain('*Ordner* (Uhrzeit folgt)\nEinteilung vor Ort\nChef: Bilal S.\nStellvertreter: offen\nNoch 8 Plätze frei')
+    expect(text).toContain('*Ordner* (Uhrzeit folgt)\nEinteilung vor Ort\nNoch 8 Plätze frei')
     expect(text).toContain('*Video*\nFällt aus')
     expect(text).not.toContain('Parken')
   })
@@ -50,12 +50,12 @@ describe('Tagesplan für WhatsApp', () => {
 
 describe('CSV', () => {
   it('beginnt mit BOM, trennt mit Semikolon und schreibt eine Zeile pro Person', () => {
-    const out = csv([shift({ hasLeads: true, chief: 'Bilal S.' }, { people: { a: { name: 'Amina K.', at: null } } })])
+    const out = csv([shift({}, { people: { a: { name: 'Amina K.', at: at('2027-02-08T08:00:00Z') }, b: { name: 'Bilal S.', at: null } } })])
     expect(out.startsWith('\uFEFFDatum;Wochentag;')).toBe(true)
     const rows = out.trimEnd().split('\r\n')
     expect(rows).toHaveLength(3)
-    expect(rows[1]).toBe('2027-02-08;Montag;Essen;18:00;19:30;Chef;Bilal S.;3;2;')
-    expect(rows[2]).toContain('Helfer;Amina K.')
+    expect(rows[1]).toBe('2027-02-08;Montag;Essen;18:00;19:30;Amina K.;3;1;')
+    expect(rows[2]).toContain(';Bilal S.;3;1;')
   })
   it('behält Aufgaben ohne Helfer', () => {
     expect(csv([shift({})]).trimEnd().split('\r\n')).toHaveLength(2)

@@ -134,7 +134,7 @@ function Data() {
 }
 
 function Names() {
-  const { cfg, tasks, run, busy } = useAdmin()
+  const { cfg, run, busy } = useAdmin()
   const [ask, setAsk] = useState(false)
   const over = dateKey(new Date()) > cfg.seasonEnd
   const done = cfg.namesDeletedFor === cfg.seasonEnd
@@ -148,7 +148,7 @@ function Names() {
       {ask && (
         <Confirm title="Namen löschen?" action="Endgültig löschen" busy={busy} onClose={() => setAsk(false)} onYes={async () => {
           if (await run(async () => {
-            const r = await deleteNames(cfg, tasks)
+            const r = await deleteNames(cfg)
             return `Gelöscht: Namen aus ${r.days} Tagesplänen und von ${r.devices} Geräten.`
           })) setAsk(false)
         }}>

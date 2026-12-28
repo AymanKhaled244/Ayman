@@ -223,7 +223,7 @@ export interface SyncResult {
 }
 
 const same = (a: unknown, b: unknown) => (a instanceof Date && b instanceof Date ? +a === +b : a === b)
-const hasNames = (s: Shift) => taken(s) > 0 || (s.leadsCustom && !!(s.chief || s.deputy))
+const hasNames = (s: Shift) => taken(s) > 0
 
 async function syncOnce(cfg: AppConfig, tasks: Task[], only?: string): Promise<SyncResult> {
   const db = await online()
@@ -246,7 +246,6 @@ async function syncOnce(cfg: AppConfig, tasks: Task[], only?: string): Promise<S
       if (!have) { missing.push({ id, data: want }); continue }
       if (have.custom) { result.custom++; continue }
       if (taken(have) > want.seats) { want.seats = taken(have); result.over.push(have) }
-      if (have.leadsCustom) { want.chief = have.chief; want.deputy = have.deputy }
       const diff = Object.fromEntries(Object.entries(want).filter(([k, v]) => !same(v, have[k as keyof Shift])))
       if (Object.keys(diff).length) updates.push({ ref: doc(col, id), data: diff, mode: 'update' })
     }
@@ -257,7 +256,7 @@ async function syncOnce(cfg: AppConfig, tasks: Task[], only?: string): Promise<S
     result.created += await runTransaction(db, async (tx) => {
       const found = await Promise.all(part.map((m) => tx.get(doc(col, m.id))))
       const fresh = part.filter((_, i) => !found[i]!.exists())
-      for (const m of fresh) tx.set(doc(col, m.id), { ...m.data, people: {}, cancelled: false, custom: false, leadsCustom: false })
+      for (const m of fresh) tx.set(doc(col, m.id), { ...m.data, people: {}, cancelled: false, custom: false })
       return fresh.length
     })
   }
@@ -338,9 +337,9 @@ const ISHA: TimeRef = { kind: 'prayer', prayer: 'isha', offset: 0 }
 const IFTAR: TimeRef = { kind: 'prayer', prayer: 'maghrib', offset: 0 }
 const ALL_DAY: TimeRef = { kind: 'text', text: 'Ganzer Tag' }
 
-const START: { id: string; title: string; seats: number; note?: string; hasLeads?: boolean; start?: TimeRef }[] = [
+const START: { id: string; title: string; seats: number; note?: string; start?: TimeRef }[] = [
   { id: 'parken', title: 'Parken', seats: 2, start: ISHA },
-  { id: 'ordner', title: 'Ordner', seats: 8, note: 'Einteilung vor Ort', hasLeads: true, start: ISHA },
+  { id: 'ordner', title: 'Ordner', seats: 10, note: 'Einteilung vor Ort', start: ISHA },
   { id: 'essen', title: 'Essen', seats: 6, start: IFTAR },
   { id: 'staubsaugen', title: 'Staubsaugen', seats: 2, start: { kind: 'text', text: 'Nach Isha' } },
   { id: 'video', title: 'Video', seats: 1, start: ALL_DAY },
@@ -349,7 +348,7 @@ const START: { id: string; title: string; seats: number; note?: string; hasLeads
 
 const NONE = { kind: 'none' } as const
 const START_TASKS: Task[] = START.map((t, order) => ({
-  note: '', hasLeads: false, chief: null, deputy: null, start: NONE, end: NONE, opens: DEFAULT_OPENS, closes: DEFAULT_CLOSES, ...t, order,
+  note: '', start: NONE, end: NONE, opens: DEFAULT_OPENS, closes: DEFAULT_CLOSES, ...t, order,
 }))
 
 const bare = ({ id: _, ...rest }: Task) => rest
@@ -428,10 +427,6 @@ export async function removePerson(id: string, key: string) {
   await updateDoc(doc(await online(), 'shifts', id), new FieldPath('people', key), deleteField())
 }
 
-export async function setLeads(id: string, chief: string | null, deputy: string | null) {
-  await updateDoc(doc(await online(), 'shifts', id), { chief, deputy, leadsCustom: true })
-}
-
 /** Einen Tag abweichend setzen. Ab dann lässt syncDays ihn in Ruhe. */
 export async function overrideDay(id: string, fields: Pick<ShiftTemplate, 'title' | 'note' | 'seats' | 'timeText' | 'startAt' | 'endAt' | 'opensAt' | 'closesAt'>, cancelled: boolean) {
   const db = await online()
@@ -450,7 +445,7 @@ export async function resetDay(s: Shift, task: Task, cfg: AppConfig) {
     const ref = doc(db, 'shifts', s.id)
     const want = planDay(task, s.date, cfg)
     want.seats = Math.max(want.seats, taken(toShift(await tx.get(ref))))
-    tx.update(ref, { ...want, cancelled: false, custom: false, leadsCustom: false })
+    tx.update(ref, { ...want, cancelled: false, custom: false })
   })
 }
 
@@ -517,17 +512,16 @@ export async function endTest(cfg: AppConfig) {
 }
 
 /** Namen aus vergangenen Tagen und die Geräteliste löschen. Kommende Tage bleiben, wie sie sind. */
-export async function deleteNames(cfg: AppConfig, tasks: Task[]): Promise<{ days: number; devices: number }> {
+export async function deleteNames(cfg: AppConfig): Promise<{ days: number; devices: number }> {
   const db = await online()
   const today = dateKey(new Date())
   const past = (await getDocsFromServer(query(collection(db, 'shifts'), where('date', '<', today)))).docs.map(toShift)
-    .filter((s) => taken(s) || s.chief || s.deputy)
+    .filter((s) => taken(s))
   const members = (await getDocsFromServer(collection(db, 'members'))).docs
   const over = today > cfg.seasonEnd
   await writeAll(db, [
-    ...past.map((s): Write => ({ ref: doc(db, 'shifts', s.id), data: { people: {}, chief: null, deputy: null }, mode: 'update' })),
+    ...past.map((s): Write => ({ ref: doc(db, 'shifts', s.id), data: { people: {} }, mode: 'update' })),
     ...members.map((m): Write => ({ ref: m.ref, mode: 'delete' })),
-    ...(over ? tasks.filter((t) => t.chief || t.deputy).map((t): Write => ({ ref: doc(db, 'tasks', t.id), data: { chief: null, deputy: null }, mode: 'update' })) : []),
     ...(over ? [{ ref: doc(db, 'config', 'app'), data: { namesDeletedFor: cfg.seasonEnd }, mode: 'update' } satisfies Write] : []),
   ])
   return { days: past.length, devices: members.length }

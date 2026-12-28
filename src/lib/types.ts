@@ -16,9 +16,6 @@ export interface Task {
   note: string
   seats: number
   order: number
-  hasLeads: boolean
-  chief: string | null
-  deputy: string | null
   start: TimeRef
   end: TimeRef
   opens: TimeRef
@@ -42,9 +39,6 @@ export interface Shift {
   note: string
   seats: number
   order: number
-  hasLeads: boolean
-  chief: string | null
-  deputy: string | null
   /** Steht statt einer Uhrzeit da, z. B. "Ganzer Tag". */
   timeText: string | null
   startAt: Date | null
@@ -54,15 +48,12 @@ export interface Shift {
   cancelled: boolean
   /** true: Der Admin hat diesen Tag von Hand geändert, erneutes Erzeugen lässt ihn in Ruhe. */
   custom: boolean
-  /** true: Chef/Stellvertreter gelten nur für diesen Tag. */
-  leadsCustom: boolean
-  /** Schlüssel: Geräte-UID, oder `a_…` für vom Admin eingetragene Personen. */
+  /** Schlüssel: Geräte-UID, oder `a_…` für von der Leitung eingetragene Personen. */
   people: Record<string, Person>
 }
 
+/** Korrektur in Minuten zum Mawaqit-Kalender in mawaqit.ts */
 export interface PrayerConfig {
-  latitude: number
-  longitude: number
   adjust: Record<Prayer, number>
 }
 
@@ -72,6 +63,8 @@ export interface AppConfig {
   /** Testbetrieb vor dem Ramadan: An diesen Tagen ist Eintragen rund um die Uhr offen. */
   test?: { from: string; to: string }
   prayer: PrayerConfig
+  /** Stand des Gebetskalenders, mit dem die Tage erzeugt sind */
+  calendar?: string
 }
 
 export type ShiftState = 'cancelled' | 'past' | 'closed' | 'full' | 'upcoming' | 'open'

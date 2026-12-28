@@ -10,7 +10,7 @@ import { firstDay, useAdmin } from './ctx'
 import { Confirm } from './parts'
 
 const BLANK: TaskDraft = {
-  title: '', note: '', seats: 2, hasLeads: false, chief: null, deputy: null,
+  title: '', note: '', seats: 2,
   start: { kind: 'none' }, end: { kind: 'none' }, opens: DEFAULT_OPENS, closes: DEFAULT_CLOSES,
 }
 
@@ -50,7 +50,7 @@ export function TasksTab() {
             <div>
               <h2>{t.title}</h2>
               <p>{refText(t.start)}{t.end.kind !== 'none' && ` bis ${refText(t.end)}`}</p>
-              <p className="adm-meta">{t.seats === 1 ? '1 Platz' : `${t.seats} Plätze`}{t.hasLeads ? ', dazu Chef und Stellvertreter' : ''}{t.note ? `. ${t.note}` : ''}</p>
+              <p className="adm-meta">{t.seats === 1 ? '1 Platz' : `${t.seats} Plätze`}{t.note ? `. ${t.note}` : ''}</p>
               {!same && <p className="adm-meta">Eintragen: {signUp(t)}</p>}
             </div>
             <div className="adm-move">

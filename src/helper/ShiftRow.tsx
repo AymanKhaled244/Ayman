@@ -53,12 +53,6 @@ export function ShiftRow({ shift: s, uid, now, online, busy, anyBusy, sameClose,
         {canLeave && <span className="row-close">Austragen geht bis {s.date === dateKey(s.closesAt) && s.date !== dateKey(now) ? `${shortDate(s.date)}, ` : ''}{clock(s.closesAt)} Uhr</span>}
         {state === 'open' && !mine && !sameClose && <span className="row-close">Schließt um {clock(s.closesAt)} Uhr, noch {duration(s.closesAt.getTime() - now.getTime())}</span>}
       </p>
-      {s.hasLeads && !s.cancelled && (
-        <dl className="leads">
-          <div><dt>Chef</dt><dd>{s.chief ?? 'noch offen'}</dd></div>
-          <div><dt>Stellvertreter</dt><dd>{s.deputy ?? 'noch offen'}</dd></div>
-        </dl>
-      )}
       {names.length > 0 && (
         <ul className="names" aria-label={`Eingetragen für ${s.title}`}>
           {names.map((p) => <li key={p.key} className={p.key === uid ? 'me' : ''}>{p.name}{p.key === uid && ' (du)'}</li>)}

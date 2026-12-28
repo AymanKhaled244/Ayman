@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react'
-import { type TaskDraft, addPerson, overrideDay, removePerson, resetDay, setLeads } from '../lib/admin-api'
+import { type TaskDraft, addPerson, overrideDay, removePerson, resetDay } from '../lib/admin-api'
 import { dayPlanText, seatsLeft, timeRange } from '../lib/export'
 import { buildShift, free, peopleList, taken } from '../lib/schedule'
 import { addDays, clock, dateKey, longDate } from '../lib/time'
@@ -9,10 +9,10 @@ import { Icon } from '../ui/Icon'
 import { Sheet } from '../ui/Sheet'
 import { TaskForm } from './TaskForm'
 import { firstDay, useAdmin, useShifts } from './ctx'
-import { Bad, Confirm, CopyButton, Loading, NO_NAME, NameFields, isEmptyName, joinName, splitName } from './parts'
+import { Bad, Confirm, CopyButton, Loading, NO_NAME, NameFields, joinName } from './parts'
 
 type Open =
-  | { kind: 'add' | 'leads' | 'edit' | 'reset'; id: string }
+  | { kind: 'add' | 'edit' | 'reset'; id: string }
   | { kind: 'remove'; id: string; key: string; name: string }
   | { kind: 'share' }
 
@@ -66,7 +66,6 @@ export function DayTab() {
 
       {open?.kind === 'share' && shifts && <ShareSheet text={dayPlanText(shifts, date)} onClose={close} />}
       {open?.kind === 'add' && current && <AddSheet s={current} busy={busy} onClose={close} onAdd={(name) => act(() => addPerson(current.id, name), `${name} ist bei ${current.title} eingetragen.`)} />}
-      {open?.kind === 'leads' && current && <LeadsSheet s={current} busy={busy} onClose={close} onSave={(c, d) => act(() => setLeads(current.id, c, d), 'Chef und Stellvertreter für diesen Tag gespeichert.')} />}
       {open?.kind === 'remove' && current && (
         <Confirm title={`${open.name} austragen?`} action="Austragen" busy={busy} onClose={close} onYes={() => act(() => removePerson(current.id, open.key), `${open.name} ist ausgetragen.`)}>
           <p>Der Platz bei {current.title} am {longDate(date)} wird wieder frei.</p>
@@ -107,12 +106,6 @@ function Row({ s, onOpen }: { s: Shift; onOpen: (o: Open) => void }) {
           ? <span className="adm-tag"><Icon name="close" />Fällt aus</span>
           : n > 0 ? <span className="adm-tag need">{n === 1 ? '1 fehlt' : `${n} fehlen`}</span> : <span className="adm-tag"><Icon name="check" />Voll</span>}
       </p>
-      {s.hasLeads && (
-        <dl className="adm-leads">
-          <div><dt>Chef</dt><dd>{s.chief ?? 'noch offen'}</dd></div>
-          <div><dt>Stellvertreter</dt><dd>{s.deputy ?? 'noch offen'}</dd></div>
-        </dl>
-      )}
       {people.length > 0 && (
         <ul className="adm-people">
           {people.map((p) => (
@@ -125,9 +118,8 @@ function Row({ s, onOpen }: { s: Shift; onOpen: (o: Open) => void }) {
       )}
       <div className="adm-row-actions">
         {!s.cancelled && n > 0 && <button className="btn quiet" onClick={() => onOpen({ kind: 'add', id: s.id })}><Icon name="plus" />Person eintragen<span className="vh"> bei {s.title}</span></button>}
-        {s.hasLeads && <button className="link" onClick={() => onOpen({ kind: 'leads', id: s.id })}>Chef festlegen</button>}
         <button className="link" onClick={() => onOpen({ kind: 'edit', id: s.id })}>Tag ändern<span className="vh"> bei {s.title}</span></button>
-        {(s.custom || s.leadsCustom) && tasks.some((t) => t.id === s.taskId) && <button className="link" onClick={() => onOpen({ kind: 'reset', id: s.id })}>Zurück auf Standard</button>}
+        {s.custom && tasks.some((t) => t.id === s.taskId) && <button className="link" onClick={() => onOpen({ kind: 'reset', id: s.id })}>Zurück auf Standard</button>}
       </div>
     </li>
   )
@@ -171,32 +163,6 @@ function AddSheet({ s, busy, onAdd, onClose }: { s: Shift; busy: boolean; onAdd:
   )
 }
 
-function LeadsSheet({ s, busy, onSave, onClose }: { s: Shift; busy: boolean; onSave: (chief: string | null, deputy: string | null) => void; onClose: () => void }) {
-  const [chief, setChief] = useState(splitName(s.chief))
-  const [deputy, setDeputy] = useState(splitName(s.deputy))
-  const [wrong, setWrong] = useState(false)
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    const [c, d] = [chief, deputy].map((n) => (isEmptyName(n) ? null : joinName(n) ?? undefined))
-    if (c === undefined || d === undefined) return setWrong(true)
-    onSave(c, d)
-  }
-  return (
-    <Sheet keepOpen title={`${s.title}: Chef festlegen`} onClose={onClose}>
-      <form className="stack" onSubmit={submit}>
-        <p>Gilt nur für {longDate(s.date)}. Leere Felder heißen „noch offen“.</p>
-        <NameFields prefix="Chef: " value={chief} onChange={(v) => { setChief(v); setWrong(false) }} />
-        <NameFields prefix="Stellvertreter: " value={deputy} onChange={(v) => { setDeputy(v); setWrong(false) }} />
-        {wrong && <Bad>Jeder Name braucht einen Vornamen und einen Buchstaben vom Nachnamen.</Bad>}
-        <div className="actions">
-          <button className="btn" disabled={busy} aria-busy={busy}>Speichern</button>
-          <button type="button" className="btn quiet" onClick={onClose}>Abbrechen</button>
-        </div>
-      </form>
-    </Sheet>
-  )
-}
-
 const DAY = 86400000
 /** Einen gespeicherten Zeitpunkt wieder als feste Uhrzeit bearbeitbar machen. */
 function asRef(at: Date | null, date: string): TimeRef {
@@ -208,9 +174,9 @@ function asRef(at: Date | null, date: string): TimeRef {
 function EditSheet({ s, busy, onSave, onClose }: { s: Shift; busy: boolean; onSave: (d: TaskDraft, cancelled: boolean) => void; onClose: () => void }) {
   const { cfg } = useAdmin()
   const [cancelled, setCancelled] = useState(s.cancelled)
-  const { title, note, seats, hasLeads, chief, deputy } = s
+  const { title, note, seats } = s
   const start: TaskDraft = {
-    title, note, seats, hasLeads, chief, deputy,
+    title, note, seats,
     start: s.timeText ? { kind: 'text', text: s.timeText } : asRef(s.startAt, s.date),
     // Ohne Tagesversatz: Ein Ende nach Mitternacht erkennt buildShift selbst.
     end: s.endAt ? { kind: 'clock', time: clock(s.endAt) } : { kind: 'none' },
@@ -219,7 +185,7 @@ function EditSheet({ s, busy, onSave, onClose }: { s: Shift; busy: boolean; onSa
   return (
     <Sheet keepOpen title={`${s.title} an diesem Tag ändern`} onClose={onClose}>
       <p>Gilt nur für {longDate(s.date)}.</p>
-      <TaskForm forDay start={start} days={[s.date]} cfg={cfg.prayer} busy={busy} submit="Für diesen Tag speichern" onSave={(d) => onSave(d, cancelled)} onClose={onClose}>
+      <TaskForm start={start} days={[s.date]} cfg={cfg.prayer} busy={busy} submit="Für diesen Tag speichern" onSave={(d) => onSave(d, cancelled)} onClose={onClose}>
         <label className="check"><input type="checkbox" checked={cancelled} onChange={(e) => setCancelled(e.target.checked)} /><span>Fällt an diesem Tag aus</span></label>
         {cancelled && taken(s) > 0 && <p className="note need"><Icon name="alert" /><span>{taken(s) === 1 ? '1 Person ist' : `${taken(s)} Leute sind`} eingetragen. Sag Bescheid.</span></p>}
       </TaskForm>

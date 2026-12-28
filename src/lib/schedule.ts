@@ -21,7 +21,7 @@ export function resolveRef(ref: TimeRef, date: string, cfg: PrayerConfig, startA
   }
 }
 
-export type ShiftTemplate = Omit<Shift, 'id' | 'people' | 'cancelled' | 'custom' | 'leadsCustom'>
+export type ShiftTemplate = Omit<Shift, 'id' | 'people' | 'cancelled' | 'custom'>
 
 export function shiftId(date: string, taskId: string) {
   return `${date}_${taskId}`
@@ -41,9 +41,6 @@ export function buildShift(task: Task, date: string, cfg: PrayerConfig): ShiftTe
     note: task.note,
     seats: task.seats,
     order: task.order,
-    hasLeads: task.hasLeads,
-    chief: task.hasLeads ? task.chief : null,
-    deputy: task.hasLeads ? task.deputy : null,
     timeText: task.start.kind === 'text' ? task.start.text : null,
     startAt,
     endAt,

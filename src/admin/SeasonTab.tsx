@@ -43,7 +43,7 @@ export function SeasonTab() {
 
       <section>
         <h2>Gebetszeiten</h2>
-        <p>Die Zeiten sind für München berechnet. Weichen sie vom Kalender der Moschee ab, korrigierst du sie hier in Minuten.</p>
+        <p>Die Zeiten kommen aus dem Mawaqit-Kalender der Moschee. Ändert er sich, korrigierst du sie hier in Minuten.</p>
         <table className="adm-prayers">
           <thead><tr><th scope="col">Gebet</th><th scope="col">Am {shortDate(day)}</th><th scope="col">Korrektur in Min.</th></tr></thead>
           <tbody>
@@ -62,7 +62,7 @@ export function SeasonTab() {
             ))}
           </tbody>
         </table>
-        <button type="button" className="link" onClick={() => setAdjust(DEFAULT_PRAYER.adjust)}>Auf den Abgleich mit Mawaqit zurücksetzen</button>
+        <button type="button" className="link" onClick={() => setAdjust(DEFAULT_PRAYER.adjust)}>Zurück auf die Zeiten von Mawaqit</button>
       </section>
 
       <div className="actions">

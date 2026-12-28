@@ -4,7 +4,7 @@ import { PRAYERS, PRAYER_LABEL } from '../lib/prayer'
 import { buildShift, resolveRef } from '../lib/schedule'
 import { clock, dateKey, shortDate } from '../lib/time'
 import type { Prayer, PrayerConfig, TimeRef } from '../lib/types'
-import { Bad, Field, NO_NAME, NameFields, isEmptyName, joinName, splitName } from './parts'
+import { Bad, Field } from './parts'
 
 /** "30 Min. vor Maghrib", "18:00 Uhr", "Fajr, 3 Tage vorher" */
 export function refText(r: TimeRef): string {
@@ -110,14 +110,12 @@ function TimeRefEditor({ label, value, onChange, kinds, none = '', deadline, pre
   )
 }
 
-/** Für Vorlagen und für einzelne Tage. Bei einem Tag fallen Chef und Stellvertreter weg, die stehen in der Tagesansicht. */
-export function TaskForm({ start, days, cfg, forDay, busy, submit, onSave, onClose, children }: {
-  start: TaskDraft; days: string[]; cfg: PrayerConfig; forDay?: boolean; busy: boolean; submit: string
+/** Für Vorlagen und für einzelne Tage */
+export function TaskForm({ start, days, cfg, busy, submit, onSave, onClose, children }: {
+  start: TaskDraft; days: string[]; cfg: PrayerConfig; busy: boolean; submit: string
   onSave: (d: TaskDraft) => void; onClose: () => void; children?: ReactNode
 }) {
   const [d, set] = useState(start)
-  const [chief, setChief] = useState(start.chief ? splitName(start.chief) : NO_NAME)
-  const [deputy, setDeputy] = useState(start.deputy ? splitName(start.deputy) : NO_NAME)
   const [error, setError] = useState('')
   const [windowOpen, setWindowOpen] = useState(false)
   const day = days[0]!
@@ -132,13 +130,8 @@ export function TaskForm({ start, days, cfg, forDay, busy, submit, onSave, onClo
 
   const save = (e: FormEvent) => {
     e.preventDefault()
-    const leads = !forDay && d.hasLeads
-    const names = [chief, deputy].map((n) => (isEmptyName(n) ? null : joinName(n) ?? undefined))
-    if (leads && names.includes(undefined)) return setError('Chef und Stellvertreter brauchen Vorname und einen Buchstaben, oder du lässt beide Felder leer.')
     const next: TaskDraft = {
       ...d, ...(d.start.kind === 'text' ? { start: { kind: 'text', text: d.start.text.trim() }, end: { kind: 'none' } } : {}), title: d.title.trim(), note: d.note.trim(),
-      chief: forDay ? start.chief : leads ? names[0] ?? null : null,
-      deputy: forDay ? start.deputy : leads ? names[1] ?? null : null,
     }
     const p = draftProblem(next, days, cfg)
     if (p) { if (p.includes('Eintragen')) setWindowOpen(true); return setError(p) }
@@ -151,15 +144,9 @@ export function TaskForm({ start, days, cfg, forDay, busy, submit, onSave, onClo
       <Field label="Beschreibung" hint="Kurzer Hinweis für die Helfer. Kann leer bleiben.">
         {(id, h) => <textarea id={id} aria-describedby={h} rows={2} maxLength={200} value={d.note} onChange={(e) => on('note')(e.target.value)} />}
       </Field>
-      <Field label="Plätze" hint={d.hasLeads ? 'Ohne Chef und Stellvertreter' : undefined}>
-        {(id, h) => <input id={id} aria-describedby={h} type="number" inputMode="numeric" min={0} max={60} value={num(d.seats)} onChange={(e) => on('seats')(e.target.valueAsNumber)} />}
+      <Field label="Plätze">
+        {(id) => <input id={id} type="number" inputMode="numeric" min={0} max={60} value={num(d.seats)} onChange={(e) => on('seats')(e.target.valueAsNumber)} />}
       </Field>
-      {!forDay && <label className="check"><input type="checkbox" checked={d.hasLeads} onChange={(e) => on('hasLeads')(e.target.checked)} /><span>Diese Aufgabe hat einen Chef und einen Stellvertreter</span></label>}
-      {!forDay && d.hasLeads && <>
-        <NameFields prefix="Chef: " value={chief} onChange={(v) => { setChief(v); setError('') }} />
-        <NameFields prefix="Stellvertreter: " value={deputy} onChange={(v) => { setDeputy(v); setError('') }} />
-        <p className="adm-meta">Gilt für alle kommenden Tage. Einzelne Tage änderst du im Bereich „Tag“.</p>
-      </>}
       <TimeRefEditor label="Beginn" value={d.start} onChange={on('start')} kinds={['none', 'clock', 'prayer', 'text']} none="Uhrzeit folgt" preview={show(d.start, d.start.kind === 'text' ? `Helfer sehen „${d.start.text.trim()}“.` : 'Helfer sehen „Uhrzeit folgt“.')} />
       {d.start.kind !== 'text' && <TimeRefEditor label="Ende" value={d.end} onChange={on('end')} kinds={['none', 'clock', 'prayer']} none="Kein Ende angegeben" preview={show(d.end, 'Ohne Ende kann die Seite nicht vor Überschneidungen warnen.')} />}
       <details className="adm-window" open={windowOpen} onToggle={(e) => setWindowOpen(e.currentTarget.open)}>

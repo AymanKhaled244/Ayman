@@ -25,7 +25,6 @@ export function dayPlanText(shifts: Shift[], date: string): string {
     if (s.cancelled) return `*${s.title}*\nFällt aus`
     const lines = [`*${s.title}* (${timeRange(s)})`]
     if (s.note) lines.push(s.note)
-    if (s.hasLeads) lines.push(`Chef: ${s.chief ?? 'offen'}`, `Stellvertreter: ${s.deputy ?? 'offen'}`)
     const names = peopleList(s).map((p) => p.name)
     if (names.length) lines.push(names.join(', '))
     lines.push(free(s) ? seatsLeft(free(s)) : 'Voll besetzt')
@@ -43,17 +42,13 @@ function cell(v: string | number): string {
 
 /** Eine Zeile pro Person. Semikolon und BOM, damit ein deutsches Excel Spalten und Umlaute erkennt. */
 export function csv(shifts: Shift[]): string {
-  const rows: (string | number)[][] = [['Datum', 'Wochentag', 'Aufgabe', 'Beginn', 'Ende', 'Rolle', 'Name', 'Plätze', 'Frei', 'Hinweis']]
+  const rows: (string | number)[][] = [['Datum', 'Wochentag', 'Aufgabe', 'Beginn', 'Ende', 'Name', 'Plätze', 'Frei', 'Hinweis']]
   for (const s of [...shifts].sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order)) {
-    const people: [string, string][] = [
-      ...(s.chief ? [['Chef', s.chief] as [string, string]] : []),
-      ...(s.deputy ? [['Stellvertreter', s.deputy] as [string, string]] : []),
-      ...peopleList(s).map((p) => ['Helfer', p.name] as [string, string]),
-    ]
-    for (const [role, name] of people.length ? people : [['', ''] as [string, string]]) {
+    const names = peopleList(s).map((p) => p.name)
+    for (const name of names.length ? names : ['']) {
       rows.push([
         s.date, weekday(s.date), s.title, s.startAt ? clock(s.startAt) : s.timeText ?? '', s.endAt ? clock(s.endAt) : '',
-        role, name, s.seats, free(s), s.cancelled ? 'fällt aus' : '',
+        name, s.seats, free(s), s.cancelled ? 'fällt aus' : '',
       ])
     }
   }
@@ -66,10 +61,10 @@ export interface Backup {
   shifts: Shift[]
 }
 
-const FORMAT = 'helferplan-sicherung-1'
+const FORMAT = 'helferplan-sicherung-2'
 const SHIFT_KEYS = [
-  'id', 'date', 'dayAt', 'taskId', 'title', 'note', 'seats', 'order', 'hasLeads', 'chief', 'deputy',
-  'timeText', 'startAt', 'endAt', 'opensAt', 'closesAt', 'cancelled', 'custom', 'leadsCustom', 'people',
+  'id', 'date', 'dayAt', 'taskId', 'title', 'note', 'seats', 'order',
+  'timeText', 'startAt', 'endAt', 'opensAt', 'closesAt', 'cancelled', 'custom', 'people',
 ] as const satisfies readonly (keyof Shift)[]
 
 /** Enthält Aufgaben, Zeitraum und Einträge. Vereinscode und Geräteliste bleiben draußen. */
@@ -110,7 +105,7 @@ export function parseBackup(text: string): Backup & { savedAt: string } {
     return {
       ...known, people, timeText: typeof s.timeText === 'string' ? s.timeText : null,
       dayAt: time(s.dayAt), startAt: maybe(s.startAt), endAt: maybe(s.endAt), opensAt: time(s.opensAt), closesAt: time(s.closesAt),
-      cancelled: s.cancelled === true, custom: s.custom === true, leadsCustom: s.leadsCustom === true,
+      cancelled: s.cancelled === true, custom: s.custom === true,
     }
   })
   return {
