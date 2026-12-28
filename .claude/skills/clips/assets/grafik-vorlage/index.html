@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="de"><head><meta charset="UTF-8" /><meta name="viewport" content="width=1080, height=1920" />
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<style>
+@font-face{font-family:Poppins;src:url(assets/fonts/Poppins-ExtraBold.ttf);font-weight:800}
+*{margin:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:transparent}
+#root{position:relative;width:1080px;height:1920px;font-family:Poppins;font-weight:800}
+#card{position:absolute;left:140px;top:1010px;width:760px;padding:34px 40px;border-radius:34px;background:#fff;color:#0c0c0c;text-align:center}
+#num{font-size:130px;line-height:1}#lab{font-size:42px;margin-top:8px}
+</style></head><body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="3" data-width="1080" data-height="1920" data-fps="30">
+<div id="stat" class="clip" data-start="0" data-duration="3" data-track-index="1"><div id="card"><div id="num">0</div><div id="lab">gefordert</div></div></div>
+</div>
+<script>
+const tl=gsap.timeline({paused:true}),o={v:0};
+tl.from("#card",{y:120,scale:.8,opacity:0,duration:.4,ease:"back.out(1.6)"},0)
+.to(o,{v:75000,duration:1,ease:"power2.out",onUpdate:()=>{document.getElementById("num").textContent="$"+Math.round(o.v).toLocaleString("de-DE")}},.15)
+.to("#card",{opacity:0,y:-40,duration:.3,ease:"power2.in"},2.65);
+window.__timelines=window.__timelines||{};window.__timelines["main"]=tl;
+</script></body></html>
