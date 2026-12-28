@@ -116,8 +116,8 @@ def cmd_ingest(a):
                            capture_output=True, text=True)
         if p.returncode or not p.stdout.strip():
             die("Download nicht moeglich:\n" + p.stderr.strip()[-600:] +
-                "\n-> Video selbst herunterladen und den Dateipfad angeben. YouTube sperrt "
-                "Cloud-Server oft, auf dem eigenen Rechner klappt es eher.")
+                "\n-> Bei Google Drive oder Dropbox: Freigabe auf \"Jeder mit dem Link\" stellen. "
+                "YouTube sperrt Cloud-Server oft: Video in Google Drive legen und diesen Link nehmen.")
         src = Path(p.stdout.strip().splitlines()[-1])
     else:
         src = Path(a.source).expanduser()

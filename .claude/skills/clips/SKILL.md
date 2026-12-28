@@ -31,7 +31,9 @@ Schickt der Nutzer Clips als Vorlage für einen Look, ist das kein Schnittauftra
 C ingest "<datei oder link>" --lang de
 ```
 
-`--lang` weglassen, wenn die Sprache unklar ist. Dauert auf 4 Kernen etwa ein Viertel der Videolänge: im Hintergrund starten und dem Nutzer die Dauer nennen. Scheitert ein Link (YouTube sperrt Cloud-Server), sag dem Nutzer, dass er die Datei selbst herunterladen und hochladen soll. Die Sperre nicht umgehen.
+`--lang` weglassen, wenn die Sprache unklar ist. Dauert auf 4 Kernen etwa ein Viertel der Videolänge: im Hintergrund starten und dem Nutzer die Dauer nennen. Scheitert ein Link (YouTube sperrt Cloud-Server), sag dem Nutzer, dass er die Datei über Google Drive oder Dropbox schicken soll. Die Sperre nicht umgehen.
+
+Zu groß für den Chat: Video in Google Drive oder Dropbox legen, Freigabe „Jeder mit dem Link", den Link an `ingest` geben. Nach dem Abliefern daran erinnern, die Freigabe wieder abzuschalten.
 
 ## 3 Plan
 
