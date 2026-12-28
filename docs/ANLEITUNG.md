@@ -78,7 +78,7 @@ Alle starten im Ordner `~/helferplan`:
 |---|---|
 | `node online-stellen.mjs --passwort` | setzt ein neues Passwort für die Leitung |
 | `node online-stellen.mjs --einspielen=DATEI` | spielt eine Sicherung zurück |
-| `node online-stellen.mjs --adresse=ADRESSE --name="NAME" --knopf=KURZNAME --menschen=Helferinnen` | legt einmalig eine weitere, getrennte Webseite an |
+| `node online-stellen.mjs --adresse=ADRESSE --name="NAME" --knopf=KURZNAME --menschen=Helferinnen --farbe=beere` | legt einmalig eine weitere, getrennte Webseite an, auf Wunsch in Beerenrosa. Mit derselben Adresse noch einmal gestartet, ändert er Name oder Farbe |
 
 Melde dich nach dem Online-Stellen einmal bei der Leitung an. Dabei bekommen neue Webseiten Zeitraum und Aufgaben der ersten.
 

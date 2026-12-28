@@ -24,11 +24,11 @@ export function Status({ shift: s, now }: { shift: Shift; now: Date }) {
 }
 
 /** "3 von 5 Helfern" mit Balken */
-export function Meter({ shift: s }: { shift: Shift }) {
+export function Meter({ shift: s, word = site().people }: { shift: Shift; word?: string }) {
   const full = free(s) === 0
   return (
     <div className={full ? 'meter full' : 'meter'}>
-      <p>{taken(s)} von {s.seats} {site().people}</p>
+      <p>{taken(s)} von {s.seats} {word}</p>
       <svg viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="4" /><rect className="fill" width={s.seats ? Math.min(100, (taken(s) / s.seats) * 100) : 0} height="4" /></svg>
     </div>
   )

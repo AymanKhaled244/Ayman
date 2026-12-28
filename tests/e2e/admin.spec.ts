@@ -82,7 +82,12 @@ test('Ein Bereich steuert beide Seiten, Mitteilungen und Feedback bleiben getren
     await expect(page.getByRole('listitem').filter({ hasText: text })).toBeVisible()
   }
   await write('Nur für die Hauptseite')
+  await expect(page.locator('html')).toHaveAttribute('data-look', '')
   await site('Zweite').click()
+  await expect(page.locator('html')).toHaveAttribute('data-look', 'beere')
+  await expect(page.getByRole('link', { name: 'Zur Seite' })).toHaveAttribute('href', SITE2)
+  await nav(page, 'Tag')
+  await expect(task(page, 'Essen')).toContainText('0 von 6 Helferinnen')
   await write('Nur für die zweite')
   await expect(page.getByText('Nur für die Hauptseite')).toHaveCount(0)
   await expect(a.getByRole('region', { name: 'Wichtig' })).toContainText('Nur für die Hauptseite')

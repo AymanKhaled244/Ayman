@@ -44,7 +44,7 @@ export function TasksTab() {
       <div className="adm-title"><h1>Aufgaben</h1><button className="btn" onClick={() => setEdit('new')}><Icon name="plus" />Neue Aufgabe</button></div>
       <p>Änderungen gelten ab heute für alle kommenden Tage. Wer eingetragen ist, bleibt eingetragen.{same && ` Eintragen geht bei allen Aufgaben von ${signUp(list[0]!)}.`}</p>
       {!tasks.length && <div className="adm-empty"><h2>Noch keine Aufgaben</h2><p>Leg die erste an, dann entsteht für jeden Tag ein Plan.</p></div>}
-      <ul className="adm-rows">
+      {list.length > 0 && <ul className="adm-rows">
         {list.map((t, i) => (
           <li key={t.id} className="adm-task">
             <div>
@@ -63,7 +63,7 @@ export function TasksTab() {
             </div>
           </li>
         ))}
-      </ul>
+      </ul>}
       {order && (
         <div className="adm-savebar">
           <button className="btn" disabled={busy} aria-busy={busy} onClick={async () => { if (await run(async () => { await office.saveOrder(cfg, list); return 'Neue Reihenfolge gespeichert.' })) setOrder(null) }}>Reihenfolge speichern</button>

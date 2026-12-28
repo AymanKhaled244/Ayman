@@ -60,6 +60,30 @@
   --page: 46rem;
 }
 
+/* Zweite Farbwelt für eine weitere Webseite, gewählt mit --farbe=beere in online-stellen.mjs. Gold heißt auch hier: es fehlt jemand. */
+:root[data-look='beere'] {
+  --night: #3f0f29;
+  --night-2: #561a3a;
+  --night-line: #b06a8c;
+  --sky: radial-gradient(circle at 88% 0, rgb(240 139 180 / 0.12), transparent 24rem), linear-gradient(135deg, #46122e, #5c1b3f 45%, #7a2a55);
+  --on-night-soft: #f7d3e1;
+  --dome: #f08bb4;
+  --bg: #fdf8f9;
+  --sunken: #f9ebf0;
+  --ink: #2b1420;
+  --soft: #6a5460;
+  --line: #efdde4;
+  --edge: #94788a;
+  --act: #a02c64;
+  --act-hover: #7f1f4d;
+  --bad: #9a2f08;
+  --bad-bg: #fdeae2;
+  --focus: #a02c64;
+  --scrim: rgb(43 20 32 / 0.62);
+  --shade: 0 18px 48px -18px rgb(63 15 41 / 0.28);
+  --lift: 0 14px 40px -22px rgb(63 15 41 / 0.3);
+}
+
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
 html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; scrollbar-color: var(--edge) transparent; }
 body {

@@ -13,6 +13,8 @@ export interface AdminCtx {
   office: Office
   /** "Hauptseite" oder wie die andere heißt */
   label: string
+  /** "Helfern" oder "Helferinnen" */
+  people?: string
   date: string
   goDay: (date: string) => void
   /** Aktion ausführen, Knöpfe sperren, Ergebnis oder Fehler melden. Gibt true zurück, wenn sie geklappt hat. */

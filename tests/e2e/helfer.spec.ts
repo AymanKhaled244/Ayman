@@ -201,6 +201,9 @@ test('Zwei Webseiten: keine sieht etwas von der anderen', async ({ browser, requ
   await expect(b.getByRole('banner')).toContainText('Zweite Seite')
   await expect(b).toHaveTitle('Helferplan | Zweite Seite')
   await expect(task(b, 'Essen')).toContainText('1 von 2 Helferinnen')
+  // Eigene Farbe, auf der Hauptseite bleibt alles petrol
+  await expect(task(b, 'Essen').getByRole('button', { name: 'eintragen' })).toHaveCSS('background-color', 'rgb(160, 44, 100)')
+  await expect(task(a, 'Essen').getByRole('button', { name: 'eintragen' })).toHaveCSS('background-color', 'rgb(15, 114, 109)')
   await expect(b.getByText('Zaynab A.')).toBeVisible()
   await expect(a.getByText('Bilal S.')).toBeVisible()
   await task(b, 'Essen').getByRole('button', { name: 'eintragen' }).click()

@@ -91,7 +91,7 @@ export function DayTab() {
 }
 
 function Row({ s, onOpen }: { s: Shift; onOpen: (o: Open) => void }) {
-  const { tasks } = useAdmin()
+  const { tasks, people } = useAdmin()
   const n = free(s)
   const now = new Date()
   return (
@@ -104,7 +104,7 @@ function Row({ s, onOpen }: { s: Shift; onOpen: (o: Open) => void }) {
         <Status shift={s} now={now} />
       </div>
       {s.note && <p className="card-note">{s.note}</p>}
-      {!s.cancelled && <Meter shift={s} />}
+      {!s.cancelled && <Meter shift={s} word={people} />}
       <Names shift={s} extra={(key, name) => (
         <button className="adm-x" onClick={() => onOpen({ kind: 'remove', id: s.id, key, name })}><Icon name="close" /><span className="vh">{name} bei {s.title} austragen</span></button>
       )} />

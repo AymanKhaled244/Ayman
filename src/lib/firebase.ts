@@ -13,6 +13,8 @@ export interface Site {
   name: string
   /** Wie die Leute dort heißen: "3 von 5 Helfern" */
   people: string
+  /** Farbwelt aus base.css, leer heißt Petrol */
+  look?: string
 }
 
 export interface Backend { auth: Auth; db: Firestore; project: string }
@@ -41,8 +43,10 @@ function load() {
 /** Einmal vor dem ersten Zeichnen, damit Name und Bereich feststehen. */
 export async function loadSite() {
   try { current = (await load()).site } catch { /* backend() meldet den Fehler gleich noch einmal mit Text */ }
+  setLook(current.look)
 }
 export const site = () => current
+export const setLook = (look = '') => { document.documentElement.dataset.look = look }
 
 const open = new Map<string, Promise<Backend>>()
 

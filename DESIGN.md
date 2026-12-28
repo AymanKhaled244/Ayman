@@ -4,7 +4,7 @@
 Ein Abend in der Moschee: petrolfarbener Himmel mit feinem Sternmuster, darunter helles Papier. Beim ersten Besuch steht das Logo in einem Kielbogen, geformt wie die Kuppel im Logo.
 
 ## Farben (src/styles/base.css)
-Die Werte stammen von der Vereinsseite vereinderzukunft.de: Petrol `--night` #082d2b, Türkis `--dome` #2fc3b5, Knopfgrün `--act` #0f726d, cremeweißes Papier `--bg` #fbfaf4, der Kopf-Verlauf `--sky`. Gold (`--need`, `--free`, `--lamp`) ist die einzige warme Farbe und heißt: hier fehlt jemand. Rot (`--bad`) nur für Fehler und Löschen. Es gibt nur die helle Ansicht.
+Die Werte stammen von der Vereinsseite vereinderzukunft.de: Petrol `--night` #082d2b, Türkis `--dome` #2fc3b5, Knopfgrün `--act` #0f726d, cremeweißes Papier `--bg` #fbfaf4, der Kopf-Verlauf `--sky`. Gold (`--need`, `--free`, `--lamp`) ist die einzige warme Farbe und heißt: hier fehlt jemand. Rot (`--bad`) nur für Fehler und Löschen. Es gibt nur die helle Ansicht. Eine weitere Webseite kann die Farbwelt `beere` bekommen: dieselben Rollen, Petrol und Türkis werden zu Beere und Rosa, Gold und Logo bleiben.
 
 ## Schrift
 - Überschriften: Reem Kufi. Die Kufi-Form nimmt die Schriftbänder im Logo auf. Wortabstand leicht erhöht.

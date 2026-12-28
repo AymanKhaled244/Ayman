@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { type Access, type AdminConfig, type Area, officeOf, prepare, textOf, watchAccess, watchAreas } from '../lib/admin-api'
-import { site } from '../lib/firebase'
+import { setLook, site } from '../lib/firebase'
 import { dateKey } from '../lib/time'
 import type { Task } from '../lib/types'
 import { Icon, type IconName } from '../ui/Icon'
@@ -45,6 +45,7 @@ const Broken = ({ text }: { text: string }) => (
 export function AdminApp() {
   const [access, setAccess] = useState<Access | null>(null)
   const [error, setError] = useState('')
+  const [home, setHome] = useState('/')
   const online = useOnline()
   useWatch(() => watchAccess((a) => { setAccess(a); setError('') }, setError), [])
   useEffect(() => { document.title = `Leitung | ${site().name}` }, [])
@@ -55,20 +56,20 @@ export function AdminApp() {
         <div className="adm-wrap">
           <img src="/icon-192.png" alt="" width="40" height="40" />
           <p>Leitung<span>Ramadan-Helferplan</span></p>
-          <a href="/">Zur Seite</a>
+          <a href={home}>Zur Seite</a>
         </div>
       </header>
       {!online && <p className="adm-offline" role="status"><Icon name="offline" />Du bist offline. Ändern geht erst wieder mit Internet.</p>}
       {error ? <Broken text={error} />
         : !access ? <main className="adm-wrap adm-main"><Loading /></main>
-          : access.kind === 'admin' ? <Desk key={access.uid} />
+          : access.kind === 'admin' ? <Desk key={access.uid} onSite={setHome} />
             : <main className="adm-wrap"><Gate /></main>}
     </div>
   )
 }
 
 /** Ein Login, alle Webseiten. Der Umschalter steht immer ganz oben. */
-function Desk() {
+function Desk({ onSite }: { onSite: (url: string) => void }) {
   const [areas, setAreas] = useState<Area[]>()
   const [area, setArea] = useState(site().area)
   const [ready, setReady] = useState(false)
@@ -80,9 +81,15 @@ function Desk() {
     started.current = true
     prepare(areas).catch((e) => setError(textOf(e))).finally(() => setReady(true))
   }, [areas])
+  const here = areas?.find((a) => a.id === area) ?? areas?.[0]
+  // Die Farbe zeigt, welche Webseite gerade dran ist.
+  useEffect(() => {
+    if (!here) return
+    setLook(here.look)
+    onSite(here.id === site().area ? '/' : here.url)
+  }, [here?.look, here?.id, here?.url])
   if (error) return <Broken text={error} />
   if (!areas || !ready) return <main className="adm-wrap adm-main"><p role="status">Einen Moment, ich bereite den Plan vor. Lass die Seite offen.</p><Loading /></main>
-  const here = areas.find((a) => a.id === area) ?? areas[0]
   if (!here) return <Broken text="Es ist noch keine Seite eingerichtet." />
   return (
     <>
@@ -135,7 +142,7 @@ function Office({ area }: { area: Area }) {
   }, [])
   const goDay = useCallback((date: string) => { setPicked(date); if (readTab() !== 'tag') location.hash = 'tag' }, [])
   const date = picked || (cfg ? firstDay(cfg) : '')
-  const ctx = useMemo<AdminCtx | null>(() => (cfg && tasks ? { cfg, tasks, office, label: area.label, date, goDay, run, busy } : null), [cfg, tasks, office, area.label, date, goDay, run, busy])
+  const ctx = useMemo<AdminCtx | null>(() => (cfg && tasks ? { cfg, tasks, office, label: area.label, people: area.people, date, goDay, run, busy } : null), [cfg, tasks, office, area, date, goDay, run, busy])
 
   if (error) return <Broken text={error} />
   if (cfg === null || settingUp) {

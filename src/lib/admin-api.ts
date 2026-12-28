@@ -171,7 +171,7 @@ const bare = ({ id: _, ...rest }: Task) => rest
 
 export type TaskDraft = Omit<Task, 'id' | 'order'>
 
-export interface Area { id: string; label: string; name: string; url: string }
+export interface Area { id: string; label: string; name: string; url: string; people?: string; look?: string }
 
 /** Alle Webseiten, die diese Leitung steuert */
 export const watchAreas = (cb: (a: Area[]) => void, fail: (text: string) => void) =>

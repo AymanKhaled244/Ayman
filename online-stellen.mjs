@@ -5,14 +5,14 @@
 //   node online-stellen.mjs                         neue Fassung einspielen
 //   node online-stellen.mjs --passwort              neues Passwort für die Leitung
 //   node online-stellen.mjs --einspielen=DATEI      eine Sicherung zurückspielen
-//   node online-stellen.mjs --adresse=meine-zweite-seite --name="Name der Seite" --knopf=Kurzname --menschen=Helferinnen
+//   node online-stellen.mjs --adresse=meine-zweite-seite --name="Name der Seite" --knopf=Kurzname --menschen=Helferinnen --farbe=beere
 //                                                   einmalig: eine weitere Webseite anlegen
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { parseArgs } from 'node:util'
-import { hosting, makeSite } from './seiten.mjs'
+import { LOOKS, hosting, makeSite } from './seiten.mjs'
 import { convert, isOld } from './umzug.mjs'
 
 const NOTE = '.projekt' // merkt sich die Projekt-ID, liegt nicht in Git
@@ -26,9 +26,10 @@ const ask = (question, hidden = false) => {
   return text.trim()
 }
 
-const { values: arg } = parseArgs({ options: { passwort: { type: 'boolean' }, einspielen: { type: 'string' }, adresse: { type: 'string' }, name: { type: 'string' }, knopf: { type: 'string' }, menschen: { type: 'string' } } })
+const { values: arg } = parseArgs({ options: { passwort: { type: 'boolean' }, einspielen: { type: 'string' }, adresse: { type: 'string' }, name: { type: 'string' }, knopf: { type: 'string' }, menschen: { type: 'string' }, farbe: { type: 'string' } } })
 for (const k of ['name', 'knopf', 'menschen']) if (arg[k] !== undefined && !/^[\p{L}\d .'’-]{2,60}$/u.test(arg[k])) stop(`--${k} darf nur Buchstaben, Ziffern und Leerzeichen enthalten.`)
 if (arg.adresse !== undefined && !/^[a-z0-9][a-z0-9-]{4,28}[a-z0-9]$/.test(arg.adresse)) stop('--adresse darf nur kleine Buchstaben, Ziffern und Bindestriche enthalten, 6 bis 30 Zeichen.')
+if (arg.farbe !== undefined && !(arg.farbe in LOOKS)) stop('--farbe kennt nur beere.')
 if (arg.adresse && !arg.name) stop('Zu --adresse gehört auch --name="Name der Seite".')
 
 const [major, minor] = process.versions.node.split('.').map(Number)
@@ -151,14 +152,14 @@ if (arg.adresse) {
     }
     sites.push(s = { id: randomBytes(10).toString('hex'), order: sites.length, site: arg.adresse, url: `https://${arg.adresse}.web.app` })
   }
-  Object.assign(s, { name: arg.name, label: arg.knopf ?? s.label ?? arg.name, people: arg.menschen ?? s.people ?? 'Helfern' })
+  Object.assign(s, { name: arg.name, label: arg.knopf ?? s.label ?? arg.name, people: arg.menschen ?? s.people ?? 'Helfern', look: arg.farbe ?? s.look ?? '' })
 }
 
 say('Seite bauen')
 run('npm', 'run', 'build')
 // Diese Angaben sind öffentlich, jeder Browser bekommt sie. Den Schutz übernehmen die Regeln in firestore.rules.
 const sdk = firebaseJson('apps:sdkconfig', 'WEB', apps[0].appId).sdkConfig
-sites.forEach((s) => makeSite('dist', `dist-seiten/${s.site}`, { area: s.id, name: s.name, people: s.people }, sdk))
+sites.forEach((s) => makeSite('dist', `dist-seiten/${s.site}`, { area: s.id, name: s.name, people: s.people, look: s.look }, sdk))
 writeFileSync('firebase.deploy.json', JSON.stringify({ ...JSON.parse(readFileSync('firebase.json', 'utf8')), hosting: hosting(sites.map((s) => ({ site: s.site, folder: `dist-seiten/${s.site}` }))) }, null, 2))
 
 // Das Passwort vor dem Hochladen fragen: Danach soll nichts mehr auf eine Eingabe warten.
@@ -185,7 +186,7 @@ auth = headers()
 
 const again = 'Starte dasselbe noch einmal, es macht dort weiter, wo es aufgehört hat.'
 try {
-  await each(sites, (s) => put({ path: `areas/${s.id}`, fields: { order: { integerValue: String(s.order) }, site: text(s.site), label: text(s.label), name: text(s.name), people: text(s.people), url: text(s.url) } }))
+  await each(sites, (s) => put({ path: `areas/${s.id}`, fields: { order: { integerValue: String(s.order) }, site: text(s.site), label: text(s.label), name: text(s.name), people: text(s.people), look: text(s.look ?? ''), url: text(s.url) } }))
 
   if (docs.some(isOld)) {
     say('Bisherige Einträge übernehmen')
