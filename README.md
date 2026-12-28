@@ -1,6 +1,6 @@
 # Ramadan-Helferplan
 
-Web-App vom Verein der Zukunft in München: Wer hilft im Ramadan wann wobei? Helfer tragen sich am Handy ein, das Orga-Team plant unter `/admin`.
+Web-App vom Verein der Zukunft in München: Wer hilft im Ramadan wann wobei? Helfer tragen sich am Handy ein, die Leitung plant unter `/leitung`.
 
 Anleitung für den Verein: [docs/ANLEITUNG.md](docs/ANLEITUNG.md)
 
@@ -32,19 +32,21 @@ npm test             # alles nacheinander
 | `firestore.rules` | Alle Rechte. Der Server entscheidet, das Frontend zeigt nur an. |
 | `src/lib/` | Zeiten, Gebetszeiten, Tagesplätze, Zugriff auf Firebase |
 | `src/helper/` | Ansicht für Helfer |
-| `src/admin/` | Admin-Bereich |
+| `src/admin/` | Bereich der Leitung |
 | `src/legal/` | Impressum und Datenschutz mit Platzhaltern |
 | `src/ui/`, `src/styles/` | Gemeinsame Bausteine und Farben |
 | `public/` | Icons, Manifest, Service Worker |
 | `online-stellen.mjs` | Einrichtung und Hochladen in einem Schritt |
-| `firebase.json` | Datenbankstandort, Anmeldearten, Hosting mit CSP und Headern. `firebase.test.json` erlaubt zusätzlich die Emulatoren. |
+| `firebase.json` | Datenbankstandort, Anmeldearten, Hosting mit CSP und Headern |
+| `seiten.mjs` | Macht aus einem Build mehrere Webseiten, auch für die Tests |
+| `umzug.mjs` | Einmaliger Umzug der Daten vom Dezember 2026, danach überflüssig |
 
-Jede Aufgabe hat pro Datum ein Dokument `shifts/{datum}_{aufgabe}` mit eigenen Plätzen. Beim erneuten Erzeugen bleibt `people` unberührt.
+Jede Webseite hat ihren Bereich `areas/{kennung}` mit `shifts`, `tasks`, `members`, `messages` und `feedback`. Die Kennung steht nur in der `firebase-config.json` der jeweiligen Seite. Jede Aufgabe hat pro Datum ein Dokument `shifts/{datum}_{aufgabe}` mit eigenen Plätzen. Beim erneuten Erzeugen bleibt `people` unberührt.
 
 Das Repo ist öffentlich. Committe keine Schlüssel, Codes, Sicherungen oder Namen. Die öffentliche Firebase-Konfiguration legt `online-stellen.mjs` beim Hochladen als `firebase-config.json` neben die Seite.
 
 ## Deployment
 
-`node online-stellen.mjs` in der Google Cloud Shell richtet Firebase beim ersten Mal ein und spielt danach neue Versionen ein. Die Zeile zum Einfügen steht in der [Anleitung, Teil B](docs/ANLEITUNG.md#teil-b-einmalige-einrichtung).
+`node online-stellen.mjs` in der Google Cloud Shell richtet Firebase beim ersten Mal ein und spielt danach neue Versionen ein. Die Zeile zum Einfügen steht in der [Anleitung, Teil B](docs/ANLEITUNG.md#teil-b-online-stellen).
 
 Logo und Name gehören dem Verein der Zukunft e.V.

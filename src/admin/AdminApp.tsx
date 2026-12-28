@@ -87,9 +87,9 @@ function Desk() {
   return (
     <>
       {areas.length > 1 && (
-        <div className="adm-sites" role="group" aria-label="Webseite wählen">
-          <div className="adm-wrap">{areas.map((a) => <button key={a.id} aria-pressed={a.id === here.id} onClick={() => setArea(a.id)}>{a.id === here.id && <Icon name="check" />}{a.label}</button>)}</div>
-        </div>
+        <section className="adm-sites" aria-label="Webseite">
+          <div className="adm-wrap" role="group" aria-label="Webseite wählen">{areas.map((a) => <button key={a.id} aria-pressed={a.id === here.id} onClick={() => setArea(a.id)}>{a.id === here.id && <Icon name="check" />}{a.label}</button>)}</div>
+        </section>
       )}
       <Office key={here.id} area={here} />
     </>

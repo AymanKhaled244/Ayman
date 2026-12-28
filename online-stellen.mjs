@@ -147,7 +147,7 @@ if (arg.adresse) {
     say('Weitere Adresse anlegen')
     const have = firebaseJson('hosting:sites:list').sites.map((x) => x.name.split('/').pop())
     if (!have.includes(arg.adresse)) {
-      try { firebase('hosting:sites:create', arg.adresse) } catch { stop(`Die Adresse ${arg.adresse}.web.app geht nicht, wahrscheinlich ist sie vergeben. Nimm eine andere. An deiner Seite wurde nichts verändert.`) }
+      try { firebase('hosting:sites:create', arg.adresse, '--non-interactive') } catch { stop(`Die Adresse ${arg.adresse}.web.app geht nicht, wahrscheinlich ist sie vergeben. Nimm eine andere. An deiner Seite wurde nichts verändert.`) }
     }
     sites.push(s = { id: randomBytes(10).toString('hex'), order: sites.length, site: arg.adresse, url: `https://${arg.adresse}.web.app` })
   }

@@ -119,7 +119,7 @@ function Plan({ member }: { member: Member }) {
     try {
       await signOff(s.id)
       const back = new Date() >= s.opensAt || via
-      say(`Du bist bei ${s.title} ausgetragen.`, false, back ? () => void undo(s, via) : undefined)
+      say(`Bei ${s.title} ausgetragen.`, false, back ? () => void undo(s, via) : undefined)
     } catch (e) {
       say(PROBLEM_TEXT[e instanceof HelperError ? e.problem : 'unknown'], true)
     } finally {
@@ -218,7 +218,7 @@ function Head({ today, now, shifts, config, tab, name, onName }: {
 
 function Summary({ shifts, now }: { shifts: Shift[]; now: Date }) {
   const gap = shifts.filter((s) => !['cancelled', 'past'].includes(shiftState(s, now))).reduce((n, s) => n + free(s), 0)
-  return <p className="summary">{gap === 0 ? 'Heute sind alle Plätze besetzt.' : gap === 1 ? 'Heute fehlt noch 1 Helfer.' : `Heute fehlen noch ${gap} Helfer.`}</p>
+  return <p className="summary">{gap === 0 ? 'Heute sind alle Plätze besetzt.' : gap === 1 ? 'Heute fehlt noch 1 Person.' : `Heute fehlen noch ${gap} Leute.`}</p>
 }
 
 function Share({ shifts, now }: { shifts: Shift[]; now: Date }) {

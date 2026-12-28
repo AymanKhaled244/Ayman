@@ -108,10 +108,10 @@ test('Alle Zustände stehen als Text da', async ({ browser }) => {
   await expect(task(p, 'Später')).toContainText(/Öffnet (am .+ )?um \d\d:\d\d Uhr/)
   await expect(task(p, 'Abgesagt')).toContainText('Fällt')
   await expect(task(p, 'Ordner')).toContainText('8 von 10 Helfern')
-  // Viele Namen: fünf sofort, der Rest auf Tippen
-  await expect(task(p, 'Ordner').getByText('E E.')).toBeVisible()
+  // Viele Namen: drei sofort, der Rest auf Tippen
+  await expect(task(p, 'Ordner').getByText('C C.')).toBeVisible()
   await expect(task(p, 'Ordner').getByText('H H.')).toBeHidden()
-  await task(p, 'Ordner').getByText('3 weitere Namen zeigen').click()
+  await task(p, 'Ordner').getByText('5 weitere Namen zeigen').click()
   await expect(task(p, 'Ordner').getByText('H H.')).toBeVisible()
   await expect(p.getByText('<img src=x onerror=alert(1)>')).toBeVisible()
   await expect(p.getByRole('button', { name: /: eintragen/ })).toHaveCount(3)
@@ -131,7 +131,7 @@ test('Schließt alles zur selben Zeit, steht die Zeit einmal im Kopf', async ({ 
   await seed([shift('Essen', { closesAt, people: people('Bilal S.') }), shift('Parken', { closesAt, order: 2 })])
   const p = await helper(browser, 'Amina K')
   await expect(p.getByRole('banner')).toContainText(/Eintragenbis (Asr, )?\d\d:\d\d Uhr/)
-  await expect(p.getByRole('banner')).toContainText('Heute fehlen noch 3 Helfer.')
+  await expect(p.getByRole('banner')).toContainText('Heute fehlen noch 3 Leute.')
   await expect(p.getByText(/Eintragen geht bis/)).toHaveCount(0)
   await patch(shift('Parken').id, { closesAt: min(60) })
   await expect(task(p, 'Parken')).toContainText(/Eintragen geht bis/)

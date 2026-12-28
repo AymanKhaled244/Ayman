@@ -34,9 +34,9 @@ export function Meter({ shift: s }: { shift: Shift }) {
   )
 }
 
-const FEW = 5
+const FEW = 3
 
-/** Namen untereinander, der eigene zuerst. Ab dem sechsten eingeklappt. */
+/** Namen untereinander, der eigene zuerst. Ab fünf Leuten eingeklappt. */
 export function Names({ shift: s, uid, extra }: { shift: Shift; uid?: string; extra?: (key: string, name: string) => React.ReactNode }) {
   const people = peopleList(s)
   const list = [...people.filter((p) => p.key === uid), ...people.filter((p) => p.key !== uid)]

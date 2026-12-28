@@ -27,7 +27,10 @@ let current = HOME
 function load() {
   loading ??= (async () => {
     const r = await fetch('/firebase-config.json')
-    if (!r.ok || !r.headers.get('content-type')?.includes('json')) throw new Error('config')
+    if (!r.ok || !r.headers.get('content-type')?.includes('json')) {
+      if (EMULATOR) return { options: { projectId: 'demo-helferplan', apiKey: 'demo', appId: 'demo' }, site: HOME }
+      throw new Error('config')
+    }
     const { site, ...options } = await r.json() as FirebaseOptions & { site: Site }
     return { options, site }
   })()

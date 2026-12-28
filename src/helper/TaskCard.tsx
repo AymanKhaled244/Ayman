@@ -22,7 +22,7 @@ export function TaskCard({ shift: s, uid, now, online, busy, anyBusy, sameClose,
       <div className="card-head">
         <div>
           <H>{s.title}</H>
-          <p className="card-when">{s.date === dateKey(now) ? 'Heute' : shortDate(s.date)}, {timeRange(s)}</p>
+          <p className="card-when">{s.date === dateKey(now) ? 'Heute' : shortDate(s.date)}{s.timeText ? ':' : ','} {timeRange(s)}</p>
         </div>
         <Status shift={s} now={now} />
       </div>
