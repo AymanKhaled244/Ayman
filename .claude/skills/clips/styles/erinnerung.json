@@ -1,0 +1,8 @@
+{
+  "beschreibung": "Schlicht und nah: Vollbild, eine kleine kursive Zeile in der Bildmitte, Wörter blenden einzeln ein, Auf- und Abblende. Für kurze Mahnungen und persönliche Ansprache.",
+  "font": "Jost-BoldItalic.ttf", "font_name": "Jost", "fett": true, "kursiv": true,
+  "captions": "aufbau", "size": 50, "y": 960,
+  "hook_card": false, "zoom_cuts": false, "pause_ab": 1.6, "pause_rest": 1.0, "nachlauf": 1.2,
+  "layout": "face", "face_size": 0.33, "face_y": 0.28, "max_zoom": 2.2, "ruhige_kamera": true, "fit_y": 0.42,
+  "aufblende": 0.8, "abblende": 1.0
+}

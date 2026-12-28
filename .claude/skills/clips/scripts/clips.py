@@ -5,6 +5,7 @@
   clips.py check  <projekt>
   clips.py render <projekt> [--only slug,slug] [--draft]
   clips.py qc     <projekt> [--only slug,slug]
+  clips.py vorlage <clip.mp4>          Machart eines fremden Clips vermessen
 
 Installiert seine Python-Pakete beim ersten Start selbst in ~/.cache/clips-skill.
 """
@@ -17,13 +18,11 @@ VENV = Path.home() / ".cache" / "clips-skill" / "venv"
 DEPS = ["faster-whisper", "opencv-python-headless", "numpy", "pillow", "yt-dlp"]
 MODELS = {"turbo": "large-v3-turbo"}
 FONT_FILE = SKILL / "assets" / "fonts" / "Poppins-ExtraBold.ttf"
-FONT_NAME = "Poppins ExtraBold"
 FACE_MODEL = SKILL / "assets" / "models" / "face_detection_yunet_2023mar.onnx"
 
 W, H, FPS = 1080, 1920, 30
 MIN_LEN, MAX_LEN = 15, 90
 SAFE_W = 860          # rechts und links bleibt Platz fuer die App-Buttons
-CAPTION_Y = 1330      # Mitte der Untertitel, ueber der Beschreibung der App
 HOOK_Y = 260          # Oberkante der Hook-Karte
 SCORE_KEYS = ["startet_kalt", "hook", "eine_idee", "aufloesung", "ohne_kontext"]
 MIN_SCORE = 7
@@ -99,7 +98,7 @@ def ffprobe(path):
 
 
 def ends_sentence(w):
-    return bool(re.search(r"[.?!][\"“«)]*$", w)) and not re.fullmatch(r"\d+\.", w)     # "29." ist kein Satzende
+    return bool(re.search(r"[.?!؟][\"“«)]*$", w)) and not re.fullmatch(r"\d+\.", w)     # "29." ist kein Satzende
 
 
 def ts(s):
@@ -214,6 +213,16 @@ def overview(src, dur, out):
 
 # ---------------------------------------------------------------- 3+4 Plan pruefen
 
+def ass_scale(style):
+    """libass skaliert ueber usWinAscent+usWinDescent, PIL ueber das Geviert. Faktor dazwischen."""
+    import struct
+    d = (SKILL / "assets" / "fonts" / style["font"]).read_bytes()
+    tab = {d[12 + 16 * k:16 + 16 * k]: struct.unpack(">I", d[20 + 16 * k:24 + 16 * k])[0]
+           for k in range(struct.unpack(">H", d[4:6])[0])}
+    upem = struct.unpack(">H", d[tab[b"head"] + 18:tab[b"head"] + 20])[0]
+    return sum(struct.unpack(">HH", d[tab[b"OS/2"] + 74:tab[b"OS/2"] + 78])) / upem
+
+
 def load(proj):
     proj = Path(proj)
     if not (proj / "source.json").exists():
@@ -224,8 +233,21 @@ def load(proj):
         plan = json.loads((proj / "plan.json").read_text())
     except json.JSONDecodeError as e:
         die(f"plan.json ist kein gueltiges JSON: {e}")
-    return proj, json.loads((proj / "source.json").read_text()), \
-        json.loads((proj / "words.json").read_text()), plan
+    src = json.loads((proj / "source.json").read_text())
+    src["style"] = load_style(plan.get("style", "standard"))
+    return proj, src, json.loads((proj / "words.json").read_text()), plan
+
+
+def load_style(name):
+    f = SKILL / "styles" / f"{name}.json"
+    if not f.is_file():
+        die(f"Stil {name!r} gibt es nicht. Vorhanden: {', '.join(sorted(x.stem for x in f.parent.glob('*.json')))}")
+    return json.loads(f.read_text(encoding="utf-8"))
+
+
+def style_font(style, size):
+    from PIL import ImageFont
+    return ImageFont.truetype(str(SKILL / "assets" / "fonts" / style["font"]), size)
 
 
 def clip_words(words, c):
@@ -234,12 +256,42 @@ def clip_words(words, c):
             and not any(a <= (w["s"] + w["e"]) / 2 <= b for a, b in cuts)]
 
 
+def check_subtitles(src, c, cw):
+    err, warn, subs = [], [], c.get("subtitles")
+    if not subs:
+        if src["language"] not in ("de", "en"):
+            err.append(f"Sprache ist {src['language']}: uebersetzte subtitles fehlen")
+        return err, warn
+    last = 0
+    for x in subs:
+        t = f"\"{x['text'][:40]}\""
+        if x["start"] < last - .01 or x["end"] <= x["start"]:
+            err.append(f"{t}: Zeiten ueberlappen oder sind vertauscht")
+        last = x["end"]
+        if x["start"] < c["start"] - .5 or x["end"] > c["end"] + .5:
+            err.append(f"{t}: liegt ausserhalb des Clips")
+        cps = len(x["text"]) / max(x["end"] - x["start"], .1)
+        if cps > 24:
+            err.append(f"{t}: {cps:.0f} Zeichen/s, nicht lesbar. Kuerzer uebersetzen oder laenger stehen lassen")
+        elif cps > 18:
+            warn.append(f"{t}: {cps:.0f} Zeichen/s ist knapp")
+        if src["style"]["captions"] == "block" and len(wrap(src["style"], x["text"])) > 5:
+            err.append(f"{t}: mehr als 5 Zeilen, aufteilen")
+    silent = [w for w in cw if not any(x["start"] - .3 <= (w["s"] + w["e"]) / 2 <= x["end"] + .3 for x in subs)]
+    if len(silent) > .1 * len(cw):
+        err.append(f"{len(silent)} von {len(cw)} gesprochenen Woertern ohne Untertitel, ab {silent[0]['s']:.1f} s")
+    return err, warn
+
+
 def validate(proj, src, words, clips):
     problems = 0
+    card = src["style"]["hook_card"]
+    known = src["language"] in ("de", "en")
     for i, c in enumerate(clips):
         err, warn = [], []
         name = c.get("slug", f"Clip {i + 1}")
-        missing = [k for k in ("slug", "start", "end", "hook", "why", "scores", "post") if k not in c]
+        missing = [k for k in ("slug", "start", "end", "why", "scores", "post") + (("hook",) if card else ())
+                   if k not in c]
         if missing:
             print(f"\n✗ {name}: Felder fehlen: {', '.join(missing)}")
             problems += 1
@@ -259,11 +311,13 @@ def validate(proj, src, words, clips):
             err.append(f"beginnt mit \"{cw[0]['w']}\": spaeter starten oder das Wort ueber cuts entfernen")
         pause = min((w["s"] for w in words if w["s"] > cw[-1]["s"]), default=1e9) - cw[-1]["e"]
         if not ends_sentence(cw[-1]["w"]) and pause < .8:
-            err.append(f"endet mitten im Satz (\"... {' '.join(w['w'] for w in cw[-4:])}\")")
+            (err if known else warn).append(f"endet mitten im Satz (\"... {' '.join(w['w'] for w in cw[-4:])}\")")
         text = " ".join(w["w"] for w in cw)
         if m := OUTSIDE_REFS.search(text):
             warn.append(f"Verweis nach aussen: \"{m.group(0)}\" (ueber cuts entfernen?)")
-        if len(c["hook"].split()) > 7:
+        for have, new in zip((err, warn), check_subtitles(src, c, cw)):
+            have += new
+        if card and len(c["hook"].split()) > 7:
             err.append(f"Hook-Karte hat {len(c['hook'].split())} Woerter, hoechstens 7")
         sc = c["scores"]
         if set(sc) != set(SCORE_KEYS) or any(v not in (0, 1, 2) for v in sc.values()):
@@ -303,14 +357,14 @@ def cmd_check(a):
 
 # ---------------------------------------------------------------- 5 Schnitt
 
-def speech_pieces(wav, c, words):
+def speech_pieces(wav, c, words, style):
     """Behaltene Abschnitte [a, b] in Quellzeit. Gekuerzt wird nur, wo der Ton wirklich leise ist."""
     import numpy as np, wave
     cw = clip_words(words, c)
     prev = max((w["e"] for w in words if w["e"] <= cw[0]["s"] + .01), default=0)
     nxt = min((w["s"] for w in words if w["s"] >= cw[-1]["e"] - .01 and w is not cw[-1]), default=1e9)
     start = max(cw[0]["s"] - .12, min(prev, cw[0]["s"]))
-    end = min(cw[-1]["e"] + .30, max(nxt - .02, cw[-1]["e"]))
+    end = min(cw[-1]["e"] + style.get("nachlauf", .30), max(nxt - .02, cw[-1]["e"]))
     with wave.open(str(wav)) as f:
         end = min(end, f.getnframes() / 16000)
         f.setpos(int(start * 16000))
@@ -328,8 +382,9 @@ def speech_pieces(wav, c, words):
         j = i
         while j < len(quiet) and quiet[j]:
             j += 1
-        if (j - i) * .02 >= .45 and i > 0:
-            cuts.append([start + i * .02 + .12, start + j * .02 - .12])
+        if (j - i) * .02 >= style["pause_ab"] and i > 0:
+            keep = style["pause_rest"] / 2
+            cuts.append([start + i * .02 + keep, start + j * .02 - keep])
         i = j
     pieces, t = [], start
     for a, b in sorted(cuts):
@@ -409,7 +464,7 @@ def panels(src, p):
     if not tr:
         return []
     if p["layout"] == "face":
-        return [(tr[0], 0, H, z, .40)]
+        return [(tr[0], 0, H, z, src["style"]["face_y"])]
     if p["layout"] == "split":
         return [(k, i * H // 2, H // 2, 1.0, .40) for i, k in enumerate(tr[:2])]
     if p["layout"] == "stack":
@@ -428,7 +483,8 @@ def crop_box(src, track, out_w, out_h, zoom, face_y):
     base = min(sh, sw * out_h / out_w)
     if track:
         face = np.median([f[2] for _, f in track]) * sh / base
-        zoom *= float(np.clip(.15 * H / out_h / face, 1, 1.5 if out_h == H else 2.2))
+        want, most = (src["style"]["face_size"], src["style"]["max_zoom"]) if out_h == H else (.15 * H / out_h, 2.2)
+        zoom *= float(np.clip(want / face, 1, most))
     ch = base / zoom
     cw, ch = int(ch * out_w / out_h // 2 * 2), int(ch // 2 * 2)
     y = (sh - ch) // 2
@@ -458,7 +514,7 @@ def hook_y(src, pieces, until, card_h):
 
 
 def caption_y(src, p):
-    return {"split": H // 2, "stack": fit_height(src)}.get(p["layout"], CAPTION_Y)
+    return {"split": H // 2, "stack": fit_height(src)}.get(p["layout"], src["style"]["y"])
 
 
 def crop_expr(src, track, a, b, out_w, out_h, zoom, face_y):
@@ -476,7 +532,7 @@ def crop_expr(src, track, a, b, out_w, out_h, zoom, face_y):
         xs = np.array([np.median(pad[i:i + k]) for i in range(len(xs))])
         pad = np.pad(xs, k // 2, mode="edge")
         xs = np.array([pad[i:i + k].mean() for i in range(len(xs))])
-    if np.ptp(xs) < cw * .10:       # Kopfwackeln: Kamera steht
+    if np.ptp(xs) < cw * (.25 if src["style"].get("ruhige_kamera") else .10):      # Kopfwackeln: Kamera steht
         return f"crop={cw}:{ch}:{int(np.clip(np.median(xs), 0, sw - cw))}:{y}"
     kt = np.linspace(a, b, max(2, min(40, int((b - a) / .4) + 1)))
     kx = np.clip(np.interp(kt, tt, xs), 0, sw - cw)
@@ -497,7 +553,7 @@ def plan_shots(src, c, pieces):
     marks = [m for i, m in enumerate(marks) if i == 0 or m - marks[i - 1] > .1 or m == b]
     shots = []
     for s, e in zip(marks, marks[1:]):
-        forced = next((r[2] for r in ranges if r[0] <= (s + e) / 2 <= r[1]), c.get("layout", "auto"))
+        forced = next((r[2] for r in ranges if r[0] <= (s + e) / 2 <= r[1]), c.get("layout", src["style"]["layout"]))
         lay, tr = shot_layout(src, [f for f in faces if s <= f[0] < e], forced)
         shots.append((s, e, lay, tr))
     out, punch = [], False
@@ -511,7 +567,7 @@ def plan_shots(src, c, pieces):
             same = out and out[-1]["shot"] == s
             if not same:
                 punch = False
-            elif out[-1]["d"] >= 1:
+            elif out[-1]["d"] >= 1 and src["style"]["zoom_cuts"]:
                 punch = not punch
             d = max(1, round((y - x) * FPS)) / FPS
             out.append({"a": x, "d": d, "layout": lay, "tracks": tr, "zoom": 1.1 if punch else 1.0, "shot": s})
@@ -534,7 +590,7 @@ def piece_filter(src, p, i):
     else:
         return (f"{head}split[l{i}][r{i}];[l{i}]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
                 f"boxblur=40:2,eq=brightness=-0.12[lo{i}];[r{i}]scale={W}:{fh}:flags=lanczos[ro{i}];"
-                f"[lo{i}][ro{i}]overlay=0:(H-h)*0.42,{tail}")
+                f"[lo{i}][ro{i}]overlay=0:(H-h)*{src['style']['fit_y']},{tail}")
     return f"{head}split[l{i}][r{i}];[l{i}]{upper}[lo{i}];[r{i}]{lower}[ro{i}];[lo{i}][ro{i}]vstack,{tail}"
 
 
@@ -582,19 +638,86 @@ def ass_color(hexrgb):
     return f"&H{b}{g}{r}&"
 
 
-def write_captions(src, tw, pieces, accent, ass, srt):
-    from PIL import ImageFont
-    font = ImageFont.truetype(str(FONT_FILE), 100)
-    pos, t = [], 0
+def out_time(t, pieces):
+    """Quellzeit -> Zeit im Clip. In herausgeschnittenen Stellen zaehlt die naechste behaltene."""
+    pos = 0
+    for p in pieces:
+        if t < p["a"]:
+            return pos
+        if t <= p["a"] + p["d"]:
+            return pos + t - p["a"]
+        pos += p["d"]
+    return pos
+
+
+def subtitle_blocks(c, tw, pieces):
+    """Ganze Saetze: aus subtitles (Uebersetzung) oder aus dem Transkript zusammengefasst."""
+    if c.get("subtitles"):
+        return [(out_time(x["start"], pieces), out_time(x["end"], pieces), x["text"]) for x in c["subtitles"]]
+    out, cur = [], []
+    for i, w in enumerate(tw):
+        cur.append(w)
+        n = sum(len(x["w"]) + 1 for x in cur)
+        nxt = tw[i + 1] if i + 1 < len(tw) else None
+        if (not nxt or ends_sentence(w["w"]) and n > 15 or nxt["s"] - w["e"] > 1
+                or n > 45 and re.search(r"[,;:]$", w["w"]) or n > 95):
+            text = " ".join(x["w"] for x in cur)
+            if out and len(text) < 25 and cur[0]["s"] - out[-1][1] < .6 and len(out[-1][2] + text) < 115:
+                out[-1] = (out[-1][0], cur[-1]["e"], f"{out[-1][2]} {text}")     # keine Einzelbrocken
+            else:
+                out.append((cur[0]["s"], cur[-1]["e"], text))
+            cur = []
+    return out
+
+
+def spread_words(blocks):
+    """Uebersetzungen haben keine Wortzeiten: nach Wortlaenge ueber die Einblendung verteilen."""
+    out = []
+    for a, b, text in blocks:
+        ws = text.split()
+        t, unit = a, (b - a) * .9 / sum(len(w) + 1 for w in ws)
+        for w in ws:
+            out.append({"w": w, "s": t, "e": t + unit * len(w)})
+            t += unit * (len(w) + 1)
+    return out
+
+
+def wrap(style, text, width=SAFE_W):
+    """Umbruch in moeglichst gleich lange Zeilen."""
+    f = style_font(style, style["size"])
+
+    def fill(limit):
+        lines = [[]]
+        for w in text.split():
+            if lines[-1] and f.getlength(" ".join(lines[-1] + [w])) > limit:
+                lines.append([])
+            lines[-1].append(w)
+        return [" ".join(l) for l in lines]
+    best = fill(width)
+    for limit in range(width, 200, -10):
+        t = fill(limit)
+        if len(t) > len(best) or max(f.getlength(l) for l in t) > width:
+            break
+        best = t
+    return best
+
+
+def ass_text(s):
+    return s.replace("\\", "").replace("{", "(").replace("}", ")")
+
+
+def caps_wort(src, tw, pieces, accent, total):
+    st = src["style"]
+    font, pos, t = style_font(st, 100), [], 0
     for p in pieces:
         t += p["d"]
         pos.append((t, caption_y(src, p)))
-    total, groups, lines, subs = t, chunks(tw), [], []
+    groups, lines, subs = chunks(tw), [], []
     for i, g in enumerate(groups):
         end = min(g[-1]["e"] + .35, groups[i + 1][0]["s"] if i + 1 < len(groups) else total)
         raw = [re.sub(r"[.,:;{}\\\"„“»«]+", "", x["w"]).upper() for x in g]
-        size = min(92, int(92 * SAFE_W / max(font.getlength(" ".join(raw)) * .92, 1)))
-        y = next((cy for e, cy in pos if g[0]["s"] < e), CAPTION_Y)
+        size = round(min(st["size"], 100 * SAFE_W / max(font.getlength(" ".join(raw)), 1)) * ass_scale(st))
+        y = next((cy for e, cy in pos if g[0]["s"] < e), st["y"])
         for k, x in enumerate(g):
             s = x["s"]
             e = g[k + 1]["s"] if k + 1 < len(g) else end
@@ -603,9 +726,68 @@ def write_captions(src, tw, pieces, accent, ass, srt):
             txt = " ".join(f"{{\\c{ass_color(accent)}}}{r}{{\\c&HFFFFFF&}}" if j == k else r
                            for j, r in enumerate(raw))
             pop = "\\fscx92\\fscy92\\t(0,80,\\fscx100\\fscy100)" if k == 0 else ""
-            lines.append(f"Dialogue: 0,{ass_time(s)},{ass_time(e)},C,,0,0,0,,"
-                         f"{{\\an5\\pos({W // 2},{y})\\fs{size}{pop}}}{txt}")
+            lines.append((s, e, f"{{\\an5\\pos({W // 2},{y})\\fs{size}{pop}}}{txt}"))
         subs.append((g[0]["s"], end, " ".join(x["w"] for x in g)))
+    return lines, subs
+
+
+def caps_block(src, blocks, total):
+    """Ganze Saetze, unten verankert, mit weichem Leuchtrand."""
+    st = src["style"]
+    fs = round(st["size"] * ass_scale(st))
+    lines, subs = [], []
+    for i, (a, b, text) in enumerate(blocks):
+        nxt = blocks[i + 1][0] if i + 1 < len(blocks) else total
+        b = nxt if nxt - b < 1.5 else b + .4
+        rows = wrap(st, text)
+        for k, row in enumerate(rows):
+            y = st["y"] - (len(rows) - 1 - k) * st["zeilenabstand"]
+            tag = f"\\an5\\pos({W // 2},{y})\\fs{fs}\\fad({0 if a < .1 else 150},{0 if b > total - .1 else 120})"
+            if st.get("leuchten"):
+                lines.append((a, b, f"{{{tag}\\bord3\\blur11\\3c&HFFFFFF&\\3a&H70&\\1a&HFF&\\shad0}}{ass_text(row)}"))
+            lines.append((a, b, f"{{{tag}\\bord0.5\\blur0.4\\3c&HFFFFFF&\\shad0}}{ass_text(row)}"))
+        subs.append((a, b, text))
+    return lines, subs
+
+
+def caps_aufbau(src, tw, total):
+    """Eine Zeile, deren Woerter einzeln einblenden."""
+    st = src["style"]
+    f = style_font(st, st["size"])
+    fs = round(st["size"] * ass_scale(st))
+    groups, cur = [], []
+    for i, w in enumerate(tw):
+        cur.append(w)
+        nxt = tw[i + 1] if i + 1 < len(tw) else None
+        if (not nxt or re.search(r"[.?!,:;]$", w["w"]) or nxt["s"] - w["e"] > .7
+                or f.getlength(" ".join(x["w"] for x in cur + [nxt])) > SAFE_W * .85):
+            groups.append(cur)
+            cur = []
+    lines, subs = [], []
+    for i, g in enumerate(groups):
+        a = g[0]["s"]
+        b = min(g[-1]["e"] + .6, groups[i + 1][0]["s"] if i + 1 < len(groups) else total)
+        txt = ""
+        for x in g:
+            t = int((x["s"] - a) * 1000)
+            txt += (f"{{\\alpha&HFF&\\t({t},{t + 220},\\alpha&H00&)}}"
+                    f"{ass_text(re.sub(r'[.,:;]+$', '', x['w']))} ")
+        lines.append((a, b, f"{{\\an5\\pos({W // 2},{st['y']})\\fs{fs}\\bord2\\blur4\\shad0\\fad(0,100)}}{txt.strip()}"))
+        subs.append((a, b, " ".join(x["w"] for x in g)))
+    return lines, subs
+
+
+def write_captions(src, words, c, pieces, accent, ass, srt):
+    st, total = src["style"], sum(p["d"] for p in pieces)
+    tw = timed_words(words, c, pieces)
+    blocks = subtitle_blocks(c, tw, pieces)
+    if st["captions"] == "block":
+        lines, subs = caps_block(src, blocks, total)
+    else:
+        if c.get("subtitles"):
+            tw = spread_words(blocks)
+        lines, subs = caps_aufbau(src, tw, total) if st["captions"] == "aufbau" else \
+            caps_wort(src, tw, pieces, accent, total)
     ass.write_text(f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {W}
@@ -615,14 +797,55 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: C,{FONT_NAME},92,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,7,3,5,40,40,40,1
+Style: C,{st['font_name']},{st['size']},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,{-int(st.get('fett', 0))},{-int(st.get('kursiv', 0))},0,0,100,100,0,0,1,7,3,5,40,40,40,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-""" + "\n".join(lines) + "\n", encoding="utf-8")
-    st = lambda t: f"{ts(t)},{int(t % 1 * 1000):03}"
-    srt.write_text("\n".join(f"{i}\n{st(a)} --> {st(b)}\n{x}\n" for i, (a, b, x) in enumerate(subs, 1)),
+""" + "\n".join(f"Dialogue: {n},{ass_time(a)},{ass_time(b)},C,,0,0,0,,{x}" for n, (a, b, x) in enumerate(lines))
+                   + "\n", encoding="utf-8")
+    clock = lambda t: f"{ts(t)},{int(t % 1 * 1000):03}"
+    srt.write_text("\n".join(f"{i}\n{clock(a)} --> {clock(b)}\n{x}\n" for i, (a, b, x) in enumerate(subs, 1)),
                    encoding="utf-8")
+
+
+def write_review(words, c, path):
+    """Original und Uebersetzung nebeneinander, zum Gegenlesen vor dem Posten."""
+    cw, out = clip_words(words, c), []
+    for x in c["subtitles"]:
+        orig = " ".join(w["w"] for w in cw if x["start"] <= (w["s"] + w["e"]) / 2 < x["end"])
+        out.append(f"[{ts(x['start'])}]\n  Original (Whisper): {orig}\n  Untertitel:         {x['text']}\n")
+    path.write_text("\n".join(out), encoding="utf-8")
+
+
+def frame_overlay(style, speaker, out):
+    """Verlauf ins Schwarze und Name des Sprechers mit Mikro."""
+    from PIL import Image, ImageDraw, ImageFilter
+    import numpy as np
+    a, b = style.get("verlauf", (1, 2))
+    t = np.clip((np.arange(H) / H - a) / (b - a), 0, 1)
+    alpha = np.repeat((255 * t * t * (3 - 2 * t)).astype(np.uint8)[:, None], W, 1)
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    im.putalpha(Image.fromarray(alpha))
+    if speaker and "name_y" in style:
+        s, y = style["name_size"], style["name_y"]
+        while s > 24 and style_font(style, s).getlength(speaker) > SAFE_W - 60:
+            s -= 1
+        f = style_font(style, s)
+        txt = Image.new("RGBA", (W, H), (255, 255, 255, 0))
+        d = ImageDraw.Draw(txt)
+        x = (W - f.getlength(speaker) - s * .85) / 2
+        k, cx, white = s / 45, x + s * .3, (255, 255, 255, 255)
+        d.rounded_rectangle((cx - 8 * k, y - 21 * k, cx + 8 * k, y + 6 * k), 8 * k, fill=white)
+        d.arc((cx - 14 * k, y - 14 * k, cx + 14 * k, y + 13 * k), 0, 180, fill=white, width=round(4 * k))
+        d.line((cx, y + 12 * k, cx, y + 20 * k), fill=white, width=round(4 * k))
+        d.line((cx - 8 * k, y + 20 * k, cx + 8 * k, y + 20 * k), fill=white, width=round(4 * k))
+        d.text((x + s * .85, y), speaker, font=f, fill=white, anchor="lm")
+        glow = txt.filter(ImageFilter.GaussianBlur(10))
+        glow.putalpha(glow.getchannel("A").point(lambda v: int(v * .75)))
+        white_glow = Image.new("RGBA", (W, H), (255, 255, 255, 0))
+        white_glow.putalpha(glow.getchannel("A"))
+        im = Image.alpha_composite(Image.alpha_composite(im, white_glow), txt)
+    im.save(out)
 
 
 def hook_card(text, accent, out):
@@ -667,11 +890,13 @@ def render_clip(proj, src, words, plan, c, draft):
     work.mkdir(parents=True, exist_ok=True)
     out.mkdir(exist_ok=True)
     accent = plan.get("accent", "#FFE600")
-    pieces = plan_shots(src, c, speech_pieces(proj / "work" / "audio.wav", c, words))
+    st = src["style"]
+    pieces = plan_shots(src, c, speech_pieces(proj / "work" / "audio.wav", c, words, st))
     total = sum(p["d"] for p in pieces)
-    write_captions(src, timed_words(words, c, pieces), pieces, accent, work / "captions.ass", out / f"{c['slug']}.srt")
-    card_h = hook_card(c["hook"], accent, work / "hook.png")
-    shutil.copy(FONT_FILE, work / FONT_FILE.name)
+    write_captions(src, words, c, pieces, accent, work / "captions.ass", out / f"{c['slug']}.srt")
+    if c.get("subtitles"):
+        write_review(words, c, out / f"{c['slug']}-gegenlesen.txt")
+    shutil.copy(SKILL / "assets" / "fonts" / st["font"], work)
 
     ins, flt = [], []
     for i, p in enumerate(pieces):
@@ -687,19 +912,36 @@ def render_clip(proj, src, words, plan, c, draft):
     m = run(["ffmpeg", "-hide_banner", "-nostats", *ins, "-filter_complex", ";".join(af), "-map", "[o]", "-f", "null", "-"])
     ms = json.loads(m.stderr[m.stderr.rindex("{"):m.stderr.rindex("}") + 1])
 
-    # 7 Grafiken und Hook-Karte
-    hook_len = min(float(c.get("hook_seconds", 3.5)), total)
-    ins += ["-loop", "1", "-t", f"{hook_len:.2f}", "-i", "hook.png"]
-    flt.append(f"[{n}:v]fps={FPS},format=rgba,fade=t=out:st={hook_len - .25:.2f}:d=0.25:alpha=1[hk]")
-    cur = "vc"
+    # 6+7 Verlauf, Grafiken, Untertitel, Hook-Karte
+    cur, idx = "vc", n
+    if "verlauf" in st or "name_y" in st:
+        frame_overlay(st, c.get("speaker", plan.get("speaker", "")), work / "overlay.png")
+        ins += ["-i", "overlay.png"]
+        flt.append(f"[{cur}][{idx}:v]overlay=0:0[vg]")
+        cur, idx = "vg", idx + 1
     for k, g in enumerate(c.get("graphics", [])):
         at = float(g["at"])
         ins += ["-i", (proj / g["file"]).resolve()]
-        flt.append(f"[{n + 1 + k}:v]fps={FPS},format=yuva444p,setpts=PTS-STARTPTS+{at}/TB[g{k}]")
+        flt.append(f"[{idx}:v]fps={FPS},format=yuva444p,setpts=PTS-STARTPTS+{at}/TB[g{k}]")
         flt.append(f"[{cur}][g{k}]overlay={g.get('x', 0)}:{g.get('y', 0)}:eof_action=pass[o{k}]")
-        cur = f"o{k}"
+        cur, idx = f"o{k}", idx + 1
     flt.append(f"[{cur}]ass=captions.ass:fontsdir=.[cp]")
-    flt.append(f"[cp][hk]overlay=(W-w)/2:{hook_y(src, pieces, hook_len, card_h)}:eof_action=pass,format=yuv420p[vo]")
+    cur = "cp"
+    if st["hook_card"]:
+        hook_len = min(float(c.get("hook_seconds", 3.5)), total)
+        card_h = hook_card(c["hook"], accent, work / "hook.png")
+        ins += ["-loop", "1", "-t", f"{hook_len:.2f}", "-i", "hook.png"]
+        flt.append(f"[{idx}:v]fps={FPS},format=rgba,fade=t=out:st={hook_len - .25:.2f}:d=0.25:alpha=1[hk]")
+        flt.append(f"[{cur}][hk]overlay=(W-w)/2:{hook_y(src, pieces, hook_len, card_h)}:eof_action=pass[ch]")
+        cur = "ch"
+    fades = ""
+    if st.get("aufblende"):
+        fades += f"fade=t=in:d={st['aufblende']},"
+    if st.get("abblende"):
+        spoken = out_time(clip_words(words, c)[-1]["e"], pieces)
+        d = min(st["abblende"], max(.3, total - spoken))
+        fades += f"fade=t=out:st={total - d:.3f}:d={d:.3f},"
+    flt.append(f"[{cur}]{fades}format=yuv420p[vo]")
     flt.append(f"[ac]{ln}:linear=true:measured_I={ms['input_i']}:measured_TP={ms['input_tp']}:"
                f"measured_LRA={ms['input_lra']}:measured_thresh={ms['input_thresh']}:offset={ms['target_offset']},"
                f"aresample=48000[ao]")
@@ -767,7 +1009,9 @@ def qc(proj, clips):
             err.append(f"Lautheit {lufs} LUFS statt -14")
         if peak > -.9:
             err.append(f"Spitze {peak} dB")
-        if "black_start" in log:
+        # Auf- und Abblende sind gewollt, Schwarz mitten im Clip nicht
+        if any(float(x) > .05 and float(y) < want - .2
+               for x, y in re.findall(r"black_start:([\d.]+) black_end:([\d.]+)", log)):
             err.append("schwarze Bilder")
         d, ims = i["duration"], []
         for k, t in enumerate([0, 1.5, d * .3, d * .5, d * .75, d - .15]):
@@ -793,6 +1037,34 @@ def cmd_qc(a):
     qc(proj, pick(plan, a.only))
 
 
+# ---------------------------------------------------------------- Vorlage vermessen
+
+def cmd_vorlage(a):
+    """Zahlen und Bilder, aus denen ein neuer Stil in styles/ entsteht."""
+    import numpy as np
+    f = Path(a.source).expanduser()
+    if not f.is_file():
+        die(f"Datei nicht gefunden: {f}")
+    i = ffprobe(f)
+    out = Path("clips/_vorlagen") / slugify(f.stem)
+    out.mkdir(parents=True, exist_ok=True)
+    f, d = f.resolve(), i["duration"]
+    cuts, faces = analyse(dict(i, path=str(f)), 0, d)
+    big = [max(x, key=lambda q: q[2]) for _, x in faces if x]
+    log = run(["ffmpeg", "-hide_banner", "-nostats", "-i", f, "-af", "ebur128=peak=true", "-vn", "-f", "null", "-"]).stderr
+    print(f"{f.name}: {d:.1f} s · {i['width']}x{i['height']}\nHarte Schnitte: {len(cuts)} bei "
+          f"{', '.join(f'{x:.1f}' for x in cuts) or '-'} s (am Ende evtl. nur der TikTok-Abspann)")
+    if big:
+        h, y = (float(np.median([q[k] for q in big])) for k in (2, 1))
+        print(f"face_size: {h:.2f} · face_y: {y:.2f} · Gesicht in {len(big) / len(faces):.0%} der Bilder")
+    print(f"Lautheit: {re.findall(r'I:\s+(-?[0-9.]+) LUFS', log)[-1]} LUFS")
+    for k in range(3):
+        run(["ffmpeg", "-y", "-v", "error", "-ss", f"{d * (.2 + .25 * k):.2f}", "-i", f, "-frames:v", "1", out / f"bild{k}.png"])
+    run(["ffmpeg", "-y", "-v", "error", "-i", f, "-vf", "fps=2,scale=216:-2,tile=9x3", out / "uebersicht%02d.jpg"])
+    run(["ffmpeg", "-y", "-v", "error", "-ss", "2", "-t", "4", "-i", f, "-vf", "fps=8,scale=216:-2,tile=8x4", out / "bewegung.jpg"])
+    print(f"Bilder: {out}/bild0-2.png (Schrift, Farben), uebersicht*.jpg (Aufbau), bewegung.jpg (Einblendungen)")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -807,6 +1079,9 @@ def main():
         p.add_argument("--only")
         p.add_argument("--draft", action="store_true")
         p.set_defaults(f=fn)
+    p = sub.add_parser("vorlage")
+    p.add_argument("source")
+    p.set_defaults(f=cmd_vorlage)
     a = ap.parse_args()
     bootstrap()
     check_ffmpeg()

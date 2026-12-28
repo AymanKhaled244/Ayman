@@ -1,0 +1,7 @@
+{
+  "beschreibung": "Laut und schnell: 1-3 Wörter groß in Weiß/Gelb, Hook-Karte, harte Kürzung, Zoom bei Schnitten. Für Podcasts, Interviews, Business.",
+  "font": "Poppins-ExtraBold.ttf", "font_name": "Poppins ExtraBold",
+  "captions": "wort", "size": 72, "y": 1330,
+  "hook_card": true, "zoom_cuts": true, "pause_ab": 0.45, "pause_rest": 0.24,
+  "layout": "auto", "face_size": 0.15, "face_y": 0.40, "max_zoom": 1.5, "fit_y": 0.42
+}

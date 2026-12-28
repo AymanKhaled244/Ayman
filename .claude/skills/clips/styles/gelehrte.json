@@ -1,0 +1,8 @@
+{
+  "beschreibung": "Ruhig und ernst: Gesicht groß im oberen Drittel, unten Verlauf ins Schwarze, ganze Sätze in weißer Serifenschrift mit Leuchtrand, Name des Sprechers mit Mikro. Für Vorträge und Unterrichte, auch übersetzt.",
+  "font": "Calistoga-Regular.ttf", "font_name": "Calistoga",
+  "captions": "block", "size": 57, "zeilenabstand": 75, "y": 1205, "leuchten": true,
+  "hook_card": false, "zoom_cuts": false, "pause_ab": 1.6, "pause_rest": 1.0,
+  "layout": "face", "face_size": 0.30, "face_y": 0.27, "max_zoom": 2.2, "ruhige_kamera": true, "fit_y": 0.12,
+  "verlauf": [0.22, 0.76], "name_y": 1465, "name_size": 45
+}

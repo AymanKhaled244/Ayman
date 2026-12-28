@@ -10,7 +10,7 @@ Der Zuschauer entscheidet in ein bis zwei Sekunden. Prüfe jeden Clip aus Sicht 
 4. **Belohnung:** Wird die Frage aus 2 beantwortet, und zwar in der zweiten Hälfte? Danach sofort Schluss.
 5. **Loop:** Passt das Ende so an den Anfang, dass man den Neustart kaum merkt? Schön, aber kein Muss.
 
-## Die Hook-Karte
+## Die Hook-Karte (nur Stil `standard`)
 
 Sie ergänzt den gesprochenen Satz und wiederholt ihn nicht. Schreib drei Varianten aus drei verschiedenen Formeln ([hook-formulas.md](hook-formulas.md)) und nimm die konkreteste.
 
