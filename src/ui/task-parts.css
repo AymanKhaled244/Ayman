@@ -1,6 +1,8 @@
 /* Karte: eine Aufgabe an einem Tag. Helfer und Leitung sehen dieselben Teile. */
 .cards { display: grid; gap: 0.875rem; }
-.card { display: grid; gap: 0.75rem; align-content: start; padding: 1.125rem 1rem; border: 1px solid var(--line); border-radius: var(--panel); background: var(--surface); box-shadow: var(--lift); }
+.card { display: flex; flex-direction: column; gap: 0.75rem; padding: 1.125rem 1rem; border: 1px solid var(--line); border-radius: var(--panel); background: var(--surface); box-shadow: var(--lift); }
+/* Nebeneinander sind alle Karten gleich hoch und die Knöpfe stehen auf einer Linie. */
+.card > .card-own, .card > .adm-row-actions { margin-top: auto; }
 .card.mine { border: 2px solid var(--act); padding: calc(1.125rem - 1px) calc(1rem - 1px); }
 .card.is-past, .card.is-cancelled { background: var(--sunken); box-shadow: none; }
 .card h2, .card h3 { font-size: 1.5rem; }

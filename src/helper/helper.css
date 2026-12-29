@@ -70,7 +70,7 @@ main.wrap { display: grid; gap: 1rem; align-content: start; padding-top: 0.5rem;
   .toasts .toast { bottom: 1.5rem; }
   .day-head h1 { font-size: 2.75rem; line-height: 1.05; }
   .summary { margin-top: 0.75rem; font-size: 1.25rem; }
-  .cards { grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); align-items: start; }
+  .cards { grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); }
 }
 @media (hover: hover) { .tabs a:hover { text-decoration: underline; text-underline-offset: 0.45em; } }
 
