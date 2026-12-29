@@ -165,13 +165,19 @@ export const WEIGHTS: Record<SoundSlip['kind'], { weights: readonly [number, num
   // Dafür gab es keine eingesetzten Fehler: Es zählt nur, wo beide Aussprache-Modelle deutlich dafür sind.
   lost: { weights: [0, 1.03, 1.18], base: -2 },
 };
-export const LIMIT = 0;
+export const LIMIT = -0.5;
+/**
+ * Widerspricht eines der beiden Aussprache-Modelle so deutlich oder hat es keine Meinung, gibt es keinen Hinweis. Am Rand einer
+ * Aufnahme kippt ein einzelnes Modell manchmal (qul wie qal).
+ */
+const AGAINST = -4;
 const CLAMP = 12;
 /** Wert ohne Meinung */
 const NO_OPINION = -2;
 const scaled = (x: number | null): number => (x === null ? NO_OPINION : Math.max(-CLAMP, Math.min(CLAMP, x)) / 5);
 
 export function judge({ slip, opinions }: Judged): number {
+  if (Math.min(opinions.tilawa ?? -Infinity, opinions.tajweed ?? -Infinity) <= AGAINST) return -Infinity;
   const { weights, base } = WEIGHTS[slip.kind];
   return base + weights[0] * scaled(opinions.letters) + weights[1] * scaled(opinions.tilawa) + weights[2] * scaled(opinions.tajweed);
 }

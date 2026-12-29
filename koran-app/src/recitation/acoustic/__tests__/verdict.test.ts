@@ -88,6 +88,11 @@ describe('Urteil', () => {
     expect(judge({ slip, opinions: { letters: -3, tilawa: -6, tajweed: -6 } })).toBeLessThan(0);
   });
 
+  it('widerspricht ein Aussprache-Modell klar, gibt es keinen Hinweis (qul wie qal)', () => {
+    expect(judge({ slip, opinions: { letters: 5, tilawa: 7, tajweed: -5.5 } })).toBe(-Infinity);
+    expect(judge({ slip, opinions: { letters: 5, tilawa: 7, tajweed: null } })).toBe(-Infinity);
+  });
+
   it('verschluckter Vokal: Ein Modell allein reicht nicht', () => {
     const lost = { ...slip, kind: 'lost', to: '' } as const;
     expect(judge({ slip: lost, opinions: { letters: null, tilawa: -4, tajweed: 9 } })).toBeLessThan(0);

@@ -9,7 +9,7 @@ Ziel: kleine Lautfehler finden, die das Buchstaben-Modell aus dem Gedächtnis �
 
 Ablauf: Das Buchstaben-Modell findet die Wörter wie bisher. Danach hören Tilawa und Tajweed-v2 die ganze Aufnahme einmal. `ears.ts` rechnet je
 möglichem Fehler, um wie viel besser der falsche Laut passt; `verdict.ts` addiert die drei Meinungen gewichtet. Über `LIMIT` gibt es einen Hinweis.
-Verschluckte Vokale zählen nur, wenn beide Aussprache-Modelle deutlich dafür sind.
+Verschluckte Vokale zählen nur, wenn beide Aussprache-Modelle deutlich dafür sind, und widersprechen darf keines klar (`AGAINST`).
 
 ## Ergebnis der ganzen App-Kette
 
@@ -18,9 +18,12 @@ getesteten Rezitator). „Neu“ = sechs andere Rezitatoren, acht andere Suren, 
 
 | | bisher gefunden | jetzt gefunden | falsch markiert bisher → jetzt |
 |---|---|---|---|
-| alt (8 Profis, 1/109/112–114) | 128 von 360 | **254 von 360** | 4 → 5 von 1.801 |
-| neu | 170 von 288 | **233 von 288** | 20 → 21 von 2.138 |
-| – davon Vokal / Endung / Buchstabe (neu) | 105/162 · 31/56 · 34/70 | 136/162 · 50/56 · 47/70 | |
+| alt (8 Profis, 1/109/112–114) | 128 von 360 | **237 von 360** | 4 → 5 von 1.801 |
+| neu | 170 von 288 | **235 von 288** | 20 → 21 von 2.138 |
+| richtige Laien-Wörter | | | 45 von 1.100 (4,1 %) |
+
+Die Grenzen `LIMIT` und `AGAINST` wurden zuletzt mit Blick auf alle diese Aufnahmen gewählt, auch „neu“ (vorher ohne `AGAINST`: 233 von 288, 21 falsch, Laien 56).
+Die Zahlen sind für die Wahl der Grenzen also nicht mehr unabhängig; für die nächste Runde braucht es neue Aufnahmen.
 
 ## Modellsuche
 
