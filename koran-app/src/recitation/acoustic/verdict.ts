@@ -159,7 +159,9 @@ const WHOLE_SHARE = 0.2;
 export const letterValue = ({ alone, whole }: LetterOpinion): number => (alone ?? NOT_HEARD_ALONE) + WHOLE_SHARE * Math.max(-20, Math.min(20, whole));
 
 /** Gewichte für [Buchstaben-Modell, Tilawa, Tajweed-v2] und Grundwert, je Art; Summe über `LIMIT` = Hinweis. */
-export const WEIGHTS: Record<SoundSlip['kind'], { weights: readonly [number, number, number]; base: number }> = {
+type Weighed = Exclude<SoundSlip['kind'], 'short' | 'long'>;
+
+export const WEIGHTS: Record<Weighed, { weights: readonly [number, number, number]; base: number }> = {
   vowel: { weights: [0.11, 1.03, 1.18], base: 0.97 },
   letter: { weights: [1.49, 0.9, 0.69], base: -0.52 },
   // Dafür gab es keine eingesetzten Fehler: Es zählt nur, wo beide Aussprache-Modelle deutlich dafür sind.
@@ -171,6 +173,8 @@ export const LIMIT = -0.5;
  * Aufnahme kippt ein einzelnes Modell manchmal (qul wie qal).
  */
 const AGAINST = -4;
+/** Vokallänge: Beide Aussprache-Modelle müssen so deutlich dafür sein (bestimmt an echten Lernenden, README). */
+const LENGTH_SURE = 1;
 const CLAMP = 12;
 /** Wert ohne Meinung */
 const NO_OPINION = -2;
@@ -178,6 +182,10 @@ const scaled = (x: number | null): number => (x === null ? NO_OPINION : Math.max
 
 export function judge({ slip, opinions }: Judged): number {
   if (Math.min(opinions.tilawa ?? -Infinity, opinions.tajweed ?? -Infinity) <= AGAINST) return -Infinity;
+  if (slip.kind === 'short' || slip.kind === 'long') {
+    const least = Math.min(opinions.tilawa ?? -Infinity, opinions.tajweed ?? -Infinity);
+    return least > LENGTH_SURE ? least - LENGTH_SURE : -Infinity;
+  }
   const { weights, base } = WEIGHTS[slip.kind];
   return base + weights[0] * scaled(opinions.letters) + weights[1] * scaled(opinions.tilawa) + weights[2] * scaled(opinions.tajweed);
 }
@@ -187,7 +195,9 @@ const TATWEEL = '\u0640';
 const TANWIN_OF: Record<string, string> = { '\u064e': '\u064b', '\u064f': '\u064c', '\u0650': '\u064d' };
 
 /** Das Uthmani-Wort mit dem gehörten Laut, für „Gehört: …“. */
-export function spellSlip(display: string, { letter, kind, to }: SoundSlip): string {
+export function spellSlip(display: string, slip: SoundSlip): string {
+  const { letter, kind, to } = slip;
+  if (kind === 'short' || kind === 'long') return withLength(display, slip);
   let at = -1;
   return [...display]
     .map((ch) => {
@@ -201,4 +211,26 @@ export function spellSlip(display: string, { letter, kind, to }: SoundSlip): str
       return ch;
     })
     .join('');
+}
+
+const DAGGER_ALIF = '\u0670';
+/** Dehnungszeichen im Koran-Text nach a, u, i */
+const STRETCH: Record<string, readonly string[]> = {
+  '\u064e': ['\u0627', '\u0649', DAGGER_ALIF],
+  '\u064f': ['\u0648', '\u06e5'],
+  '\u0650': ['\u064a', '\u0649', '\u06e6'],
+};
+
+/** Das Wort ohne die Dehnung nach dem Vokal von `letter` (qālu) oder mit einer zusätzlichen (ʿilmā). */
+function withLength(display: string, { letter, kind, from }: SoundSlip): string {
+  const chars = [...display];
+  let at = -1;
+  const vowel = chars.findIndex((ch) => {
+    if (LETTER.test(ch) && ch !== TATWEEL) at++;
+    return at === letter && ch === from;
+  });
+  if (vowel < 0) return display;
+  if (kind === 'long') return [...chars.slice(0, vowel + 1), STRETCH[from][0], ...chars.slice(vowel + 1)].join('');
+  const stretch = chars.findIndex((ch, i) => i > vowel && STRETCH[from].includes(ch));
+  return stretch < 0 || stretch > vowel + 3 ? display : [...chars.slice(0, stretch), ...chars.slice(stretch + 1)].join('');
 }

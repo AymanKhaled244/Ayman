@@ -190,7 +190,7 @@ export function unheardText(count: number): string {
 }
 
 /** Steht unter jedem Ergebnis: Die App darf nicht sicherer klingen, als sie ist. */
-export const RESULT_CAVEAT = 'Kann sich irren. Prüft Dehnung und Tadschwid nicht.';
+export const RESULT_CAVEAT = 'Kann sich irren. Prüft Tadschwid und die genaue Länge der Dehnung nicht.';
 
 /** Status je Vers, Index = wordIndex. Verse ohne Ergebnis fehlen in der Map. */
 export function statusesByVerse(result: AlignmentResult): Map<number, WordStatus[]> {

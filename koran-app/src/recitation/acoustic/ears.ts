@@ -17,7 +17,8 @@ export interface SoundSlip {
   word: number;
   /** Buchstabe im Uthmani-Wort */
   letter: number;
-  kind: 'vowel' | 'letter' | 'lost';
+  /** 'short' = langer Vokal zu kurz (qālu statt qālū), 'long' = kurzer zu lang (ʿilmā statt ʿilma) */
+  kind: 'vowel' | 'letter' | 'lost' | 'short' | 'long';
   from: string;
   to: string;
 }
@@ -57,9 +58,11 @@ function slipsAt(units: readonly Unit[], i: number): Pick<SoundSlip, 'kind' | 't
   const { sound } = units[i];
   const next = units[i + 1]?.sound;
   if (VOWELS.includes(sound)) {
-    if (next !== undefined && LONG.includes(next)) return [];
+    // Vokal vor einer Dehnung: nur, ob sie da ist. Wie lange sie dauert, prüft die App nicht.
+    if (next !== undefined && LONG.includes(next)) return [{ kind: 'short', to: sound }];
     const out: Pick<SoundSlip, 'kind' | 'to'>[] = VOWELS.filter((v) => v !== sound).map((to) => ({ kind: 'vowel', to }));
     if (i > 0 && next !== undefined) out.push({ kind: 'lost', to: '' });
+    if (next !== undefined) out.push({ kind: 'long', to: LONG[VOWELS.indexOf(sound)] });
     return out;
   }
   return [...(OTHERS.get(sound) ?? [])].map((to) => ({ kind: 'letter', to }));
@@ -73,6 +76,8 @@ interface Script {
   spell(units: readonly Unit[]): { classes: (string | null)[]; unit: number }[];
   /** falscher Laut an Stelle von `unit` */
   respell(unit: Unit, to: string): string[];
+  /** Schreibt das Modell einen langen Vokal als eigenes Zeichen nach dem kurzen? Sonst als ein Zeichen. */
+  longApart: boolean;
   symbols: ReadonlyMap<string, number>;
 }
 
@@ -95,7 +100,8 @@ const SCRIPTS: Record<EarName, Script> = {
     fold: [],
     symbols: numbered(TAJWEED_SYMBOLS, 1),
     spell: (units) => units.map((u, unit) => ({ classes: new Array<string>(u.count).fill(u.sound), unit })),
-    respell: (unit, to) => (to === '' ? [] : new Array<string>(unit.count).fill(to)),
+    respell: (unit, to) => (to === '' ? [] : LONG.includes(to) ? [unit.sound, to, to] : new Array<string>(unit.count).fill(to)),
+    longApart: true,
   },
   tilawa: {
     blank: 0,
@@ -115,7 +121,8 @@ const SCRIPTS: Record<EarName, Script> = {
       });
       return out;
     },
-    respell: (_unit, to) => (to === '' ? [] : [TILAWA_SOUND.get(to) ?? to]),
+    respell: (_unit, to) => (to === '' ? [] : [TILAWA_LONG.get(to) ?? TILAWA_SOUND.get(to) ?? to]),
+    longApart: false,
   },
 };
 
@@ -154,13 +161,15 @@ export async function scoreSlips(ear: EarName, heardRaw: Heard, words: readonly 
   spelled.forEach(({ unit }, k) => {
     const own = units[unit];
     for (const { kind, to: other } of slipsAt(units, unit)) {
+      // Die Dehnung ist hier ein eigenes Zeichen: Fehlt sie, fällt auch dieses weg.
+      const end = starts[kind === 'short' && script.longApart ? k + 2 : k + 1];
       const first = Math.max(0, starts[k] - AROUND);
-      const last = Math.min(all.length, starts[k + 1] + AROUND);
+      const last = Math.min(all.length, end + AROUND);
       const a = first > 0 ? Math.max(from, places[first].from - 1) : Math.max(from, places[0].from - 2);
       const b = Math.min(to, last < all.length ? places[last].from : places[all.length - 1].to + 3);
       if (b <= a) continue;
       const expected = sequenceLog(heard, a, b, all.slice(first, last), script.blank);
-      const said = [...all.slice(first, starts[k]), ...script.respell(own, other).map(classOf), ...all.slice(starts[k + 1], last)];
+      const said = [...all.slice(first, starts[k]), ...script.respell(own, other).map(classOf), ...all.slice(end, last)];
       out.push({ slip: { word: own.word, letter: own.letter, kind, from: own.sound, to: other }, score: sequenceLog(heard, a, b, said, script.blank) - expected });
     }
   });

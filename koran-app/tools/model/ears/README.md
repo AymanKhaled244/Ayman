@@ -29,9 +29,8 @@ Die Zahlen sind für die Wahl der Grenzen also nicht mehr unabhängig; für die 
 
 | Aufnahmen | gefunden | zu Unrecht markiert |
 |---|---|---|
-| `obadx/qdat_bench` (Apache-2.0): 159 Lernende, 5:109, Fachleute haben die Laute aufgeschrieben | **7 von 22** Wörtern mit echtem Fehler | 51 von 1.226 richtigen Wörtern (4,2 %) |
-| `RetaSy` „in_correct“/„correct“, überwiegend von Laien bewertet (Übereinstimmung laut Karte 0,63) | in 118 von 318 Clips etwas markiert (37 %) | in 10 von 304 Clips |
-| davon nur von Experten bewertet | 12 von 18 Clips | 0 von 9 |
+| `obadx/qdat_bench` (Apache-2.0): 159 Lernende, 5:109, Fachleute haben die Laute aufgeschrieben | erst 7, mit Vokallänge **12 von 22** Wörtern mit echtem Fehler | 51, jetzt 53 von 1.226 richtigen Wörtern (4,3 %) |
+| `RetaSy` „in_correct“/„correct“, überwiegend von Laien bewertet (Übereinstimmung laut Karte 0,63) | in 118, jetzt 127 von 318 Clips etwas markiert (40 %) | in 40, jetzt 44 von 304 Clips (14 %) |
 
 **Warum:** Gesucht wird nur nach einer festen Liste (anderer Vokal, ähnlicher Buchstabe). Echte Lernende verkürzen oder verlängern Vokale (qālu statt qālū, ʿilmā statt
 ʿilma), lassen Buchstaben weg oder sagen ganz andere. Die Aussprache-Modelle schreiben vieles davon richtig hin.
@@ -45,6 +44,17 @@ Systematisch zu Unrecht markiert: ghuyūb wie ghiyūb (19 von 51), ʿilma wie ʿ
 
 **Lizenz:** RetaSy steht jetzt unter CC BY 4.0 (laut Karte auch kommerziell; Nennung der Autoren Pflicht). 6.828 Aufnahmen von 1.287 Lernenden, davon 1.166 bewertet:
 damit ist Nachtrainieren mit echten Lernenden erlaubt. Kein YouTube: Nutzungsbedingungen, keine Einwilligung der Sprecher, keine Angaben zum Fehler.
+
+**Vokallänge ist seit 29.12. in der App** (`short`/`long` in `ears.ts`, `LENGTH_SURE`): 22 echte Fehler sind wenig, die Grenze wurde an ihnen gewählt; Profis (605 Wörter) bleiben bei 1 Fehlalarm.
+
+**Korrektur:** Zuerst stand hier „10 von 304“ falsch markierte Clips. Diese Messung lief noch ohne die endgültigen Gewichte, richtig sind 40. Die AUC-Werte und die
+Prozente unter „Versuch“ für richtig bewertete Clips beruhen auf demselben Fehler und sind zu günstig.
+
+## Training (vorbereitet, noch nicht gelaufen)
+
+`train/train.py`: Tajweed-v2 lernt mit zerschnittenen, falsch zusammengesetzten Rezitationen und echten Lernenden (RetaSy), damit es schreibt, was zu hören ist.
+Prüfstimmen bleiben draußen (6 Rezitatoren, die Hälfte der RetaSy-Sprecher, qdat_bench). Probelauf mit `KLEIN=1` lief am 29.12. durch. Läuft auf Kaggle (30 h GPU je Woche);
+Aymans Konto war am 29.12. noch zu neu, um Programme zu starten. Das Ergebnis steht unter QML 1.1 (Lehrer Muaalem).
 
 ## Modellsuche
 

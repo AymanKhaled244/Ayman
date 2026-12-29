@@ -72,6 +72,20 @@ describe('scoreSlips', () => {
     expect(await best(text.replace(`\u064a${A}\u0644`, `\u064a${U}\u0644`))).toEqual([`1:0 ${A}>${U}`]);
   });
 
+  it('yulad statt yūlad: langer Vokal zu kurz', async () => {
+    expect(await best(text.replace('\u06e5\u06e5', ''))).toEqual([`3:0 ${U}>${U}`]);
+  });
+
+  it('yālid statt yalid: kurzer Vokal zu lang', async () => {
+    expect(await best(text.replace(`\u064a${A}\u0644`, `\u064a${A}\u0627\u0627\u0644`))).toEqual([`1:0 ${A}>\u0627`]);
+  });
+
+  it('zeigt eine falsche Vokallänge im Wort', () => {
+    const [, , , yulad] = getRefWords(112, 3, 3).map((w) => w.display);
+    expect(spellSlip(yulad, { word: 3, letter: 0, kind: 'short', from: U, to: U })).toBe('\u064a\u064f\u0644\u064e\u062f\u0652');
+    expect(spellSlip('\u0639\u0650\u0644\u0652\u0645\u064e', { word: 0, letter: 2, kind: 'long', from: A, to: '\u0627' })).toBe('\u0639\u0650\u0644\u0652\u0645\u064e\u0627');
+  });
+
   it('zeigt das Wort, wie es gehört wurde', () => {
     const yalid = getRefWords(112, 3, 3)[1].display;
     expect(spellSlip(yalid, { word: 1, letter: 1, kind: 'vowel', from: I, to: A })).toBe('\u064a\u064e\u0644\u064e\u062f\u0652');
@@ -97,6 +111,12 @@ describe('Urteil', () => {
     const lost = { ...slip, kind: 'lost', to: '' } as const;
     expect(judge({ slip: lost, opinions: { letters: null, tilawa: -4, tajweed: 9 } })).toBeLessThan(0);
     expect(judge({ slip: lost, opinions: { letters: null, tilawa: 4, tajweed: 9 } })).toBeGreaterThan(0);
+  });
+
+  it('Vokallänge: Beide Aussprache-Modelle müssen dafür sein', () => {
+    const short = { ...slip, kind: 'short', to: A } as const;
+    expect(judge({ slip: short, opinions: { letters: null, tilawa: 3, tajweed: 2 } })).toBeGreaterThan(0);
+    expect(judge({ slip: short, opinions: { letters: null, tilawa: 9, tajweed: 0.5 } })).toBe(-Infinity);
   });
 
   it('prüft nur gefundene Wörter und ordnet die Rahmen der drei Modelle einander zu', async () => {

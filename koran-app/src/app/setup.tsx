@@ -53,7 +53,7 @@ export default function SetupScreen() {
             <Point icon="privacy" text="Deine Aufnahmen verlassen nie das Handy." />
             <Point
               icon="ear"
-              text="Die App prüft Wörter und kurze Vokale, nicht Dehnung und Tadschwid."
+              text="Die App prüft Wörter und Vokale, nicht Tadschwid und die genaue Länge der Dehnung."
             />
             <Point icon="download" text={`Am besten im WLAN laden${size ? ` – es sind ${size}` : ''}.`} />
           </View>

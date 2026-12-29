@@ -28,9 +28,9 @@
 - ✅ Aymans Test am iPhone (Al-Ikhlas, 29.12.): richtig gelesen → alles grün, zwei ausgelassene Wörter → gefunden, Auswertung in 1 Sekunde. „yūlid“ statt „yūlad“ wurde übersehen und wird jetzt gefunden
 - ✅ Nur noch eine Bewertung: immer streng, keine Auswahl mehr. Bei Laien bekommen rund 5 von 100 richtigen Wörtern einen blauen Hinweis, rot 1 von 100
 - ✅ Android-App mit den drei Modellen neu gebaut (29.12., 102 MB); noch nie gestartet, auch nicht im Emulator
-- ⚠️ **An echten Lernenden findet die App bisher nur etwa jeden dritten Fehler** (159 Lernende, von Fachleuten geprüft: 7 von 22), 4 % der richtigen Wörter werden falsch markiert. Nächster Schritt: Vokallängen prüfen, dann mit 1.287 echten Lernenden nachtrainieren (freigegeben, braucht Kaggle)
+- ⚠️ **An echten Lernenden findet die App bisher nur etwa jeden zweiten Fehler** (159 Lernende, von Fachleuten geprüft: 12 von 22, seit auch Vokallängen geprüft werden), 4 % der richtigen Wörter werden falsch markiert. Nächster Schritt: Nachtraining auf Kaggle, Programm ist fertig (`tools/model/ears/train/train.py`), Aymans Konto ist noch zu neu
 - ✅ Drei Sprachmodelle zusammen (226 MB): 235 statt 170 von 288 eingesetzten Fehlern bei unbekannten Stimmen gefunden, gleich wenige Fehlalarme. Dafür darf die App nie Werbung zeigen
-- ✅ 479 automatische Tests grün, darunter Aymans Aufnahmen (ohne Ton)
+- ✅ 484 automatische Tests grün, darunter Aymans Aufnahmen (ohne Ton)
 - 📄 Für einen neuen Chat: `HANDOVER.md`
 
 ## Entscheidungen von Ayman
