@@ -113,6 +113,20 @@ describe('Urteil', () => {
     expect(judge({ slip: lost, opinions: { letters: null, tilawa: 4, tajweed: 9 } })).toBeGreaterThan(0);
   });
 
+  it('-an als langes a (kufuwa beim Anhalten) ist kein Fehler', async () => {
+    const reference = getRefWords(112, 4, 4);
+    const said = getSounds(112, 4).map((w) => w.sounds).join('').replace(`\u0648${A}\u0646`, `\u0648${A}\u0627\u0627`);
+    const heard = hearing(said);
+    const frames = Math.ceil(heard.frames / 2);
+    const ears = { tilawa: async () => heard, tajweed: async () => heard };
+    const spans = reference.map((_, i) => ({ from: Math.round((i * frames) / 5), to: Math.round(((i + 1) * frames) / 5) }));
+    const found = await gatherOpinions({ reference, spans, pcm: new Int16Array(frames * 640), sampleAt: (f) => f * 640, frames, stopped: () => false, letters: new Map(), ears });
+    const kufuwan = found.get(3) ?? [];
+    expect(kufuwan.length).toBeGreaterThan(0);
+    expect(kufuwan.every(({ slip: s }) => spellSlip(reference[3].display, s) !== reference[3].display)).toBe(true);
+    expect(kufuwan.some(({ slip: s }) => s.kind === 'long' && s.letter === 2)).toBe(false);
+  });
+
   it('Vokallänge: Beide Aussprache-Modelle müssen dafür sein', () => {
     const short = { ...slip, kind: 'short', to: A } as const;
     expect(judge({ slip: short, opinions: { letters: null, tilawa: 3, tajweed: 2 } })).toBeGreaterThan(0);

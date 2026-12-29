@@ -143,7 +143,9 @@ export async function gatherOpinions({ reference, spans, pcm, sampleAt, frames, 
     const free = freeSound(reference[word]);
     // Hamzat al-Wasl am Versanfang: Wer durchliest, spricht sie nicht (ahadu-llahu).
     const silentStart = reference[word].display.startsWith(ALIF_WASL);
-    const list = [...slips.values()].filter(({ slip }) => !(silentStart && slip.letter === 0) && !(free && free.at === slip.letter && (free.kind === 'letter') === (slip.kind === 'letter')));
+    const { display } = reference[word];
+    // Ein Fehler, der sich nicht anders schreibt, ist keiner: z. B. -an, beim Anhalten richtig als langes a gelesen (kufuwa).
+    const list = [...slips.values()].filter(({ slip }) => spellSlip(display, slip) !== display && !(silentStart && slip.letter === 0) && !(free && free.at === slip.letter && (free.kind === 'letter') === (slip.kind === 'letter')));
     for (const { slip, opinions } of list) {
       const same = own.find((x) => x.letter === slip.letter && x.sound === slip.to);
       if (same) opinions.letters = letterValue(same);
