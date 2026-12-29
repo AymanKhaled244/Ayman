@@ -25,6 +25,9 @@ genau wie in der echten App.
 
 - Erkennung: [mrmuminov/quran-fastconformer-ctc-ar](https://huggingface.co/mrmuminov/quran-fastconformer-ctc-ar)
   (unverändert, CC BY 4.0), aufbauend auf NVIDIA `stt_ar_fastconformer_hybrid_large_pcd_v1.0` (CC BY 4.0), mit ONNX Runtime Web (MIT).
+- Aussprache: kleines [Muaalem](https://huggingface.co/obadx/muaalem-fastconformer-base-v1) (Quran Muaalem License 1.1), [HisnLabs Tajweed v2](https://huggingface.co/Hisnlabs/tajweed-v2)
+  (Apache-2.0, gelernt von Muaalem v3.2, Quran Muaalem License 1.1) und [Tilawa v6](https://huggingface.co/Abdelkareem/tilawa-v6-litert) (MIT), umgewandelt und verkleinert.
+- Die Erkennung ist künstliche Intelligenz, kann sich irren und ersetzt keinen Lehrer.
 - Abgleich, Koran-Text und Stückeln: unverändert aus dem App-Quelltext gebündelt.
 - Koran-Text: [Tanzil-Projekt](https://tanzil.net) (Uthmani 1.1), CC BY 3.0, unverändert – siehe `TANZIL-LICENSE.txt`.
 

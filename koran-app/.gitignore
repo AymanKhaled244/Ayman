@@ -42,6 +42,13 @@ yarn-error.*
 
 # Koran-App: große Arbeitsdateien (Modelle, Test-Audio) nie ins Repo
 tools/model/work/
+*.onnx
+*.safetensors
+*.parquet
+*.tflite
+*.apk
+*.m4a
+!assets/sounds/*.m4a
 *.bin
 *.mp3
 *.wav

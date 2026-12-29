@@ -1,6 +1,6 @@
 # tools/model – Spracherkennung: Entscheidung und Messwerkzeuge
 
-Die App benutzt ein Modell: `mrmuminov/quran-fastconformer-ctc-ar` (ONNX int8, 174 MB, CC BY 4.0). Es liefert je 40 ms Ton
+Hauptmodell der App (dazu kommen Aussprache-Modelle, siehe [`ears/`](ears/README.md)): `mrmuminov/quran-fastconformer-ctc-ar` (ONNX int8, 174 MB, CC BY 4.0). Es liefert je 40 ms Ton
 die Wahrscheinlichkeit jedes Buchstabens; `src/recitation/acoustic` prüft damit den **erwarteten** Vers direkt am Ton.
 
 - [`acoustic-test/`](acoustic-test/README.md): Messung mit Laien- und Profi-Stimmen, Messwerte, Vorbehalte, Test aus einer Aufnahme

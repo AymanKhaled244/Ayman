@@ -55,7 +55,7 @@ const browser = { platform: 'browser', minify: true, target: ['safari16.4', 'chr
 let commit = 'unbekannt';
 try {
   commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: appRoot, encoding: 'utf8' }).trim();
-  const dirty = execFileSync('git', ['status', '--porcelain', '--', 'src'], { cwd: appRoot, encoding: 'utf8' }).trim();
+  const dirty = execFileSync('git', ['status', '--porcelain', '--', 'src', 'tools/test-space'], { cwd: appRoot, encoding: 'utf8' }).trim();
   if (dirty) commit += '+lokal';
 } catch {
   /* kein git – egal */

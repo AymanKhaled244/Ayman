@@ -9,7 +9,8 @@ code = open(f'{mod}/modeling.py').read()
 if 'layer_head_mask' not in inspect.signature(WhisperEncoderLayer.forward).parameters: code = code.replace(', layer_head_mask=None', '')
 ns = {'__name__': 'modeling'}; exec(compile(code, 'modeling', 'exec'), ns)
 cfg = WhisperConfig(d_model=512, encoder_layers=6, encoder_attention_heads=8, encoder_ffn_dim=2048, num_mel_bins=80, max_source_positions=1500); cfg._attn_implementation = 'eager'
-m = ns['HifzStudent'](WhisperEncoder(cfg)); print(m.load_state_dict(load_file(src), strict=False)); m.eval()
+m = ns['HifzStudent'](WhisperEncoder(cfg)); missing, unknown = m.load_state_dict(load_file(src), strict=False); m.eval()
+assert not unknown and all('embed_positions' in k for k in missing), (missing, unknown)  # sonst wären Teile des Modells zufällig
 LV = [l for l in ns['LEVELS'] if l != 'phonemes']
 class W(torch.nn.Module):
     def __init__(s): super().__init__(); s.m = m

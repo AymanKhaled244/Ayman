@@ -9,7 +9,7 @@
 - ✅ Spracherkennung auf dem Gerät (Aufnahme, Modell-Download, Buchstaben-Modell); auf einem echten Handy noch nie gelaufen
 - ✅ Oberfläche: Suren-Liste, Lesen, Üben, Auswendig, Einstellungen, Über die App
 - ✅ Live-Rückmeldung beim Rezitieren: rot + sanfter Ton + leichte Vibration, Klang bei fehlerfreiem Vers
-- ✅ Ein Sprachmodell für alle Handys (174 MB) statt zwei Whisper-Modellen (264 und 574 MB); Whisper ist entfernt. Eigene Kopie: huggingface.co/KoranApp/koran-app-models
+- ✅ Online drei Sprachmodelle zusammen (226 MB, ein Download): eins findet die Wörter, zwei prüfen die Aussprache; Whisper ist entfernt. Eigene Kopie: huggingface.co/KoranApp/koran-app-models
 - ✅ Design „Morgenlicht“ (hell + Nacht), eigenes App-Symbol + Startbildschirm
 - ✅ Audio: Wort antippen → Aussprache; 7 Scheichs (Alafasy, Husary, Husary Lehr-Stil, Minshawi, Abdul Basit ×2, Sudais); Mitlesen Wort für Wort mit Auto-Scrollen; Vers wiederholen, Tempo 0,75–1,25×
   - Quelle: Quran Foundation (quran.com), Werbung erlaubt, Nennung Pflicht (in „Über die App“). Details: `docs/audio-sources.md`
@@ -17,7 +17,7 @@
 - ✅ Sprachmodell nicht im iCloud-Backup (Apple-Regel 2.23)
 - ✅ Neue Erkennung in App und Testseite: bei Laien-Stimmen 1 % statt 12 % der richtigen Wörter zu Unrecht rot, 104 von 113 absichtlichen Fehlern erkannt – Details `tools/model/acoustic-test/README.md`
 - ✅ Testseite öffentlich, ohne Anmeldung: https://koranapp-koran-test.static.hf.space (am iPhone und auf Android-Handys von ersten Testern benutzt)
-- ✅ Android-App (APK, 99 MB, kostenlos ohne Store) gebaut und im simulierten Handy ohne Absturz getestet; **auf einem echten Handy noch nie gelaufen**. Anleitung: `docs/android-bauen.md`
+- ✅ Android-App (APK, 102 MB, kostenlos ohne Store) gebaut; eine frühere Fassung lief im simulierten Handy ohne Absturz, die neueste wurde nur gebaut; **auf einem echten Handy noch nie gelaufen**. Anleitung: `docs/android-bauen.md`
 - ✅ Unabhängige Kontrolle der Erkennung abgeschlossen: kein schwerer Fehler offen, kleinere Punkte in `HANDOVER.md`
 - ✅ Kleine Fehler im Wort: falsche Konsonanten, Vorsilben und Endungen werden rot, falsche Kurzvokale „Aussprache prüfen“; الٓمٓ usw. nie mehr falsch; ausgelassener Vers als eine Zeile
 - ✅ Fehler behoben: In 2719 von 6236 Versen saßen Markierung und Wort-Ton auf dem falschen Wort; ein Test prüft jetzt alle Verse

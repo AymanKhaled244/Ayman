@@ -6,7 +6,7 @@ wie in der App im Modus „Üben“ markiert: grün = richtig, rot = falsch („
 bernsteinfarben = ausgelassen, gestrichelt ohne Farbe = nicht sicher erkannt (zählt nicht als Fehler).
 
 Modell und Auswertung sind dieselben wie in der App: das Buchstaben-Modell
-[quran-fastconformer-ctc-ar](https://huggingface.co/mrmuminov/quran-fastconformer-ctc-ar) (174 MB) und der Code aus
+[quran-fastconformer-ctc-ar](https://huggingface.co/mrmuminov/quran-fastconformer-ctc-ar) (174 MB), die Aussprache-Modelle (`../model/ears/README.md`) und der Code aus
 `src/`, hier mit ONNX Runtime als WebAssembly. Zahlen dazu: `../model/acoustic-test/README.md`.
 
 Die Aufnahme verlässt das Gerät nicht – wie in der App. Nur das Modell wird einmalig von Hugging Face geladen

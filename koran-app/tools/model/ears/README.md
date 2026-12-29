@@ -4,12 +4,13 @@ Ziel: kleine Lautfehler finden, die das Buchstaben-Modell aus dem Gedächtnis �
 
 | Modell | Größe | Lizenz | Quelle |
 |---|---|---|---|
-| Tilawa v6 (stream) | 25 MB int8 | MIT | `Abdelkareem/tilawa-v6-litert` |
-| Tajweed-v2 | 23 MB int8 | Apache-2.0 laut Karte, aber von Muaalem v3_2 abgeleitet (QML 1.1: keine Werbung) | `Hisnlabs/tajweed-v2` |
+| Kleines Muaalem (nur im Branch) | 126 MB int8 | QML 1.1: keine Werbung | `obadx/muaalem-fastconformer-base-v1` |
+| Tilawa v6 (stream) | 25,5 MB int8 | MIT | `Abdelkareem/tilawa-v6-litert` |
+| Tajweed-v2 | 26,2 MB int8 | Apache-2.0 laut Karte, aber von Muaalem v3_2 abgeleitet (QML 1.1: keine Werbung) | `Hisnlabs/tajweed-v2` |
 
-Ablauf: Das Buchstaben-Modell findet die Wörter wie bisher. Danach hören Tilawa und Tajweed-v2 die ganze Aufnahme einmal. `ears.ts` rechnet je
-möglichem Fehler, um wie viel besser der falsche Laut passt; `verdict.ts` addiert die drei Meinungen gewichtet. Über `LIMIT` gibt es einen Hinweis.
-Verschluckte Vokale zählen nur, wenn beide Aussprache-Modelle deutlich dafür sind, und widersprechen darf keines klar (`AGAINST`).
+Ablauf: Das Buchstaben-Modell findet die Wörter wie bisher. Danach hören die Aussprache-Modelle die ganze Aufnahme einmal. `ears.ts` rechnet je
+möglichem Fehler, um wie viel besser der falsche Laut passt; `verdict.ts` addiert die Meinungen gewichtet. Über der Grenze gibt es einen Hinweis.
+Online (drei Modelle): verschluckte Vokale nur, wenn beide zustimmen, widersprechen darf keines klar (`AGAINST`). Im Branch (vier): Muaalem und mindestens ein weiteres müssen dafür sein.
 
 ## Ergebnis der ganzen App-Kette
 
