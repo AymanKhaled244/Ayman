@@ -5,7 +5,7 @@ Lösung: Rezitationen werden beim Training zerschnitten und falsch zusammengeset
 fehlt, Vokal zu lang/zu kurz, Wörter vertauscht). Der Soll-Text wird passend mitgeändert: Es soll schreiben, was zu hören ist.
 
 Dazu echte Lernende (RetaSy, CC BY 4.0): richtig bewertete mit dem Koran-Text, die übrigen mit der Mitschrift des Lehrers
-(Muaalem v3.2, QML 1.1). Zurückgehalten werden sechs Rezitatoren, die Hälfte der RetaSy-Sprecher und qdat_bench.
+(kleines Muaalem, QML 1.1). Zurückgehalten werden sechs Rezitatoren, die Hälfte der RetaSy-Sprecher und qdat_bench.
 
     python train.py                 Kaggle
     KLEIN=1 python train.py         Probelauf auf dem Rechner (wenige Clips, wenige Schritte)
@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 KLEIN = os.environ.get('KLEIN') == '1'
 OUT = os.environ.get('AUSGABE', '/kaggle/working')
 if not KLEIN:
-    subprocess.run([sys.executable, '-m', 'pip', '-q', 'install', 'quran-transcript==0.13.0', 'safetensors', 'onnx', 'onnxscript'], check=True)
+    subprocess.run([sys.executable, '-m', 'pip', '-q', 'install', 'quran-transcript==0.13.0', 'safetensors', 'onnx', 'onnxscript', 'onnxruntime'], check=True)
 
 import numpy as np
 import torch
@@ -314,34 +314,46 @@ def edit(a, b):
     return d[-1]
 
 
-# Lehrer: großes Modell schreibt mit, was Lernende wirklich sagen. Nur wo er sich mit dem kleinen halbwegs einig ist.
-real = []
-if learners:
-    for at, label, w in learners:
-        if label == 'correct': real.append((w, [ID[c] for c, _ in reference(*at)]))
-    log('richtig bewertete Lernende', len(real))
-    try:
-        subprocess.run([sys.executable, '-m', 'pip', '-q', 'install', '--no-deps', 'quran-muaalem==0.4.7'], check=True)
-        from transformers import AutoFeatureExtractor
-        from quran_muaalem.modeling.modeling_multi_level_ctc import Wav2Vec2BertForMultilevelCTC
-        T = 'obadx/muaalem-model-v3_2'
-        fe = AutoFeatureExtractor.from_pretrained(T); teacher = Wav2Vec2BertForMultilevelCTC.from_pretrained(T, torch_dtype=torch.float16).to(DEV).eval()
-        vocab = json.loads(fetch(f'{HF}{T}/resolve/main/vocab.json'))['phonemes']; back = {i: c for c, i in vocab.items()}
-        rest = sorted([w for _, label, w in learners if label != 'correct'], key=len); kept = 0
-        for b in range(0, len(rest), 16):
-            ws = rest[b:b + 16]
-            f = fe(ws, sampling_rate=RATE, return_tensors='pt', padding=True)
-            with torch.no_grad(): lg = teacher(f['input_features'].half().to(DEV), attention_mask=f['attention_mask'].to(DEV), return_dict=False)[0]
-            lg = (lg['phonemes'] if isinstance(lg, dict) else lg).float().argmax(-1).cpu().numpy()
-            for w, ids, mask in zip(ws, lg, f['attention_mask'].numpy()):
-                n = int(math.ceil(mask.sum() * lg.shape[1] / mask.shape[0])); seq, prev = [], 0
-                for i in ids[:n]:
-                    if i and i != prev and back[int(i)] in ID: seq.append(ID[back[int(i)]])
-                    prev = i
-                if len(seq) > 4 and edit(seq, transcribe(w)) < .5 * len(seq): real.append((w, seq)); kept += 1
-        del teacher; torch.cuda.empty_cache(); log('vom Lehrer mitgeschrieben', kept, 'von', len(rest))
-    except Exception as e:
-        log('Lehrer nicht nutzbar, es geht ohne:', type(e).__name__, str(e)[:300])
+# Lehrer: Das kleine Muaalem (hört an echten Lernenden am genauesten, README) schreibt mit, was sie wirklich sagen.
+# Merkmale wie muaalemMel in src/recitation/acoustic/earFeatures.ts, Datei wie in der App.
+TEACHER = f'{HF}KoranApp/koran-app-models/resolve/9e80f3e7637520b95cd2889ef96e020c153ce857/ears-muaalem-int8-v1.onnx'
+SYMBOLS = '\u0621\u0628\u062a\u062b\u062c\u062d\u062e\u062f\u0630\u0631\u0632\u0633\u0634\u0635\u0636\u0637\u0638\u0639\u063a\u0641\u0642\u0643\u0644\u0645\u0646\u0647\u0648\u064a\u0627\u06e6\u06e5\u064e\u064f\u0650\u06ea\u0640\u0672\u0687\u06ba\u06fe\u06dc\u0619'
+MEL512 = mel_filter_bank(257, 80, 0.0, 8000.0, RATE, norm='slaney', mel_scale='slaney').T
+teacher = None
+
+
+def teach(w, tail=9600):
+    """Was der Lehrer hört, als Lautfolge in unserem Alphabet"""
+    y = np.concatenate([np.zeros(120), w[:1], w[1:] - .97 * w[:-1], -.97 * w[-1:], np.zeros(tail - 1)])
+    y = np.pad(y, 200, mode='reflect'); n = (len(w) + tail - 80) // HOP + 1
+    fr = np.lib.stride_tricks.sliding_window_view(y, 400)[::HOP][:n] * (.5 - .5 * np.cos(2 * np.pi * np.arange(400) / 399))
+    x = np.log((np.abs(np.fft.rfft(fr, 512)) ** 2) @ MEL512.T + 2 ** -24).T.astype(np.float32)
+    lp = teacher.run(['log_probs'], {'features': x[None], 'lengths': np.array([x.shape[1]], np.int64)})[0][0]
+    out, prev = [], 0
+    for i in lp.argmax(-1):
+        if i > 1 and i != prev and SYMBOLS[i - 2] in ID: out.append(ID[SYMBOLS[i - 2]])
+        prev = i
+    return out
+
+
+def load_teacher():
+    global teacher
+    import onnxruntime as ort
+    f = f'{WORK}/lehrer.onnx'; open(f, 'wb').write(fetch(TEACHER))
+    so = ort.SessionOptions(); so.intra_op_num_threads = 1; so.enable_cpu_mem_arena = False
+    teacher = ort.InferenceSession(f, so, providers=['CPUExecutionProvider'])
+
+
+real = [(w, [ID[c] for c, _ in reference(*at)]) for at, label, w in learners if label == 'correct']
+log('richtig bewertete Lernende', len(real))
+if not KLEIN:
+    load_teacher()
+    rest = [w for _, label, w in learners if label != 'correct']; kept = 0
+    with ThreadPoolExecutor(os.cpu_count()) as ex: heard = list(ex.map(teach, rest))
+    for w, seq in zip(rest, heard):
+        # Nur wo er sich mit dem Schüler halbwegs einig ist, sonst ist es meist Lärm oder etwas anderes.
+        if len(seq) > 4 and edit(seq, transcribe(w)) < .5 * len(seq): real.append((w, seq)); kept += 1
+    log('vom Lehrer mitgeschrieben', kept, 'von', len(rest))
 
 
 # ---------------------------------------------------------------- Prüfung
