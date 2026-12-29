@@ -30,7 +30,8 @@
 - ✅ Android-App mit den drei Modellen neu gebaut (29.12., 102 MB); noch nie gestartet, auch nicht im Emulator
 - ⚠️ **An echten Lernenden findet die App bisher nur etwa jeden zweiten Fehler** (159 Lernende, von Fachleuten geprüft: 12 von 22, seit auch Vokallängen geprüft werden), 4 % der richtigen Wörter werden falsch markiert. Nächster Schritt: Nachtraining auf Kaggle, Programm ist fertig (`tools/model/ears/train/train.py`), Aymans Konto ist noch zu neu
 - ✅ Drei Sprachmodelle zusammen (226 MB): 235 statt 170 von 288 eingesetzten Fehlern bei unbekannten Stimmen gefunden, gleich wenige Fehlalarme. Dafür darf die App nie Werbung zeigen
-- ✅ 484 automatische Tests grün, darunter Aymans Aufnahmen (ohne Ton)
+- ⚠️ Viertes Modell (kleines Muaalem, zusammen 352 MB) ist im Code eingebaut, aber **nicht online und nicht in der APK**: im direkten Vergleich kein klarer Gewinn (14 statt 12 von 22 Fehlern, bei einer zweiten Gruppe mehr Fehlalarme). Zahlen: `tools/model/ears/README.md`
+- ✅ 492 automatische Tests grün, darunter Aymans Aufnahmen (ohne Ton)
 - 📄 Für einen neuen Chat: `HANDOVER.md`
 
 ## Entscheidungen von Ayman

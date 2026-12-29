@@ -4,7 +4,7 @@ import { getSounds } from '@/quran/phonemes';
 import type { EarHeard } from '../ctc';
 import { placeSounds, sequenceLog } from '../ctc';
 import { scoreSlips, type SlipKind } from '../ears';
-import { gatherOpinions, judge, LIMIT, pausal, spellSlip } from '../verdict';
+import { gatherOpinions, judge, LIMIT, limitFor, pausal, spellSlip } from '../verdict';
 
 const TAJWEED = '\u0621\u0628\u062a\u062b\u062c\u062d\u062e\u062f\u0630\u0631\u0632\u0633\u0634\u0635\u0636\u0637\u0638\u0639\u063a\u0641\u0642\u0643\u0644\u0645\u0646\u0647\u0648\u064a\u0627\u06e6\u06e5\u064e\u064f\u0650\u06ea\u0640\u0672\u0687\u06ba\u06fe\u06dc\u0619';
 const A = '\u064e';
@@ -98,6 +98,14 @@ describe('Urteil', () => {
   it('alle Aussprache-Modelle dafür: Hinweis, alle dagegen: keiner', () => {
     expect(judge({ slip, opinions: { muaalem: 6, tajweed: 5, tilawa: 4 } })).toBeGreaterThan(LIMIT);
     expect(judge({ slip, opinions: { muaalem: -6, tajweed: -5, tilawa: -4 } })).toBeLessThan(LIMIT);
+  });
+
+  it('letzter Buchstabe vor einer Pause: strenger, am strengsten bei „anderer Buchstabe“', () => {
+    const opinions = { muaalem: 1, tajweed: 1, tilawa: 1 };
+    const limit = (kind: SlipKind, atEnd: boolean): number => limitFor({ slip: { ...slip, kind }, opinions, atEnd });
+    expect(limit('letter', false)).toBe(LIMIT);
+    expect(limit('gone', true)).toBeGreaterThan(LIMIT);
+    expect(limit('letter', true)).toBeGreaterThan(limit('gone', true));
   });
 
   it('ein Modell allein reicht nicht (qul wie qal)', () => {

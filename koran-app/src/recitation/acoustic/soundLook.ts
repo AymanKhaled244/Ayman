@@ -15,7 +15,7 @@ import { breathe } from './pace';
 import { freeSound } from './readings';
 import { ALIF_WASL, scoreChanges, soundChanges, type SoundChange } from './soundCheck';
 import { alignOutputs, modelOutputs } from './soundScore';
-import { gatherOpinions, judge, LIMIT, spellSlip, SURE, type Ears } from './verdict';
+import { gatherOpinions, judge, limitFor, spellSlip, SURE, type Ears } from './verdict';
 import { SAMPLES_PER_FRAME } from './vocab';
 import { SPACE } from './wordCheck';
 
@@ -310,10 +310,10 @@ async function lookWithEars({ reference, spans, pcm, sampleAt, frames }: SoundIn
   const judged = await gatherOpinions({ reference, spans, pcm, sampleAt, frames, stopped: (i) => stopped.has(i), ears });
   const findings = new Map<number, SoundFinding>();
   for (const [word, slips] of judged) {
-    let best = LIMIT;
+    let best = -Infinity;
     for (const s of slips) {
       const value = judge(s);
-      if (value <= best) continue;
+      if (value <= limitFor(s) || value <= best) continue;
       best = value;
       findings.set(word, { heard: spellSlip(reference[word].display, s.slip), sure: (s.slip.kind === 'letter' || s.slip.kind === 'gone') && value >= SURE });
     }

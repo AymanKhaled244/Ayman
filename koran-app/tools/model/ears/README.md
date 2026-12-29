@@ -1,4 +1,4 @@
-# Zwei Aussprache-Modelle hören mit (29.12.2026)
+# Die Aussprache-Modelle hören mit (29.12.2026)
 
 Ziel: kleine Lautfehler finden, die das Buchstaben-Modell aus dem Gedächtnis „verbessert“.
 
@@ -49,6 +49,24 @@ damit ist Nachtrainieren mit echten Lernenden erlaubt. Kein YouTube: Nutzungsbed
 
 **Korrektur:** Zuerst stand hier „10 von 304“ falsch markierte Clips. Diese Messung lief noch ohne die endgültigen Gewichte, richtig sind 40. Die AUC-Werte und die
 Prozente unter „Versuch“ für richtig bewertete Clips beruhen auf demselben Fehler und sind zu günstig.
+
+## Kleines Muaalem als drittes Aussprache-Modell (29.12.2026): eingebaut im Branch, NICHT online
+
+Vorab, nur an den Modellen gerechnet (Gewichte gelernt, nach Personen getrennt): 19–20 von 25 Fehlern bei rund 60 von 1.239 falsch. Das war Grund genug zum Einbauen.
+Danach dieselben 444 Aufnahmen durch die ganze Kette, alte Fassung gegen neue:
+
+| Fassung | Fachleute: gefunden | Fachleute: falsch | RetaSy „falsch“ | RetaSy „richtig“ | Profis eingesetzt | Profis falsch |
+|---|---|---|---|---|---|---|
+| online (f2a37e8, 226 MB) | 12/22 | 53/1.226 | 42/104 | 16/115 | 71/90 | 5/656 |
+| neu, überall −0,5 | 18/22 | 63/1.226 | 42/104 | 28/115 | 71/90 | 9/656 |
+| neu, Wortende vor Pause strenger (steht im Code) | 14/22 | 41/1.226 | 41/104 | 24/115 | 71/90 | 3/656 |
+
+Gepaart: Bei den Fachleuten kommen 3 Fehler dazu, 1 geht verloren; der Rückgang der Fehlalarme ist nicht gesichert (95 %: −25 bis +1). Bei RetaSy „richtig“ werden
+10 Clips neu markiert und nur 2 nicht mehr. **Kein klarer Gewinn, deshalb nicht veröffentlicht.** Mehr finden geht nur gegen mehr Fehlalarme.
+
+Achtung: Die Grenzen (`LIMIT`, `LIMIT_AT_END`, `LETTER_LIMIT_AT_END`) wurden an genau diesen Aufnahmen ausgesucht (über 50 Einstellungen verglichen), die neuen Zeilen sind also
+eher zu günstig. 22 echte Fehler reichen nicht, um weiter an Grenzen zu drehen. Es braucht mehr geprüfte Aufnahmen oder nachtrainierte Modelle.
+Werkzeuge: `learn-weights.py`, `compare-versions.py`.
 
 ## Training (vorbereitet, noch nicht gelaufen)
 

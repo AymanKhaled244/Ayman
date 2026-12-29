@@ -21,6 +21,8 @@ export type Opinions = Record<EarName, number | null>;
 export interface Judged {
   slip: SoundSlip;
   opinions: Opinions;
+  /** letzter Buchstabe vor einer Pause */
+  atEnd: boolean;
 }
 
 /** So lang (Rahmen des Buchstaben-Modells, 20 s) werden Wörter höchstens am Stück zugeordnet. */
@@ -108,12 +110,14 @@ export async function gatherOpinions({ reference, spans, pcm, sampleAt, frames, 
     const own = getSounds(w.surah, w.verse)[w.wordIndex];
     return own && spans[i] && stopped(i) && reference[i + 1]?.verse === w.verse ? pausal(own, w.display) : own;
   });
+  /** Vers zu Ende, angehalten oder danach nichts Gehörtes mehr */
+  const isEnd = (i: number): boolean => stopped(i) || reference[i + 1]?.verse !== reference[i].verse || !spans[i + 1];
   const found = new Map<number, Map<string, Judged>>();
   const at = (word: number, slip: SoundSlip): Judged => {
     const forWord = found.get(word) ?? new Map<string, Judged>();
     found.set(word, forWord);
     const key = `${slip.letter} ${slip.kind} ${slip.from}`;
-    const judged = forWord.get(key) ?? { slip: { ...slip, word }, opinions: { muaalem: null, tajweed: null, tilawa: null } };
+    const judged = forWord.get(key) ?? { slip: { ...slip, word }, opinions: { muaalem: null, tajweed: null, tilawa: null }, atEnd: slip.letter >= lastLetter(reference[word].display) && isEnd(word) };
     forWord.set(key, judged);
     return judged;
   };
@@ -157,16 +161,25 @@ const WEIGHTS: Record<EarName, number> & { best: number; least: number } = { mua
 const BASE = -2.59;
 const KIND: Record<SlipKind, number> = { letter: -0.2, gone: -2.17, vowel: 2.14, lost: -0.86, long: 0.22, short: -0.69 };
 /** Ab hier gibt es einen Hinweis. */
-export const LIMIT = -1;
+export const LIMIT = -0.5;
+/** Letzter Buchstabe vor einer Pause: verklingt oft (khawf wie khawm), deshalb strenger, vor allem bei „anderer Buchstabe“. */
+const LIMIT_AT_END = 0;
+const LETTER_LIMIT_AT_END = 3;
 /** Ab hier ist ein falscher oder fehlender Buchstabe ein Fehler und nicht nur ein Hinweis. */
 export const SURE = 3;
 const CLAMP = 10;
 
+/** Ab welchem Urteil es für diesen Laut einen Hinweis gibt. */
+export function limitFor({ slip, atEnd }: Judged): number {
+  if (!atEnd) return LIMIT;
+  return slip.kind === 'letter' ? LETTER_LIMIT_AT_END : LIMIT_AT_END;
+}
+
 /**
- * Über `LIMIT` = wahrscheinlich falsch gesagt. Muaalem und mindestens eines der anderen beiden müssen den falschen Laut
+ * Über `limitFor` = wahrscheinlich falsch gesagt. Muaalem und mindestens eines der anderen beiden müssen den falschen Laut
  * besser finden als den richtigen: Ein einzelnes Modell kippt manchmal (qul wie qal).
  */
-export function judge({ slip, opinions }: Judged): number {
+export function judge({ slip, opinions }: Pick<Judged, 'slip' | 'opinions'>): number {
   const { muaalem, tajweed, tilawa } = opinions;
   if (muaalem === null || muaalem <= 0 || Math.max(tajweed ?? -1, tilawa ?? -1) <= 0) return -Infinity;
   const scaled = (x: number): number => Math.max(-CLAMP, Math.min(CLAMP, x)) / 5;
@@ -178,6 +191,7 @@ export function judge({ slip, opinions }: Judged): number {
 
 const LETTER = /[\u0621-\u063a\u0641-\u064a\u0671]/;
 const TATWEEL = '\u0640';
+const lastLetter = (display: string): number => [...display].filter((ch) => LETTER.test(ch) && ch !== TATWEEL).length - 1;
 const TANWIN_OF: Record<string, string> = { '\u064e': '\u064b', '\u064f': '\u064c', '\u0650': '\u064d' };
 
 /** Das Uthmani-Wort mit dem gehörten Laut, für „Gehört: …“. */
