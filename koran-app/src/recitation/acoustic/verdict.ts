@@ -162,6 +162,8 @@ const BASE = -2.59;
 const KIND: Record<SlipKind, number> = { letter: -0.2, gone: -2.17, vowel: 2.14, lost: -0.86, long: 0.22, short: -0.69, other: 2.14 };
 /** Ab hier gibt es einen Hinweis. */
 export const LIMIT = -0.5;
+/** „Anderer Buchstabe“ mitten im Wort: Darunter waren es an echten Lernenden fast nur Verwechslungen des Modells (l wie n, n wie m). */
+const LETTER_LIMIT = 0.5;
 /** Letzter Buchstabe vor einer Pause: verklingt oft (khawf wie khawm), deshalb strenger, vor allem bei „anderer Buchstabe“. */
 const LIMIT_AT_END = 0;
 const LETTER_LIMIT_AT_END = 3;
@@ -171,7 +173,7 @@ const CLAMP = 10;
 
 /** Ab welchem Urteil es für diesen Laut einen Hinweis gibt. */
 export function limitFor({ slip, atEnd }: Judged): number {
-  if (!atEnd) return LIMIT;
+  if (!atEnd) return slip.kind === 'letter' ? LETTER_LIMIT : LIMIT;
   return slip.kind === 'letter' ? LETTER_LIMIT_AT_END : LIMIT_AT_END;
 }
 
@@ -182,6 +184,8 @@ export function limitFor({ slip, atEnd }: Judged): number {
 export function judge({ slip, opinions }: Pick<Judged, 'slip' | 'opinions'>): number {
   const { muaalem, tajweed, tilawa } = opinions;
   if (muaalem === null || muaalem <= 0 || Math.max(tajweed ?? -1, tilawa ?? -1) <= 0) return -Infinity;
+  // Anderer langer Vokal: nur, wenn alle drei ihn hören. An 807 Aufnahmen kein Fehlalarm bei rund 2.600 langen Vokalen, sonst 7.
+  if (slip.kind === 'other' && Math.min(tajweed ?? -1, tilawa ?? -1) <= 0) return -Infinity;
   const scaled = (x: number): number => Math.max(-CLAMP, Math.min(CLAMP, x)) / 5;
   const m = scaled(muaalem);
   const a = scaled(tajweed ?? tilawa ?? 0);

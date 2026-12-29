@@ -108,6 +108,12 @@ describe('scoreSlips', () => {
 describe('Urteil', () => {
   const slip = { word: 0, letter: 0, kind: 'vowel', from: A, to: U } as const;
 
+  it('ein anderer langer Vokal zählt nur, wenn alle drei ihn hören', () => {
+    const long = { ...slip, kind: 'other' } as const;
+    expect(judge({ slip: long, opinions: { muaalem: 6, tajweed: 5, tilawa: 4 } })).toBeGreaterThan(LIMIT);
+    expect(judge({ slip: long, opinions: { muaalem: 60, tajweed: 60, tilawa: -1 } })).toBe(-Infinity);
+  });
+
   it('alle Aussprache-Modelle dafür: Hinweis, alle dagegen: keiner', () => {
     expect(judge({ slip, opinions: { muaalem: 6, tajweed: 5, tilawa: 4 } })).toBeGreaterThan(LIMIT);
     expect(judge({ slip, opinions: { muaalem: -6, tajweed: -5, tilawa: -4 } })).toBeLessThan(LIMIT);
@@ -116,7 +122,8 @@ describe('Urteil', () => {
   it('letzter Buchstabe vor einer Pause: strenger, am strengsten bei „anderer Buchstabe“', () => {
     const opinions = { muaalem: 1, tajweed: 1, tilawa: 1 };
     const limit = (kind: SlipKind, atEnd: boolean): number => limitFor({ slip: { ...slip, kind }, opinions, atEnd });
-    expect(limit('letter', false)).toBe(LIMIT);
+    expect(limit('vowel', false)).toBe(LIMIT);
+    expect(limit('letter', false)).toBeGreaterThan(LIMIT);
     expect(limit('gone', true)).toBeGreaterThan(LIMIT);
     expect(limit('letter', true)).toBeGreaterThan(limit('gone', true));
   });
