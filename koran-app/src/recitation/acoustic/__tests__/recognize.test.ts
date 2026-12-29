@@ -1,9 +1,9 @@
 import { getRefWords } from '@/quran';
 import { msToSamples } from '@/speech/pcm';
 
-import { frameNumber, play, RECORDINGS } from '../__testutils__/recordings';
+import { afterLead, frameNumber, play, RECORDINGS } from '../__testutils__/recordings';
 import { SAMPLES_PER_FRAME } from '../recheck';
-import { recognizeRecitation, type Letters, type RecognizeProgress } from '../recognize';
+import { recognizeRecitation, START_LEAD_FRAMES, type Letters, type RecognizeProgress } from '../recognize';
 import { modelOutputs } from '../soundScore';
 import { CTC_BLANK, CTC_CHARS, CTC_VOCAB_SIZE } from '../vocab';
 
@@ -59,6 +59,15 @@ describe('recognizeRecitation', () => {
     expect(await recognizeRecitation({ ...at, samples: new Int16Array(msToSamples(5000)).fill(250) })).toEqual({ kind: 'nothing', reason: 'quiet' });
   });
 
+  it('vor dem Anfang steht Stille, die Zeiten verschiebt sie nicht', async () => {
+    const { samples, letters } = play(RECORDINGS.ikhlas);
+    const asked: Int16Array[] = [];
+    const outcome = await recognizeRecitation({ samples, surah: 112, startVerse: 1, letters: (pcm) => (asked.push(pcm), letters(pcm)) });
+    expect(asked[0].subarray(0, START_LEAD_FRAMES * SAMPLES_PER_FRAME).every((v) => v === 0)).toBe(true);
+    if (outcome.kind !== 'result') throw new Error(outcome.kind);
+    expect(outcome.result.spans[0]?.from).toBeLessThan(START_LEAD_FRAMES);
+  });
+
   it('nichts gehört oder falsche Sure: „nichts verstanden“', async () => {
     const samples = new Int16Array(msToSamples(5000)).fill(LEVEL);
     expect(await recognizeRecitation({ samples, surah: 31, startVerse: 1, letters: silent })).toEqual({ kind: 'nothing', reason: 'noMatch' });
@@ -108,7 +117,7 @@ describe('recognizeRecitation', () => {
         samples,
         surah: 1,
         startVerse: 1,
-        letters: async (pcm) => {
+        letters: afterLead(async (pcm) => {
           const frames = pcm.length / SAMPLES_PER_FRAME;
           asked.push(frames);
           const dropout = frames === outputs.length || !again;
@@ -119,7 +128,7 @@ describe('recognizeRecitation', () => {
             logProbs[k * CTC_VOCAB_SIZE + heard] = 0;
           }
           return { frames, logProbs };
-        },
+        }),
       });
     const good = await recite(true);
     if (good.kind !== 'result') throw new Error(good.kind);

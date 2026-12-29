@@ -260,6 +260,14 @@ async function ensureEngine() {
   if (engine.status !== 'ready') throw new Error(engine.error);
 }
 
+/** Nach einem Fehler im Modell (meist zu wenig Speicher) ist der Rechen-Teil nicht mehr zu gebrauchen: frisch starten. */
+function restartEngine() {
+  engine.careful = true;
+  engine.worker?.terminate();
+  setEngine('none');
+  loadModel();
+}
+
 function samePcm(a, b) {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
@@ -443,6 +451,9 @@ function button(label, iconName, onClick, plain) {
 }
 
 function gate(iconName, title, text, why, warn, retry) {
+  // Ohne Ergebnis gilt auch nicht, was schon während der Aufnahme markiert war.
+  state.marks = null;
+  renderVerses();
   dock.className = 'dock result';
   dock.textContent = '';
   dock.append(
@@ -466,18 +477,23 @@ function backToIdle() {
   renderIdle();
 }
 
-function renderResult(job) {
-  const summary = job.summary;
-  const { title, note } = L.headline(summary);
+/** Färbt die Wörter ein und zeigt bei Bedarf weitere Verse, höchstens bis `toVerse`. */
+function showMarks(words, toVerse) {
   state.marks = new Map();
-  let lastMarked = job.verse;
-  for (const w of job.result.words) {
+  let lastMarked = state.verse;
+  for (const w of words) {
     if (!state.marks.has(w.verse)) state.marks.set(w.verse, []);
     state.marks.get(w.verse)[w.wordIndex] = w.status;
     if (w.status !== 'pending') lastMarked = Math.max(lastMarked, w.verse);
   }
-  state.shownUntil = Math.max(state.shownUntil, Math.min(lastMarked + 1, job.toVerse, state.verses.length));
+  state.shownUntil = Math.max(state.shownUntil, Math.min(lastMarked + 1, toVerse, state.verses.length));
   renderVerses();
+}
+
+function renderResult(job) {
+  const summary = job.summary;
+  const { title, note } = L.headline(summary);
+  showMarks(job.result.words, job.toVerse);
 
   dock.className = 'dock result';
   dock.textContent = '';
@@ -573,6 +589,7 @@ function renderTech(job) {
   add('Aufnahme', `${sec(d.audioSeconds)} · ${job.mime} · ${Math.round(job.uploadBytes / 1024)} KB`);
   add('Verlorener Ton', sec(Math.max(0, d.lostSeconds)));
   add('Stücke', d.ahead ? `${d.parts} (${d.ahead}-mal schon während der Aufnahme gehört)` : String(d.parts));
+  add('Live markiert', d.live.steps ? `${d.live.steps} Schritte, längster ${sec(d.live.slowestMs / 1000)}${d.live.state === 'paused' ? ', dann aus' : ''}` : 'nein');
   add('Lücken nachgehört', String(d.gaps));
   add('Zweiter Blick', `${d.looks} Ausschnitte`);
   add('Lautstärke', `max. RMS ${d.peakRms} (unter ${L.TOO_QUIET_RMS} = zu leise)`);
@@ -652,7 +669,8 @@ async function startRecording() {
   // Gleich beim Start: Endet die Aufnahme von selbst (Anruf, Headset weg), ist das Ereignis später schon vorbei.
   const stopped = new Promise((resolve) => recorder.addEventListener('stop', resolve, { once: true }));
   stopped.then(stopRecording);
-  rec = { stopped, recorder, stream, chunks, ctx, mime, startedAt: Date.now(), timer: null, raf: 0, ear: createEar(), aheadFrom: 0, aheadBusy: false };
+  rec = { stopped, recorder, stream, chunks, ctx, mime, startedAt: Date.now(), timer: null, raf: 0, ear: createEar(), aheadFrom: 0, aheadBusy: false, live: { state: 'off', steps: 0, slowestMs: 0, job: null } };
+  const mine = rec;
   recorder.start(1000);
   state.phase = 'recording';
   showTemplate('tpl-recording');
@@ -662,7 +680,7 @@ async function startRecording() {
   const listening = () => {
     if (hint.dataset.hint === 'an') return;
     hint.dataset.hint = 'an';
-    hint.textContent = 'Ich höre zu … rezitiere jetzt. Tippe auf Stopp, wenn du fertig bist.';
+    hint.textContent = LIVE_HINTS[mine.live.state];
   };
   if (!ctx) listening();
   rec.timer = setInterval(() => {
@@ -679,6 +697,7 @@ async function startRecording() {
       const an = ctx.createAnalyser();
       an.fftSize = 1024;
       src.connect(an);
+      markLive(mine, src, an);
       const buf = new Float32Array(an.fftSize);
       const level = dock.querySelector('[data-level]');
       const tick = () => {
@@ -719,7 +738,7 @@ async function stopRecording() {
   r.ctx?.close().catch(() => {});
   rec = null;
   const { blob, mime } = recordedSoFar(r);
-  recognize({ blob, mime, wallSeconds, ear: r.ear });
+  recognize({ blob, mime, wallSeconds, ear: r.ear, live: r.live });
 }
 
 function recordedSoFar(r) {
@@ -779,6 +798,165 @@ async function workAhead(r) {
 }
 
 // ---------------------------------------------------------------------------
+// Wörter schon während der Aufnahme markieren – wie in der App (src/components/useRecitationSession.ts)
+// ---------------------------------------------------------------------------
+
+/** Etwa in diesem Takt wird neuer Ton angehört, ein Schritt darf kaum länger rechnen (wie in der App). */
+const LIVE_STEP_MS = 2500;
+const LIVE_MAX_STEP_MS = LIVE_STEP_MS + 500;
+/** Kommt so lange kein Ton an, wird erst nach dem Stopp markiert. */
+const LIVE_NO_AUDIO_MS = 8000;
+const LIVE_HINTS = {
+  off: 'Ich höre zu … rezitiere jetzt. Tippe auf Stopp, wenn du fertig bist.',
+  on: 'Ich höre zu … rezitiere jetzt. Die Wörter färben sich nach und nach, Hinweise zur Aussprache (blau) kommen nach dem Stopp.',
+  paused: 'Ich höre zu … die Fehler zeige ich dir nach dem Stopp.',
+};
+
+/**
+ * War das Gerät einmal zu langsam oder das Modell gescheitert, bleibt es bis zum Neuladen aus, nach einem Absturz der
+ * Seite auch (`light`). `?live=0` zum Vergleichen, z. B. von „Verlorener Ton“.
+ */
+let liveBlocked = light || new URLSearchParams(location.search).get('live') === '0';
+
+/**
+ * Gibt den Ton des Mikrofons in Päckchen weiter. Aus der Aufnahme selbst ginge das nicht sparsam: Safari kann eine
+ * angefangene mp4-Datei nur von vorn lesen, also bei jedem Schritt alles.
+ */
+const TAP_CODE = `registerProcessor('tap', class extends AudioWorkletProcessor {
+  constructor() { super(); this.clear(); }
+  clear() { this.pack = new Float32Array(4096); this.used = 0; }
+  process([[samples]]) {
+    if (!samples) return true;
+    this.pack.set(samples, this.used);
+    this.used += samples.length;
+    if (this.used === this.pack.length) {
+      this.port.postMessage(this.pack, [this.pack.buffer]);
+      this.clear();
+    }
+    return true;
+  }
+});`;
+
+/** Hängt sich an die Pegelanzeige (`an`). `read` liefert den neuen Ton seit dem letzten Aufruf (16 kHz). */
+async function tapMicrophone(ctx, src, an) {
+  const url = URL.createObjectURL(new Blob([TAP_CODE], { type: 'text/javascript' }));
+  await ctx.audioWorklet.addModule(url).finally(() => URL.revokeObjectURL(url));
+  const tap = new AudioWorkletNode(ctx, 'tap', { channelCount: 1, channelCountMode: 'explicit' });
+  let packs = [];
+  tap.port.onmessage = ({ data }) => packs.push(data);
+  src.connect(tap);
+  tap.connect(an); // gibt nur Stille weiter; ohne Abnehmer liefe es nicht
+
+  const rate = ctx.sampleRate;
+  const unit = rate / 25; // 40 ms: bei jeder üblichen Rate eine ganze Zahl Samples
+  const unit16k = L.PCM_SAMPLE_RATE / 25;
+  return {
+    async read() {
+      const total = packs.reduce((n, p) => n + p.length, 0);
+      const units = Math.floor(total / unit);
+      if (units < 3) return new Int16Array(0);
+      const all = new Float32Array(total);
+      let at = 0;
+      for (const p of packs) {
+        all.set(p, at);
+        at += p.length;
+      }
+      // Am Rand rechnet der Browser beim Umwandeln ungenau: Das erste und letzte Stück zählen erst beim nächsten Mal.
+      packs = [all.slice((units - 2) * unit)];
+      const buffer = new AudioBuffer({ length: units * unit, sampleRate: rate });
+      buffer.copyToChannel(all.subarray(0, units * unit), 0);
+      return (await to16k(buffer)).slice(unit16k, (units - 1) * unit16k);
+    },
+    close() {
+      tap.port.onmessage = null;
+      packs = [];
+      src.disconnect(tap);
+      tap.disconnect();
+    },
+  };
+}
+
+/**
+ * Färbt die Wörter, während die Aufnahme läuft. Das ist nur eine Anzeige: Die Auswertung nach dem Stopp fängt von
+ * vorn an und ersetzt sie. Klappt hier etwas nicht oder ist das Gerät zu langsam, geht die Aufnahme normal weiter.
+ */
+async function markLive(r, src, an) {
+  if (liveBlocked) return;
+  const alive = () => rec === r && state.phase === 'recording';
+  const say = (status) => {
+    r.live.state = status;
+    const hint = alive() && dock.querySelector('[data-hint="an"]');
+    if (hint) hint.textContent = LIVE_HINTS[status];
+  };
+  let mic = null;
+  try {
+    mic = await tapMicrophone(r.ctx, src, an);
+    if (!alive()) return;
+    say('on');
+    const hear = async (samples) => {
+      // Nach dem Stopp nichts mehr anfangen, das Modell gehört dann der Auswertung.
+      if (!alive()) throw new Error('Aufnahme ist zu Ende');
+      const { audio, pcm } = await L.hear((sound) => (r.live.job = letters(sound)), samples);
+      r.live.job = null;
+      return { ...audio, pcm };
+    };
+    const transcriber = new L.LiveTranscriber(
+      { readNew: mic.read, hear, aligner: new L.LiveAligner(state.surah, state.verse, hear), now: () => performance.now() },
+      { maxStepMs: LIVE_MAX_STEP_MS },
+    );
+    let feedback = L.INITIAL_LIVE_FEEDBACK;
+    let verse = null;
+    let lastAudioAt = performance.now();
+    let wait = LIVE_STEP_MS;
+    for (;;) {
+      await new Promise((ok) => setTimeout(ok, wait));
+      if (!alive()) return;
+      const startedAt = performance.now();
+      const step = await transcriber.step();
+      if (!alive()) return;
+      r.live.steps++;
+      r.live.slowestMs = Math.max(r.live.slowestMs, step.processingMs);
+      if (step.newAudioMs > 0) lastAudioAt = startedAt;
+      else if (startedAt - lastAudioAt > LIVE_NO_AUDIO_MS) throw new Error('kein Ton');
+      if (transcriber.tooSlow) {
+        liveBlocked = true;
+        throw new Error(`zu langsam: ${Math.round(step.processingMs)} ms je Schritt`);
+      }
+      // Auch ohne neuen Ton weiterzählen: Ein Fehler muss in zwei Zwischenständen hintereinander auftauchen.
+      if (step.evaluation?.correctCount > 0) {
+        const update = L.updateLiveFeedback(feedback, step.evaluation);
+        feedback = update.state;
+        showMarks(update.display.words, state.verses.length);
+        if (update.currentVerse && update.currentVerse !== verse) {
+          verse = update.currentVerse;
+          followVerse(verse);
+        }
+      }
+      wait = Math.max(0, LIVE_STEP_MS - (performance.now() - startedAt));
+    }
+  } catch (e) {
+    if (!alive()) return; // Ist das Modell gerade gescheitert, merkt es `recognize` an `live.job`.
+    if (r.live.job) {
+      // Gleich neu starten, damit der Stopp nicht am kaputten Modell scheitert.
+      r.live.job = null;
+      liveBlocked = true;
+      restartEngine();
+    }
+    console.warn('Markieren während der Aufnahme ist aus:', e);
+    say('paused');
+  } finally {
+    mic?.close();
+  }
+}
+
+/** Scrollt mit, wenn der Vers, der gerade dran ist, nicht ganz über dem Aufnahme-Knopf zu sehen ist. */
+function followVerse(verse) {
+  const row = $('#verses').children[verse - state.verse];
+  const { top, bottom } = row.getBoundingClientRect();
+  if (top < 0 || bottom > dock.getBoundingClientRect().top) row.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ---------------------------------------------------------------------------
 // Erkennung im Browser – derselbe Ablauf wie in der App (src/recitation/acoustic/recognize.ts)
 // ---------------------------------------------------------------------------
 
@@ -791,7 +969,12 @@ async function decodeTo16k(blob) {
     const p = decoder.decodeAudioData(data, resolve, reject);
     if (p && p.then) p.then(resolve, reject);
   });
-  return L.from48k(Array.from({ length: decoded.numberOfChannels }, (_, c) => decoded.getChannelData(c)));
+  return to16k(decoded);
+}
+
+/** Nicht dem Browser überlassen, der macht dabei Störgeräusche (src/speech/resample.ts). */
+function to16k(audioBuffer) {
+  return L.to16k(Array.from({ length: audioBuffer.numberOfChannels }, (_, c) => audioBuffer.getChannelData(c)), audioBuffer.sampleRate);
 }
 
 /** Was das Buchstaben-Modell frei mitgeschrieben hätte – nur Anzeige unter „Technische Details“. */
@@ -816,14 +999,14 @@ const NOTHING = {
 /** Ab so viel verlorenem Ton (Handy überlastet) weist die Seite darauf hin. */
 const LOST_WARNING_SECONDS = 1;
 
-/** `take`: { blob, mime, wallSeconds, ear } */
+/** `take`: { blob, mime, wallSeconds, ear, live } */
 async function recognize(take) {
-  const { blob, mime, wallSeconds, ear } = take;
+  const { blob, mime, wallSeconds, ear, live } = take;
   state.phase = 'transcribing';
   ear.ahead = false;
   const t0 = performance.now();
   const seconds = () => (performance.now() - t0) / 1000;
-  const job = { surah: state.surah, verse: state.verse, uploadBytes: blob.size, mime, debug: { parts: 0, gaps: 0, looks: 0 } };
+  const job = { surah: state.surah, verse: state.verse, uploadBytes: blob.size, mime, debug: { live, parts: 0, gaps: 0, looks: 0 } };
   let title = 'Wird ausgewertet …';
   let step = '';
   const showStep = () => {
@@ -832,11 +1015,17 @@ async function recognize(take) {
   };
   let tick = null;
   try {
+    const samples = await decodeTo16k(blob);
+    // Der letzte Live-Schritt rechnet vielleicht noch, davor kommt hier ohnehin nichts dran.
+    await live.job?.catch(() => {
+      liveBlocked = true;
+      restartEngine();
+    });
+    live.job = null;
     if (engine.status !== 'ready') {
       dock.querySelector('[data-progress]').textContent = 'Sprachmodell wird neu gestartet …';
       await ensureEngine();
     }
-    const samples = await decodeTo16k(blob);
     job.blob = blob; // für „Aufnahme verschicken“
     job.samples = samples; // für „Du“; mit dem Ergebnis verschwindet auch der Ton
     job.debug.audioSeconds = L.samplesToMs(samples.length) / 1000;
@@ -906,13 +1095,7 @@ async function recognize(take) {
   } catch (e) {
     clearInterval(tick);
     const message = e instanceof Error ? e.message : String(e);
-    if (e?.fromModel) {
-      // Nach einem Speicherfehler ist der Rechen-Teil nicht mehr zu gebrauchen: frisch starten.
-      engine.careful = true;
-      engine.worker?.terminate();
-      setEngine('none');
-      loadModel();
-    }
+    if (e?.fromModel) restartEngine();
     window.__lastJob = { error: message };
     gate(
       'warning',

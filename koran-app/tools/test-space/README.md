@@ -28,6 +28,15 @@ noch rezitiert. Die Auswertung übernimmt davon nur, was Sample für Sample glei
 Rechner ging der Aufnahme dabei aber Ton verloren (0,1 bis 0,6 s statt 0,1 s). Erst einschalten, wenn „Verlorener Ton“
 auf echten Handys mit und ohne Vorarbeit gleich ist.
 
+**Markieren während der Aufnahme:** Wie in der App färben sich die Wörter schon beim Rezitieren (richtig, falsch,
+ausgelassen), mit demselben Code (`LiveTranscriber`, `LiveAligner`, `updateLiveFeedback` aus `src/`), etwa alle 2,5 s.
+Das ist nur eine Anzeige: Die Auswertung nach dem Stopp fängt von vorn an und ersetzt sie. Aussprache (blau) kommt erst
+dann. Der Ton dafür kommt direkt vom Mikrofon (AudioWorklet an der Pegelanzeige), nicht aus der Aufnahme. Es schaltet
+sich ab, wenn zwei Schritte hintereinander länger als 3 s rechnen oder das Modell scheitert (dann bis zum Neuladen), und
+bleibt im Sparmodus nach einem Absturz ganz aus. Beim Stopp wartet die Auswertung höchstens auf den einen Modell-Aufruf,
+der gerade läuft. `?live=0` schaltet es zum Vergleichen aus; „Live markiert“ und „Verlorener Ton“ stehen unter
+„Technische Details“. Am Rechner ging dabei nicht mehr Ton verloren als ohne; auf echten Handys noch nicht gemessen.
+
 **Nachlauf:** Nach „Stopp“ nimmt die Seite noch 0,5 s auf, sonst fehlt das Ende des letzten Worts.
 
 ## Für Ayman: so öffnest du die Seite am iPhone

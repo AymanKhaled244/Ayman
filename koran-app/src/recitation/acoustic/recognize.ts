@@ -26,22 +26,20 @@ export const MIN_AUDIO_MS = 600;
 /** Buchstaben-Modell: bekommt Ton ohne Stille (16 kHz, mono), liefert [frames * 63] log-Wahrscheinlichkeiten. */
 export type Letters = (pcm: Int16Array) => Promise<{ frames: number; logProbs: Float32Array }>;
 
-/** So viel Ton (1,2 s) kommt vor den Anfang einer Aufnahme. */
-const START_LEAD_FRAMES = 30;
+/** So viel Stille (1,2 s) kommt vor den Anfang einer Aufnahme. */
+export const START_LEAD_FRAMES = 30;
 
 /**
- * Am Anfang einer Aufnahme schreibt das Buchstaben-Modell oft aus Gewohnheit „bismi llāhi“ hin, egal was gesagt wird. Hört es davor
- * schon etwas (den Schluss derselben Aufnahme), tut es das nicht. Diese Rahmen fallen danach wieder weg.
+ * Geht es sofort los, schreibt das Buchstaben-Modell oft aus Gewohnheit „bismi llāhi“ über die ersten Wörter, egal was gesagt wird. Mit
+ * Stille davor passiert das viel seltener (110:1, achtmal leicht verschoben: 4 statt 23 Fehlalarme). Diese Rahmen fallen danach weg.
  */
 function withLead(letters: Letters): Letters {
   return async (pcm) => {
     const lead = START_LEAD_FRAMES * SAMPLES_PER_FRAME;
-    if (pcm.length < 2 * lead) return letters(pcm);
     const longer = new Int16Array(lead + pcm.length);
-    longer.set(pcm.subarray(pcm.length - lead));
     longer.set(pcm, lead);
     const { frames, logProbs } = await letters(longer);
-    return { frames: frames - START_LEAD_FRAMES, logProbs: logProbs.slice(START_LEAD_FRAMES * CTC_VOCAB_SIZE) };
+    return { frames: Math.max(0, frames - START_LEAD_FRAMES), logProbs: logProbs.slice(START_LEAD_FRAMES * CTC_VOCAB_SIZE) };
   };
 }
 

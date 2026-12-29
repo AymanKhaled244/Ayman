@@ -5,8 +5,8 @@ import withoutMistakes from '../__tests__/recordings/luqman-1-11-richtig.json';
 import { FRAME_SAMPLES, msToSamples } from '@/speech/pcm';
 
 import { decodeFrames } from '../fixtureCodec';
-import type { Letters } from '../recognize';
-import { CTC_VOCAB_SIZE, SAMPLES_PER_FRAME } from '../vocab';
+import { START_LEAD_FRAMES, type Letters } from '../recognize';
+import { CTC_BLANK, CTC_VOCAB_SIZE, SAMPLES_PER_FRAME } from '../vocab';
 
 export interface Recording {
   surah: number;
@@ -44,6 +44,19 @@ const CHAIN_LEAD = 3200;
 
 /** Nummer des 20-ms-Rahmens, der bei `at` beginnt (ohne Pausen gezählt); Aufbau siehe `play`. */
 export const frameNumber = (samples: Int16Array, at: number): number => samples[at] - samples[at + 2] + 200 * (samples[at + 1] - samples[at + 2]);
+
+/** Ein nachgestelltes Modell, das die Stille vor dem Aufnahme-Anfang (`START_LEAD_FRAMES`) als nichts hört. */
+export function afterLead(letters: Letters): Letters {
+  const lead = START_LEAD_FRAMES * SAMPLES_PER_FRAME;
+  return async (pcm) => {
+    if (pcm.length <= lead || pcm.subarray(0, lead).some((v) => v !== 0)) return letters(pcm);
+    const { frames, logProbs } = await letters(pcm.subarray(lead));
+    const out = new Float32Array((START_LEAD_FRAMES + frames) * CTC_VOCAB_SIZE).fill(-20);
+    for (let t = 0; t < START_LEAD_FRAMES; t++) out[t * CTC_VOCAB_SIZE + CTC_BLANK] = 0;
+    out.set(logProbs, START_LEAD_FRAMES * CTC_VOCAB_SIZE);
+    return { frames: START_LEAD_FRAMES + frames, logProbs: out };
+  };
+}
 
 /**
  * Den Ton gibt es nicht im Repo. Ersatz: gleich lange Stücke mit Pausen dazwischen, in denen jeder
@@ -94,5 +107,5 @@ export function play(recording: Recording): { samples: Int16Array; letters: Lett
     if (heard === undefined) throw new Error(`Ausschnitt ${from}-${from + pcm.length} fehlt: mit record-fixture.mjs neu aufnehmen`);
     return readFrames(heard);
   };
-  return { samples, letters };
+  return { samples, letters: afterLead(letters) };
 }
