@@ -27,7 +27,8 @@
 - ✅ Übersprungener Vers wird beim Rezitieren gemeldet (Ton und Text „Vers 3 ausgelassen“), meist nach etwa 4 Sekunden; vorher oft gar nicht. Messung in `HANDOVER.md`, Abschnitt 5
 - ✅ Aymans Test am iPhone (Al-Ikhlas, 29.12.): richtig gelesen → alles grün, zwei ausgelassene Wörter → gefunden, Auswertung in 1 Sekunde. „yūlid“ statt „yūlad“ wurde übersehen und wird jetzt gefunden
 - ✅ Nur noch eine Bewertung: immer streng, keine Auswahl mehr. Bei Laien bekommen rund 5 von 100 richtigen Wörtern einen blauen Hinweis, rot 1 von 100
-- ✅ 449 automatische Tests grün, darunter Aymans Aufnahmen (ohne Ton)
+- ✅ Drei Sprachmodelle zusammen (226 MB): 233 statt 170 von 288 eingesetzten Fehlern bei unbekannten Stimmen gefunden, gleich wenige Fehlalarme. Dafür darf die App nie Werbung zeigen
+- ✅ 479 automatische Tests grün, darunter Aymans Aufnahmen (ohne Ton)
 - 📄 Für einen neuen Chat: `HANDOVER.md`
 
 ## Entscheidungen von Ayman
@@ -38,7 +39,6 @@
 - Neu gewünscht: Wort antippen → richtige Aussprache hören (wie quran.com), Rezitationen großer Scheichs anhören, dabei Wort für Wort mitlesen.
 
 ## Was Ayman tun muss
-0. **Entscheiden:** besseres Aussprache-Modell „Muaalem“ einbauen? Dann darf die App nie Werbung zeigen (`HANDOVER.md`, Abschnitt 5)
 1. ~~Design~~ ✅ B  2. ~~Fehler-Ton~~ ✅ 1
 3. ~~Hugging-Face-Konto~~ ✅ (KoranApp)
 4. ~~Expo-Konto~~ ✅

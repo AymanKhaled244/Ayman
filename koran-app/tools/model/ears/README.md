@@ -1,4 +1,4 @@
-# Zwei Aussprache-Modelle hören mit (29.12.2026, in Arbeit)
+# Zwei Aussprache-Modelle hören mit (29.12.2026)
 
 Ziel: kleine Lautfehler finden, die das Buchstaben-Modell aus dem Gedächtnis „verbessert“.
 
@@ -7,21 +7,35 @@ Ziel: kleine Lautfehler finden, die das Buchstaben-Modell aus dem Gedächtnis �
 | Tilawa v6 (stream) | 25 MB int8 | MIT | `Abdelkareem/tilawa-v6-litert` |
 | Tajweed-v2 | 23 MB int8 | Apache-2.0 laut Karte, aber von Muaalem v3_2 abgeleitet (QML 1.1: keine Werbung) | `Hisnlabs/tajweed-v2` |
 
-Test: Lautfehler, aus Silben desselben Rezitators eingesetzt; sauber, 1,5-fach, Handy-Klang. „Neu“ = sechs andere Rezitatoren und acht andere
-Suren, nicht zum Einstellen benutzt (174 Fehler, 1.281 richtige Wörter). Grenze jeweils so, dass 10 % der Wörter von 61 richtig gelesenen
-Laien-Clips markiert werden.
+Ablauf: Das Buchstaben-Modell findet die Wörter wie bisher. Danach hören Tilawa und Tajweed-v2 die ganze Aufnahme einmal. `ears.ts` rechnet je
+möglichem Fehler, um wie viel besser der falsche Laut passt; `verdict.ts` addiert die drei Meinungen gewichtet. Über `LIMIT` gibt es einen Hinweis.
+Verschluckte Vokale zählen nur, wenn beide Aussprache-Modelle deutlich dafür sind.
 
-| Zusammen | alter Test (360) | neu (174) | falsch, Profis neu |
+## Ergebnis der ganzen App-Kette
+
+Lautfehler, aus Silben desselben Rezitators eingesetzt; sauber, 1,5-fach, Handy-Klang. Gewichte aus „alt“ und 61 Laien-Clips (geprüft jeweils ohne den
+getesteten Rezitator). „Neu“ = sechs andere Rezitatoren, acht andere Suren, nie zum Einstellen benutzt.
+
+| | bisher gefunden | jetzt gefunden | falsch markiert bisher → jetzt |
 |---|---|---|---|
-| nur Buchstaben-Modell | 141 | 113 | 11 |
-| + Muaalem klein (120 MB) + beide | 281 | 156 | 7 |
-| **+ Tilawa + Tajweed-v2** | **282** | **157** | **7** |
-| + Tilawa allein | 248 | 153 | 6 |
+| alt (8 Profis, 1/109/112–114) | 128 von 360 | **254 von 360** | 4 → 5 von 1.801 |
+| neu | 170 von 288 | **233 von 288** | 20 → 21 von 2.138 |
+| – davon Vokal / Endung / Buchstabe (neu) | 105/162 · 31/56 · 34/70 | 136/162 · 50/56 · 47/70 | |
 
-Das große Muaalem v3_2 (2,4 GB) war auf dem alten Test nicht besser als die kleinen Modelle.
+## Modellsuche
 
-**Vorbehalte:** Fehler sind geschnitten, nicht echt. Die Laien-Clips (RetaSy) gehören laut Karte zu den Trainingsdaten von Tajweed-v2, die Profis
-zu denen aller Modelle. Fehlalarme bei Laien sind also eher zu gut gemessen; Prüfung mit neuen Laien-Aufnahmen steht aus.
+Sieben Modelle am alten Test verglichen (eigene Bewertung, nur untereinander vergleichbar): Tajweed-v2 und Tilawa v6 fanden am meisten, das kleine Muaalem und
+align-v2 brachten danach nichts mehr, zwei Modelle mit 2,4 GB (Muaalem v3.2, Haitam03) waren schlechter. 28 der 360 Fehler überhört jedes Modell; 5 bis 19
+davon sind wahrscheinlich schlecht geschnitten. Helles gegen dunkles a (tafkhim) erkennt Tajweed-v2 nicht zuverlässig (36 % bei 5 % Fehlalarm).
 
-Code: `src/recitation/acoustic/ctc.ts`, `ears.ts` (gleiche Werte wie die Python-Fassung), Lautschrift `src/quran/data/phonemes.json`
-(`make-phonemes.py`). Noch nicht mit der App verbunden.
+## Vorbehalte
+
+- Eingesetzte Fehler sind keine echten Fehler. Echte Laien-Fehler fehlen weiter.
+- Alle Modelle haben die Profis im Training gehört, Tajweed-v2 auch die Laien-Quelle (RetaSy): Fehlalarme bei Laien sind eher zu gut gemessen.
+- 112:3 in Aymans Aufnahme: „yulid“ hören alle drei. „yūlid“ hört nur das Buchstaben-Modell, die anderen beiden hören „yūlad“; ungeklärt, was gesagt wurde.
+- Auf keinem Handy gemessen. Tilawa liefert je nach Zahl der Kerne leicht andere Werte.
+
+## Werkzeuge
+
+`make-phonemes.py` (Lautschrift), `splice.mjs` (Fehler einsetzen), `measure.mjs` (ganze Kette messen), `fit-weights.py` (Gewichte). Pfade darin anpassen.
+Die umgewandelten Modelle samt Lizenzen: huggingface.co/KoranApp/koran-app-models.

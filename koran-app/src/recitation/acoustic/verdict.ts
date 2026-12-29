@@ -160,10 +160,10 @@ export const letterValue = ({ alone, whole }: LetterOpinion): number => (alone ?
 
 /** Gewichte für [Buchstaben-Modell, Tilawa, Tajweed-v2] und Grundwert, je Art; Summe über `LIMIT` = Hinweis. */
 export const WEIGHTS: Record<SoundSlip['kind'], { weights: readonly [number, number, number]; base: number }> = {
-  vowel: { weights: [-0.18, 1.01, 1.21], base: 0.43 },
-  letter: { weights: [1.24, 1.01, 0.7], base: -0.83 },
+  vowel: { weights: [0.11, 1.03, 1.18], base: 0.97 },
+  letter: { weights: [1.49, 0.9, 0.69], base: -0.52 },
   // Dafür gab es keine eingesetzten Fehler: Es zählt nur, wo beide Aussprache-Modelle deutlich dafür sind.
-  lost: { weights: [0, 1.01, 1.21], base: -2 },
+  lost: { weights: [0, 1.03, 1.18], base: -2 },
 };
 export const LIMIT = 0;
 const CLAMP = 12;
