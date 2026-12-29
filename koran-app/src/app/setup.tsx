@@ -7,6 +7,7 @@ import { Icon, type IconName } from '@/components/Icon';
 import { modelSizeText } from '@/components/ModelGate';
 import { ProgressBar } from '@/components/ProgressBar';
 import { ScreenContainer } from '@/components/ScreenContainer';
+import { TeacherNotice } from '@/components/TeacherNotice';
 import { cancelDownload, isSpeechSupported, unsupportedReason, useModelState } from '@/speech';
 import { formatPercent } from '@/state/format';
 import { useTheme } from '@/theme';
@@ -15,9 +16,16 @@ export default function SetupScreen() {
   const t = useTheme();
   const router = useRouter();
   const { state, startDownload } = useModelState();
-  const size = modelSizeText();
+  const rest = state.kind === 'missing' ? state.bytes : undefined;
+  const size = modelSizeText(rest);
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const supported = isSpeechSupported() && state.kind !== 'unsupported';
+  const intro = state.kind !== 'ready' && state.kind !== 'downloading' && state.kind !== 'error';
+  const notice = supported ? (
+    <Card>
+      <TeacherNotice />
+    </Card>
+  ) : null;
 
   return (
     <ScreenContainer>
@@ -31,24 +39,29 @@ export default function SetupScreen() {
         <Text style={[t.type.body, styles.center, { color: t.colors.inkMuted }]}>
           {state.kind === 'ready'
             ? 'Die App kann dir jetzt beim Rezitieren zuhören – auch ohne Internet.'
-            : `Damit die App dir beim Rezitieren zuhören kann, lädt sie einmalig die Spracherkennung${size ? ` (${size})` : ''}.`}
+            : rest
+              ? `Ein Teil der Spracherkennung ist schon da. Es fehlen noch ${size}.`
+              : `Damit die App dir beim Rezitieren zuhören kann, lädt sie einmalig die Spracherkennung${size ? ` (${size})` : ''}.`}
         </Text>
       </View>
 
       {/* Beim Laden und bei Fehlern weg, damit Fortschritt und Meldung ohne Scrollen zu sehen sind. */}
-      {state.kind !== 'ready' && state.kind !== 'downloading' && state.kind !== 'error' ? (
+      {intro ? (
         <Card>
           <View style={{ gap: t.space.md }}>
             <Point icon="book" text="Die Spracherkennung bleibt auf deinem Handy. Üben geht danach ohne Internet. Nur zum Anhören der Rezitationen brauchst du Internet." />
             <Point icon="privacy" text="Deine Aufnahmen verlassen nie das Handy." />
             <Point
               icon="ear"
-              text="Die App prüft Wörter und kurze Vokale, nicht Dehnung und Tadschwid. Sie kann sich irren und ersetzt keinen Lehrer."
+              text="Die App prüft Wörter und kurze Vokale, nicht Dehnung und Tadschwid."
             />
             <Point icon="download" text={`Am besten im WLAN laden${size ? ` – es sind ${size}` : ''}.`} />
           </View>
         </Card>
       ) : null}
+
+      {/* Pflicht-Hinweis: vor dem Laden über dem Knopf, sonst darunter. */}
+      {intro ? notice : null}
 
       {!supported ? (
         <Card>
@@ -91,6 +104,8 @@ export default function SetupScreen() {
           />
         )}
       </View>
+
+      {intro ? null : notice}
     </ScreenContainer>
   );
 }

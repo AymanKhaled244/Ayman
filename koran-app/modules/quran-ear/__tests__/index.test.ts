@@ -19,6 +19,8 @@ test('ohne natives Modul: nichts stürzt ab, Laden und Aufnehmen melden einen Fe
   await ear.stopRecording();
   await expect(ear.loadModel('/x')).rejects.toThrow('nicht verfügbar');
   await expect(ear.letters(new Int16Array(1))).rejects.toThrow('nicht verfügbar');
+  await expect(ear.loadEar('tilawa', '/x')).rejects.toThrow('nicht verfügbar');
+  await expect(ear.runEar('tilawa', new Float32Array(80), 1)).rejects.toThrow('nicht verfügbar');
   await expect(ear.startRecording('/x')).rejects.toThrow('nicht verfügbar');
 });
 
@@ -40,4 +42,31 @@ test('Pfad aus file://-URI, Fehlermeldung ohne technischen Vorspann', async () =
   const ear = load({ loadModel });
   await expect(ear.loadModel('file:///a%20b/m.onnx')).rejects.toThrow(/^Die Modell-Datei fehlt\.$/);
   expect(loadModel).toHaveBeenCalledWith('/a b/m.onnx');
+});
+
+test('runEar: Form, Ein- und Ausgang je Modell; Rahmen und Klassen stehen vor den Werten', async () => {
+  const out = new Uint8Array(8 + 6 * 4);
+  new Int32Array(out.buffer, 0, 2).set([2, 3]);
+  new Float32Array(out.buffer, 8).set([-1, -2, -3, -4, -5, -6]);
+  const runEar = jest.fn(async (..._args: unknown[]) => out.buffer);
+  const loadEar = jest.fn(async () => undefined);
+  const ear = load({ loadEar, runEar });
+
+  await ear.loadEar('tajweed', 'file:///a%20b/e.onnx');
+  expect(loadEar).toHaveBeenCalledWith('tajweed', '/a b/e.onnx');
+
+  // Nur der Ausschnitt wird übergeben, nicht der ganze Puffer dahinter.
+  const features = new Float32Array(3 * 80).fill(1).subarray(80);
+  expect(await ear.runEar('tilawa', features, 2)).toEqual({ frames: 2, classes: 3, logProbs: Float32Array.of(-1, -2, -3, -4, -5, -6) });
+  expect(runEar.mock.calls[0].slice(2)).toEqual([[2, 80], 'fbank_all', 'log_probs', null]);
+  expect(runEar.mock.calls[0][1]).toHaveLength(2 * 80 * 4);
+
+  await ear.runEar('tajweed', features, 2);
+  expect(runEar.mock.calls[1].slice(2)).toEqual([[1, 80, 2], 'mel', 'logprobs', 'riwaya']);
+});
+
+test('ältere installierte Version ohne Aussprache-Modelle: verständlicher Fehler statt Absturz', async () => {
+  const ear = load({});
+  await expect(ear.loadEar('tilawa', '/x')).rejects.toThrow('noch nicht');
+  await expect(ear.runEar('tilawa', new Float32Array(80), 1)).rejects.toThrow('noch nicht');
 });

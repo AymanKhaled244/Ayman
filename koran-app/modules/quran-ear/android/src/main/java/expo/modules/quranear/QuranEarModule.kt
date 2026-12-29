@@ -10,11 +10,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-/** Buchstaben-Modell und Aufnahme. Zwei Warteschlangen, damit ein langer Modell-Lauf nie die Aufnahme aufhält. */
+/** Buchstaben-Modell, weitere Modelle und Aufnahme. Zwei Warteschlangen, damit ein langer Modell-Lauf nie die Aufnahme aufhält. */
 class QuranEarModule : Module() {
   private val modelQueue = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
   private val recorderQueue = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
   private val model = LetterModel()
+  private val ears = EarModels()
   private val recorder = WavRecorder()
 
   override fun definition() = ModuleDefinition {
@@ -26,6 +27,7 @@ class QuranEarModule : Module() {
 
     AsyncFunction("releaseModel") {
       model.release()
+      ears.release()
     }.runOnQueue(modelQueue)
 
     // Expo kopiert das Uint8Array schon auf dem JS-Thread in das ByteArray.
@@ -33,6 +35,14 @@ class QuranEarModule : Module() {
       val samples = ShortArray(pcm.size / 2)
       ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(samples)
       ArrayBuffer(model.letters(samples))
+    }.runOnQueue(modelQueue)
+
+    AsyncFunction("loadEar") { name: String, path: String ->
+      ears.load(name, path)
+    }.runOnQueue(modelQueue)
+
+    AsyncFunction("runEar") { name: String, features: ByteArray, shape: IntArray, input: String, output: String, zeroInput: String? ->
+      ArrayBuffer(ears.run(name, features, shape, input, output, zeroInput))
     }.runOnQueue(modelQueue)
 
     AsyncFunction("startRecording") { path: String ->
@@ -53,7 +63,10 @@ class QuranEarModule : Module() {
 
     // Hinten anstellen: Ein laufender Modell-Lauf endet, bevor das Modell freigegeben wird.
     OnDestroy {
-      modelQueue.launch { model.release() }
+      modelQueue.launch {
+        model.release()
+        ears.release()
+      }
       recorderQueue.launch { recorder.stop() }
     }
   }

@@ -1,5 +1,5 @@
 /**
- * Lokales Expo-Modul: Buchstaben-Modell (Mel-Merkmale + ONNX) und Aufnahme, beides nativ im Hintergrund.
+ * Lokales Expo-Modul: Buchstaben-Modell (Mel-Merkmale + ONNX), zwei Aussprache-Modelle und Aufnahme, alles nativ im Hintergrund.
  * In Expo Go, im Web und in Jest fehlt das native Modul → isAvailable() ist false.
  */
 import { requireOptionalNativeModule } from 'expo';
@@ -7,6 +7,15 @@ import { requireOptionalNativeModule } from 'expo';
 export interface Letters {
   frames: number;
   /** [frames * 63], Log-Wahrscheinlichkeiten */
+  logProbs: Float32Array;
+}
+
+export type EarName = 'tilawa' | 'tajweed';
+
+export interface EarOutput {
+  frames: number;
+  classes: number;
+  /** [frames * classes] */
   logProbs: Float32Array;
 }
 
@@ -22,6 +31,17 @@ interface QuranEarNative {
   releaseModel(): Promise<void>;
   /** Int16-Bytes → Float32-Bytes (die Länge ergibt die Rahmenzahl) */
   letters(pcm: Uint8Array): Promise<ArrayBuffer>;
+  // fehlen in älteren installierten Versionen
+  loadEar?(name: string, path: string): Promise<void>;
+  /** Float32-Bytes → int32 Rahmen, int32 Klassen, Float32-Bytes */
+  runEar?(
+    name: string,
+    features: Uint8Array,
+    shape: number[],
+    input: string,
+    output: string,
+    zeroInput: string | null,
+  ): Promise<ArrayBuffer>;
   // nur Android
   startRecording?(path: string): Promise<void>;
   stopRecording?(): Promise<void>;
@@ -29,6 +49,12 @@ interface QuranEarNative {
 }
 
 const LETTERS = 63;
+const MELS = 80;
+/** Ein- und Ausgang der Aussprache-Modelle. `zeroInput` bekommt immer 0 (riwaya 0 = Hafs). */
+const EARS: Record<EarName, { input: string; output: string; zeroInput: string | null; shape: (frames: number) => number[] }> = {
+  tilawa: { input: 'fbank_all', output: 'log_probs', zeroInput: null, shape: (frames) => [frames, MELS] },
+  tajweed: { input: 'mel', output: 'logprobs', zeroInput: 'riwaya', shape: (frames) => [1, MELS, frames] },
+};
 const native = requireOptionalNativeModule<QuranEarNative>('QuranEar');
 
 function module(): QuranEarNative {
@@ -59,6 +85,7 @@ export async function loadModel(uriOrPath: string): Promise<void> {
   await readable(module().loadModel(toPath(uriOrPath)));
 }
 
+/** Gibt das Buchstaben-Modell und die Aussprache-Modelle frei. */
 export async function releaseModel(): Promise<void> {
   await native?.releaseModel();
 }
@@ -68,6 +95,24 @@ export async function letters(pcm: Int16Array): Promise<Letters> {
   const bytes = new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength);
   const logProbs = new Float32Array(await readable(module().letters(bytes)));
   return { frames: logProbs.length / LETTERS, logProbs };
+}
+
+/** Lädt ein Aussprache-Modell. Mehrfachaufruf mit gleichem Pfad ist gratis. Wirft bei Fehler. */
+export async function loadEar(name: EarName, uriOrPath: string): Promise<void> {
+  const { loadEar: load } = module();
+  if (!load) throw new Error('Diese App-Version kennt die Aussprache-Modelle noch nicht.');
+  await readable(load(name, toPath(uriOrPath)));
+}
+
+/** Rechnet ein geladenes Aussprache-Modell; `features` wie in `earFeatures.ts`: Tilawa [frames][80], Tajweed [80][frames]. */
+export async function runEar(name: EarName, features: Float32Array, frames: number): Promise<EarOutput> {
+  const { runEar: run } = module();
+  if (!run) throw new Error('Diese App-Version kennt die Aussprache-Modelle noch nicht.');
+  const { input, output, zeroInput, shape } = EARS[name];
+  const bytes = new Uint8Array(features.buffer, features.byteOffset, features.byteLength);
+  const out = await readable(run(name, bytes, shape(frames), input, output, zeroInput));
+  const [outFrames, classes] = new Int32Array(out, 0, 2);
+  return { frames: outFrames, classes, logProbs: new Float32Array(out, 8) };
 }
 
 /** Nur Android: nimmt fortlaufend in eine WAV-Datei auf (16 kHz mono 16 bit), die dabei schon lesbar ist. */

@@ -19,9 +19,10 @@ Diese App nutzt Inhalte und Werkzeuge anderer. Danke an alle, die sie frei zur V
 
 ## Spracherkennung
 
-Die App lädt das Modell beim ersten Einrichten einmalig herunter. Verwendet wird die
-verkleinerte (int8-)Fassung von mrmuminov, unverändert. Geladen wird sie aus der eigenen Kopie
-<https://huggingface.co/KoranApp/koran-app-models> (`quran-letters-int8-v1.onnx`).
+Die App lädt drei Modelle beim ersten Einrichten einmalig herunter, alle aus der eigenen Kopie
+<https://huggingface.co/KoranApp/koran-app-models>.
+
+**Buchstaben-Modell** (`quran-letters-int8-v1.onnx`): die verkleinerte (int8-)Fassung von mrmuminov, unverändert.
 
 - **quran-fastconformer-ctc-ar** von mrmuminov – <https://huggingface.co/mrmuminov/quran-fastconformer-ctc-ar>
   - Lizenz: Creative Commons Namensnennung 4.0 (CC BY 4.0)
@@ -33,6 +34,23 @@ verkleinerte (int8-)Fassung von mrmuminov, unverändert. Geladen wird sie aus de
   - Lizenz: MIT
 
 CC BY 4.0: <https://creativecommons.org/licenses/by/4.0/>
+
+**Aussprache-Modelle** (für diese App geändert; Lizenztexte liegen bei den Modellen):
+
+- **Tilawa v6** von yazinsai – <https://github.com/yazinsai/tilawa>
+  - Lizenz: MIT
+  - Datei `ears-tilawa-int8-v1.onnx`; geändert: hört die ganze Aufnahme in einem Aufruf
+- **HisnLabs Tajweed v2** – <https://huggingface.co/Hisnlabs/tajweed-v2>
+  - Lizenz: Apache License 2.0; gelernt von **Muaalem v3.2** (obadx), deshalb gilt auch die
+    [Quran Muaalem License 1.1](https://huggingface.co/obadx/muaalem-model-v3_2/blob/main/LICENSE)
+  - Datei `ears-tajweed-int8-v1.onnx`; geändert: neu nach ONNX exportiert und auf int8 gerundet
+- **quran-transcript** von obadx (Lautschrift des Korans) – <https://github.com/obadx/quran-transcript>, MIT
+
+Pflicht-Hinweis laut Quran Muaalem License 1.1, Abschnitt 2.1 (in der App beim Einrichten und unter „Über die App“):
+
+> Dieser Koranlehrer ist ein Modell künstlicher Intelligenz, das Fehler machen kann. Er dient ausschließlich als Unterstützung und darf nicht als verlässlich angesehen werden. Er ersetzt keinen fachkundigen, autorisierten Lehrer, denn der Koran wird ausschließlich durch mündliche Überlieferung (Mushafahah) weitergegeben.
+>
+> هذا المعلّم القرآني نموذج ذكاء اصطناعي قد يخطئ؛ فهو للإعانة فقط ولا يُعتمد عليه، وليس بديلاً عن معلّمٍ مُتقِنٍ مُجاز؛ لأنّ القرآن لا يُؤخذ إلا بالمشافهة.
 
 ## Rezitationen und Wort-Aussprache
 

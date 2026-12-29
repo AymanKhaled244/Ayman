@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { MODEL, isSpeechSupported, unsupportedReason, useModelState } from '@/speech';
+import { MODELS, isSpeechSupported, totalBytes, unsupportedReason, useModelState } from '@/speech';
 import { bytesToMegabytes, formatPercent } from '@/state/format';
 import { useTheme } from '@/theme';
 import { Button } from './Button';
@@ -18,8 +18,9 @@ interface ModelGateProps {
   onUseWithoutSpeech?: () => void;
 }
 
-export function modelSizeText(): string {
-  const mb = bytesToMegabytes(MODEL.sizeBytes);
+/** Größe des Downloads; `bytes`, wenn nur noch ein Teil fehlt. */
+export function modelSizeText(bytes = totalBytes(MODELS)): string {
+  const mb = bytesToMegabytes(bytes);
   return mb ? `ca. ${mb} MB` : '';
 }
 
@@ -43,12 +44,12 @@ export function ModelGate({ children, unsupportedFallback, onUseWithoutSpeech }:
     case 'ready':
       return <>{children(state.path)}</>;
     case 'missing': {
-      const size = modelSizeText();
+      const size = modelSizeText(state.bytes);
       return (
         <GateMessage
           icon="download"
-          title="Einmalig Spracherkennung laden"
-          text={`${size ? `${size}, ` : ''}danach ohne Internet. Deine Aufnahmen bleiben auf dem Handy.`}>
+          title={state.bytes ? 'Spracherkennung vervollständigen' : 'Einmalig Spracherkennung laden'}
+          text={`${size ? `${state.bytes ? 'Es fehlen noch ' : ''}${size}, ` : ''}danach ohne Internet. Deine Aufnahmen bleiben auf dem Handy.`}>
           <Button
             label="Jetzt laden"
             icon="download"
@@ -70,7 +71,15 @@ export function ModelGate({ children, unsupportedFallback, onUseWithoutSpeech }:
     case 'error':
       return (
         <GateMessage icon="warning" title="Laden hat nicht geklappt" text={state.message} tone="warning">
-          <Button label="Nochmal versuchen" icon="retry" onPress={startDownload} />
+          <Button
+            label="Nochmal versuchen"
+            icon="retry"
+            onPress={() => {
+              // Über die Einrichtung, damit der Pflicht-Hinweis immer vor der ersten Nutzung zu sehen war.
+              router.push('/setup');
+              startDownload();
+            }}
+          />
         </GateMessage>
       );
     default:

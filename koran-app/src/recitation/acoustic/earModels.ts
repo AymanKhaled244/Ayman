@@ -25,7 +25,7 @@ const framesOf = (samples: number): number => samples / (PCM_SAMPLE_RATE / 1000)
 export function createEars(run: { tilawa: RunEar; tajweed: RunEar }): Ears {
   return {
     async tilawa(pcm) {
-      const out = await run.tilawa(kaldiFbank(pcm, TILAWA_LEAD, TILAWA_TAIL));
+      const out = await run.tilawa(await kaldiFbank(pcm, TILAWA_LEAD, TILAWA_TAIL));
       return { ...out, frameMs: 40, startMs: (-TILAWA_LEAD * 1000) / PCM_SAMPLE_RATE };
     },
     async tajweed(pcm) {
@@ -33,7 +33,7 @@ export function createEars(run: { tilawa: RunEar; tajweed: RunEar }): Ears {
       let classes = 1;
       for (let from = 0; ; from += WINDOW - OVERLAP) {
         const last = from + WINDOW >= pcm.length;
-        const out = await run.tajweed(whisperMel(pcm, from, Math.min(pcm.length, from + WINDOW), TAJWEED_PAD));
+        const out = await run.tajweed(await whisperMel(pcm, from, Math.min(pcm.length, from + WINDOW), TAJWEED_PAD));
         classes = out.classes;
         const pad = framesOf(TAJWEED_PAD);
         const first = Math.min(out.frames - pad, pad + (from > 0 ? framesOf(OVERLAP / 2) : 0));

@@ -1,5 +1,5 @@
 /**
- * Reine Entscheidungslogik rund um die Modelldatei – ohne native Module,
+ * Reine Entscheidungslogik rund um die Modelldateien – ohne native Module,
  * damit sie in Jest ohne Mocks testbar ist. `model.ts` sammelt die Fakten
  * (Datei vorhanden? wie groß?) und führt aus, was hier entschieden wird.
  */
@@ -17,19 +17,17 @@ export interface FileProbe {
   size: number | null;
 }
 
-/** Alles, was `decideModelState` über den Ordner `models/` wissen muss. */
+/** Alles, was `decideModelFile` über eine Modelldatei wissen muss. */
 export interface ModelFilesProbe {
   /** Das fertige Modell (`models/<fileName>`) */
   final: FileProbe;
   /** Die temporäre Download-Datei (`models/<fileName>.download`) */
   temp: FileProbe;
-  /** Weitere Dateien im Ordner `models/` (z. B. alte Modellversionen) */
-  strayUris?: string[];
 }
 
-export interface ModelDecision {
-  /** Zustand, der angezeigt werden soll (falls `verifyTemp` false ist, endgültig) */
-  state: ModelState;
+export interface FileDecision {
+  /** Die fertige Datei ist da. */
+  ready: boolean;
   /** Diese Dateien sollen gelöscht werden (unvollständig, falsch, veraltet) */
   deleteUris: string[];
   /**
@@ -75,30 +73,24 @@ export function tempFileName(model: Pick<ModelSpec, 'fileName'>): string {
 }
 
 /**
- * Entscheidet anhand der Dateien, in welchem Zustand das Modell ist.
+ * Entscheidet anhand der Dateien, ob ein Modell fertig ist.
  * Wird NICHT aufgerufen, während ein Download läuft (dann gilt `downloading`).
  *
  * Regeln:
- * - Modell nicht veröffentlicht (URL "TODO…") → `error`, nichts löschen.
- * - Fertige Datei mit exakt `sizeBytes` → `ready`; Reste (temp, alte Versionen) löschen.
- * - Fertige Datei mit falscher Größe → löschen, `missing` (neu laden).
+ * - Fertige Datei mit exakt `sizeBytes` → `ready`; Rest (temp) löschen.
+ * - Fertige Datei mit falscher Größe → löschen (neu laden).
  * - Keine fertige Datei, temp mit exakt `sizeBytes` → `verifyTemp` (Hash prüfen, umbenennen).
- * - Keine fertige Datei, temp mit falscher Größe → temp löschen, `missing`.
- * - Nichts da → `missing`.
+ * - Keine fertige Datei, temp mit falscher Größe → temp löschen.
  * Eine halbe Datei gilt also nie als fertig.
  */
-export function decideModelState(probe: ModelFilesProbe, model: ModelSpec): ModelDecision {
-  if (!isModelPublished(model)) {
-    return { state: { kind: 'error', message: MESSAGES.notPublished }, deleteUris: [], verifyTemp: false };
-  }
-
-  const deleteUris: string[] = [...(probe.strayUris ?? [])];
+export function decideModelFile(probe: ModelFilesProbe, model: Pick<ModelSpec, 'sizeBytes'>): FileDecision {
+  const deleteUris: string[] = [];
   const finalOk = probe.final.exists && probe.final.size === model.sizeBytes;
   const tempComplete = probe.temp.exists && probe.temp.size === model.sizeBytes;
 
   if (finalOk) {
     if (probe.temp.exists) deleteUris.push(probe.temp.uri);
-    return { state: { kind: 'ready', path: probe.final.uri }, deleteUris, verifyTemp: false };
+    return { ready: true, deleteUris, verifyTemp: false };
   }
 
   if (probe.final.exists) {
@@ -107,13 +99,26 @@ export function decideModelState(probe: ModelFilesProbe, model: ModelSpec): Mode
   }
 
   if (tempComplete) {
-    return { state: { kind: 'missing' }, deleteUris, verifyTemp: true };
+    return { ready: false, deleteUris, verifyTemp: true };
   }
 
   if (probe.temp.exists) {
     deleteUris.push(probe.temp.uri);
   }
-  return { state: { kind: 'missing' }, deleteUris, verifyTemp: false };
+  return { ready: false, deleteUris, verifyTemp: false };
+}
+
+export function totalBytes(models: readonly Pick<ModelSpec, 'sizeBytes'>[]): number {
+  return models.reduce((sum, model) => sum + model.sizeBytes, 0);
+}
+
+/**
+ * Zustand des ganzen Satzes: fertig nur, wenn keine Datei mehr fehlt.
+ * `bytes` steht nur dabei, wenn ein Teil schon da ist (Update oder abgebrochener Download).
+ */
+export function modelSetState(missing: readonly ModelSpec[], all: readonly ModelSpec[], path: string): ModelState {
+  if (missing.length === 0) return { kind: 'ready', path };
+  return missing.length === all.length ? { kind: 'missing' } : { kind: 'missing', bytes: totalBytes(missing) };
 }
 
 export type VerifyResult = { ok: true } | { ok: false; message: string };
@@ -136,14 +141,14 @@ export function verifyDownloadedFile(
   return { ok: true };
 }
 
-/** Fortschritt 0..1 aus Download-Bytes. `totalBytes` ist -1, wenn der Server keine Länge sendet. */
-export function downloadProgress(bytesWritten: number, totalBytes: number, expectedBytes: number): number {
-  const total = totalBytes > 0 ? totalBytes : expectedBytes;
+/** Fortschritt 0..1 aus Download-Bytes. `serverBytes` ist -1, wenn der Server keine Länge sendet. */
+export function downloadProgress(bytesWritten: number, serverBytes: number, expectedBytes: number): number {
+  const total = serverBytes > 0 ? serverBytes : expectedBytes;
   if (!(total > 0) || !(bytesWritten > 0)) return 0;
   return Math.min(1, Math.max(0, bytesWritten / total));
 }
 
-/** Freier Speicher, der vor dem Download mindestens vorhanden sein muss (Modell + 10 % + 50 MB Puffer). */
-export function requiredFreeBytes(model: Pick<ModelSpec, 'sizeBytes'>): number {
-  return model.sizeBytes + Math.ceil(model.sizeBytes / 10) + 50 * 1024 * 1024;
+/** Freier Speicher, der vor dem Download mindestens vorhanden sein muss (Dateien + 10 % + 50 MB Puffer). */
+export function requiredFreeBytes(downloadBytes: number): number {
+  return downloadBytes + Math.ceil(downloadBytes / 10) + 50 * 1024 * 1024;
 }

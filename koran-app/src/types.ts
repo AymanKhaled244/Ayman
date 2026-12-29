@@ -62,12 +62,12 @@ export interface AlignmentResult {
   times?: (TimeSpan | null)[];
 }
 
-/** Zustand des Spracherkennungs-Modells auf dem Gerät. */
+/** Zustand der Spracherkennung (alle Modelle zusammen) auf dem Gerät. */
 export type ModelState =
   | { kind: 'unsupported'; reason: string } // z. B. Expo Go oder Web
-  | { kind: 'missing' }
+  | { kind: 'missing'; bytes?: number } // bytes: was noch fehlt, wenn ein Teil schon da ist
   | { kind: 'downloading'; progress: number } // 0..1
-  | { kind: 'ready'; path: string }
+  | { kind: 'ready'; path: string } // Buchstaben-Modell; die anderen liegen im selben Ordner
   | { kind: 'error'; message: string };
 
 export type ThemePreference = 'system' | 'light' | 'dark';

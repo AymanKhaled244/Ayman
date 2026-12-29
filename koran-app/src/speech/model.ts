@@ -1,11 +1,12 @@
 /**
- * Verwaltung der Modelldatei auf dem Gerät: Zustand, Download, Löschen.
+ * Verwaltung der Modelldateien auf dem Gerät: Zustand, Download, Löschen.
+ * Alle Dateien aus `MODELS` gelten als ein Satz: Fertig ist er erst, wenn jede da ist; geladen wird nur, was fehlt.
  *
- * Ablage: `<Dokumente>/models/<MODEL.fileName>`.
- * Download: `File.createDownloadTask` (expo-file-system, neue API, SDK 58) in die
+ * Ablage: `<Dokumente>/models/<fileName>`.
+ * Download, eine Datei nach der anderen: `File.createDownloadTask` (expo-file-system, neue API, SDK 58) in die
  * temporäre Datei `<fileName>.download` im selben Ordner. Danach wird geprüft:
- *   1. Größe === MODEL.sizeBytes
- *   2. SHA-256 === MODEL.sha256 (nativ gestreamt über `file.digest('SHA-256')`,
+ *   1. Größe === sizeBytes
+ *   2. SHA-256 === sha256 (nativ gestreamt über `file.digest('SHA-256')`,
  *      blockiert die Oberfläche nicht)
  * Erst dann wird die Datei auf den endgültigen Namen verschoben. Eine halbe oder
  * falsche Datei gilt dadurch nie als "fertig".
@@ -18,18 +19,20 @@ import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { DownloadTask, Directory as FSDirectory, File as FSFile } from 'expo-file-system';
 import type { ModelState } from '@/types';
 
-import { MODEL } from './modelConfig';
+import { MODEL, MODELS, type ModelSpec } from './modelConfig';
 import { releaseModel } from './letterModel';
 import {
-  decideModelState,
+  decideModelFile,
   downloadProgress,
   isModelPublished,
   MESSAGES,
+  modelSetState,
   requiredFreeBytes,
   tempFileName,
+  totalBytes,
   verifyDownloadedFile,
+  type FileDecision,
   type FileProbe,
-  type ModelFilesProbe,
 } from './modelLogic';
 import { excludeFromBackup } from '../../modules/recording-haptics';
 import { isSpeechSupported, unsupportedReason } from './support';
@@ -84,19 +87,21 @@ function subscribe(listener: Listener): () => void {
 const UNSUPPORTED = (): ModelState => ({ kind: 'unsupported', reason: unsupportedReason() });
 const NOT_PUBLISHED: ModelState = { kind: 'error', message: MESSAGES.notPublished };
 const MISSING: ModelState = { kind: 'missing' };
+const isPublished = (): boolean => MODELS.every(isModelPublished);
 
 // ---------------------------------------------------------------------------
 // Dateien
 // ---------------------------------------------------------------------------
 
-function modelPaths(): { dir: FSDirectory; final: FSFile; temp: FSFile } {
-  const { Directory, File, Paths } = fs();
-  const dir = new Directory(Paths.document, MODELS_DIR);
-  return {
-    dir,
-    final: new File(dir, MODEL.fileName),
-    temp: new File(dir, tempFileName(MODEL)),
-  };
+function modelDir(): FSDirectory {
+  const { Directory, Paths } = fs();
+  return new Directory(Paths.document, MODELS_DIR);
+}
+
+function modelPaths(model: ModelSpec): { final: FSFile; temp: FSFile } {
+  const { File } = fs();
+  const dir = modelDir();
+  return { final: new File(dir, model.fileName), temp: new File(dir, tempFileName(model)) };
 }
 
 function probeFile(file: FSFile): FileProbe {
@@ -108,21 +113,25 @@ function probeFile(file: FSFile): FileProbe {
   }
 }
 
-function probe(): ModelFilesProbe {
-  const { dir, final, temp } = modelPaths();
-  const strayUris: string[] = [];
+function decide(model: ModelSpec): FileDecision {
+  const { final, temp } = modelPaths(model);
+  return decideModelFile({ final: probeFile(final), temp: probeFile(temp) }, model);
+}
+
+/** Alles im Ordner, was zu keinem Modell gehört, z. B. alte Versionen. */
+function strayUris(): string[] {
+  const known = new Set(MODELS.flatMap((model) => [model.fileName, tempFileName(model)]));
   try {
-    if (dir.exists) {
-      for (const entry of dir.list()) {
-        if (entry.name !== MODEL.fileName && entry.name !== tempFileName(MODEL)) {
-          strayUris.push(entry.uri);
-        }
-      }
-    }
+    const dir = modelDir();
+    return dir.exists ? dir.list().filter((entry) => !known.has(entry.name)).map((entry) => entry.uri) : [];
   } catch {
     // Ordner nicht lesbar → keine Aufräumarbeiten
+    return [];
   }
-  return { final: probeFile(final), temp: probeFile(temp), strayUris };
+}
+
+function stateFor(missing: readonly ModelSpec[]): ModelState {
+  return modelSetState(missing, MODELS, modelPaths(MODEL).final.uri);
 }
 
 function safeDeleteFile(file: FSFile): void {
@@ -153,47 +162,58 @@ function deleteUris(uris: string[]): void {
 
 /**
  * Prüft die temporäre Datei (Größe + SHA-256) und verschiebt sie auf den
- * endgültigen Namen. Liefert `ready` oder einen Fehler; die temp-Datei wird bei
+ * endgültigen Namen. Liefert `null` oder die Fehlermeldung; die temp-Datei wird bei
  * jedem Fehler gelöscht.
  */
-async function verifyAndPromote(): Promise<ModelState> {
-  const { temp, final } = modelPaths();
+async function verifyAndPromote(model: ModelSpec): Promise<string | null> {
+  const { temp, final } = modelPaths(model);
   const size = probeFile(temp).size;
   let sha256: string | null = null;
-  if (size === MODEL.sizeBytes) {
+  if (size === model.sizeBytes) {
     try {
       sha256 = await temp.digest('SHA-256');
     } catch {
       sha256 = null;
     }
   }
-  const verdict = verifyDownloadedFile({ size, sha256 }, MODEL);
+  const verdict = verifyDownloadedFile({ size, sha256 }, model);
   if (!verdict.ok) {
     safeDeleteFile(temp);
-    return { kind: 'error', message: verdict.message };
+    return verdict.message;
   }
   try {
     safeDeleteFile(final);
     await temp.move(final, { overwrite: true });
   } catch {
     safeDeleteFile(temp);
-    return { kind: 'error', message: MESSAGES.storage };
+    return MESSAGES.storage;
   }
-  const check = probeFile(modelPaths().final);
-  if (!check.exists || check.size !== MODEL.sizeBytes) {
-    return { kind: 'error', message: MESSAGES.storage };
-  }
+  const check = probeFile(modelPaths(model).final);
+  if (!check.exists || check.size !== model.sizeBytes) return MESSAGES.storage;
   excludeFromBackup(check.uri);
-  return { kind: 'ready', path: check.uri };
+  return null;
+}
+
+/** Räumt auf, übernimmt fertig geladene Dateien (nach Hash-Prüfung) und liefert, was noch fehlt. */
+async function tidyUp(): Promise<ModelSpec[]> {
+  deleteUris(strayUris());
+  const missing: ModelSpec[] = [];
+  for (const model of MODELS) {
+    const decision = decide(model);
+    deleteUris(decision.deleteUris);
+    // Unbekannte Herkunft der temp-Datei → bei Fehler still neu anbieten.
+    if (!decision.ready && !(decision.verifyTemp && (await verifyAndPromote(model)) === null)) missing.push(model);
+  }
+  return missing;
 }
 
 /** Synchroner Blick auf den Zustand (nur Datei-Infos, keine Seiteneffekte). */
 function computeStateSync(): ModelState {
   if (!isSpeechSupported()) return UNSUPPORTED();
   if (inFlight && current) return current;
-  if (!isModelPublished(MODEL)) return NOT_PUBLISHED;
+  if (!isPublished()) return NOT_PUBLISHED;
   try {
-    return decideModelState(probe(), MODEL).state;
+    return stateFor(MODELS.filter((model) => !decide(model).ready));
   } catch {
     return MISSING;
   }
@@ -211,18 +231,14 @@ function computeStateSync(): ModelState {
 export function getModelState(): Promise<ModelState> {
   if (!isSpeechSupported()) return Promise.resolve(emit(UNSUPPORTED()));
   if (inFlight) return Promise.resolve(current ?? { kind: 'downloading', progress: 0 });
-  if (!isModelPublished(MODEL)) return Promise.resolve(emit(NOT_PUBLISHED));
+  if (!isPublished()) return Promise.resolve(emit(NOT_PUBLISHED));
   if (refreshing) return refreshing;
 
   refreshing = (async (): Promise<ModelState> => {
     try {
-      const decision = decideModelState(probe(), MODEL);
-      deleteUris(decision.deleteUris);
-      if (!decision.verifyTemp) return emit(decision.state);
-      const promoted = await verifyAndPromote();
-      if (inFlight) return current ?? promoted;
-      // Unbekannte Herkunft der temp-Datei → bei Fehler still neu anbieten.
-      return emit(promoted.kind === 'ready' ? promoted : MISSING);
+      const state = stateFor(await tidyUp());
+      // Inzwischen hat ein Download begonnen: Dann gilt sein Zustand.
+      return inFlight ? (current ?? state) : emit(state);
     } catch {
       return emit({ kind: 'error', message: MESSAGES.storage });
     }
@@ -235,28 +251,22 @@ export function getModelState(): Promise<ModelState> {
 async function runDownload(): Promise<ModelState> {
   if (refreshing) await refreshing.catch(() => undefined);
 
-  const { File, Paths } = fs();
-  const { dir, temp } = modelPaths();
-
+  let missing: ModelSpec[];
   try {
-    const decision = decideModelState(probe(), MODEL);
-    deleteUris(decision.deleteUris);
-    if (decision.state.kind === 'ready') return emit(decision.state);
-    if (decision.verifyTemp) {
-      const promoted = await verifyAndPromote();
-      if (promoted.kind === 'ready') return emit(promoted);
-    }
-    safeDeleteFile(temp);
+    missing = await tidyUp();
+    if (missing.length === 0) return emit(stateFor(missing));
+    const dir = modelDir();
     dir.create({ intermediates: true, idempotent: true });
-    // Apple-Regel 2.23: Modell nicht ins iCloud-Backup (ganzer Ordner).
+    // Apple-Regel 2.23: Modelle nicht ins iCloud-Backup (ganzer Ordner).
     excludeFromBackup(dir.uri);
   } catch {
     return emit({ kind: 'error', message: MESSAGES.storage });
   }
 
+  const total = totalBytes(missing);
   try {
-    const free = Paths.availableDiskSpace;
-    const needed = requiredFreeBytes(MODEL);
+    const free = fs().Paths.availableDiskSpace;
+    const needed = requiredFreeBytes(total);
     if (typeof free === 'number' && free > 0 && free < needed) {
       return emit({ kind: 'error', message: MESSAGES.diskSpace(Math.ceil(needed / 1_000_000)) });
     }
@@ -264,20 +274,34 @@ async function runDownload(): Promise<ModelState> {
     // Speicherplatz unbekannt → trotzdem versuchen
   }
 
-  cancelRequested = false;
-  emit({ kind: 'downloading', progress: 0 });
+  // Fertige Dateien bleiben auch nach Abbruch oder Fehler: Der nächste Versuch lädt nur den Rest.
+  for (let i = 0; i < missing.length; i++) {
+    if (cancelRequested) return emit(stateFor(missing.slice(i)));
+    const before = totalBytes(missing.slice(0, i));
+    const failed = await fetchFile(missing[i], (share) => (before + share * missing[i].sizeBytes) / total);
+    if (cancelRequested && failed !== null) return emit(stateFor(missing.slice(i)));
+    if (failed !== null) return emit({ kind: 'error', message: failed });
+  }
+  return emit(stateFor([]));
+}
 
-  let lastProgress = 0;
+/** Lädt und prüft eine Datei. `overall` rechnet ihren Anteil in den Fortschritt des ganzen Satzes um. Liefert `null` oder die Fehlermeldung. */
+async function fetchFile(model: ModelSpec, overall: (share: number) => number): Promise<string | null> {
+  const { temp } = modelPaths(model);
+  safeDeleteFile(temp);
+
+  let lastProgress = overall(0);
   let lastEmitAt = 0;
+  emit({ kind: 'downloading', progress: lastProgress });
   // sessionType 'background' wirkt nur auf iOS: der Download läuft weiter, wenn das
   // iPhone gesperrt wird. Wird die App beendet, kann iOS die Datei trotzdem fertig
   // laden – getModelState() prüft und übernimmt sie dann beim nächsten Start.
-  // Android lädt nur, solange die App läuft; ein halber Download beginnt dort von vorn.
-  const task = File.createDownloadTask(MODEL.url, temp, {
+  // Android lädt nur, solange die App läuft; eine halbe Datei beginnt dort von vorn.
+  const task = fs().File.createDownloadTask(model.url, temp, {
     sessionType: 'background',
-    onProgress: ({ bytesWritten, totalBytes }) => {
+    onProgress: ({ bytesWritten, totalBytes: serverBytes }) => {
       // Höchstens 0.99 während der Übertragung; 1 erst während der Prüfung.
-      const progress = Math.min(0.99, downloadProgress(bytesWritten, totalBytes, MODEL.sizeBytes));
+      const progress = Math.min(0.99, overall(downloadProgress(bytesWritten, serverBytes, model.sizeBytes)));
       const now = Date.now();
       if (progress - lastProgress >= 0.01 || now - lastEmitAt >= 500) {
         lastProgress = progress;
@@ -298,7 +322,7 @@ async function runDownload(): Promise<ModelState> {
     downloaded = await Promise.race([task.downloadAsync(), stopped]);
   } catch {
     safeDeleteFile(temp);
-    return emit(cancelRequested ? MISSING : { kind: 'error', message: MESSAGES.network });
+    return MESSAGES.network;
   } finally {
     activeTask = null;
     stopWaiting = null;
@@ -312,26 +336,27 @@ async function runDownload(): Promise<ModelState> {
   if (!downloaded) {
     // pausiert/abgebrochen – nie als fertig werten
     safeDeleteFile(temp);
-    return emit(cancelRequested ? MISSING : { kind: 'error', message: MESSAGES.interrupted });
+    return MESSAGES.interrupted;
   }
 
-  emit({ kind: 'downloading', progress: 1 });
-  return emit(await verifyAndPromote());
+  emit({ kind: 'downloading', progress: overall(1) });
+  return verifyAndPromote(model);
 }
 
 /**
- * Lädt das Modell herunter (oder schließt sich einem laufenden Download an).
- * `onProgress` bekommt Werte von 0 bis 1. Ist das Modell schon fertig, wird
+ * Lädt, was noch fehlt (oder schließt sich einem laufenden Download an).
+ * `onProgress` bekommt Werte von 0 bis 1. Ist alles schon fertig, wird
  * sofort `ready` geliefert. Wirft nie – Fehler kommen als `{ kind: 'error' }`.
  */
 export function downloadModel(onProgress: (p: number) => void): Promise<ModelState> {
   if (!isSpeechSupported()) return Promise.resolve(emit(UNSUPPORTED()));
-  if (!isModelPublished(MODEL)) return Promise.resolve(emit(NOT_PUBLISHED));
+  if (!isPublished()) return Promise.resolve(emit(NOT_PUBLISHED));
 
   const unsubscribe = subscribe((state) => {
     if (state.kind === 'downloading') onProgress(state.progress);
   });
   if (!inFlight) {
+    cancelRequested = false;
     inFlight = runDownload()
       .catch((): ModelState => emit({ kind: 'error', message: MESSAGES.network }))
       .finally(() => {
@@ -341,20 +366,20 @@ export function downloadModel(onProgress: (p: number) => void): Promise<ModelSta
   return inFlight.finally(unsubscribe);
 }
 
-/** Bricht einen laufenden Download ab (Zustand danach: `missing`). */
+/** Bricht einen laufenden Download ab (Zustand danach: `missing`). Schon fertige Dateien bleiben. */
 export function cancelDownload(): void {
-  if (activeTask) {
-    cancelRequested = true;
-    try {
-      activeTask.cancel();
-    } catch {
-      // ignorieren
-    }
-    stopWaiting?.();
+  if (!inFlight) return;
+  // Wirkt auch, wenn gerade eine Datei geprüft wird: Dann beginnt die nächste nicht mehr.
+  cancelRequested = true;
+  try {
+    activeTask?.cancel();
+  } catch {
+    // ignorieren
   }
+  stopWaiting?.();
 }
 
-/** Löscht das Modell (bricht einen laufenden Download vorher ab). */
+/** Löscht alle Modelle (bricht einen laufenden Download vorher ab). */
 export async function deleteModel(): Promise<void> {
   cancelDownload();
   if (inFlight) await inFlight.catch(() => undefined);
@@ -363,10 +388,12 @@ export async function deleteModel(): Promise<void> {
     emit(UNSUPPORTED());
     return;
   }
-  const { final, temp } = modelPaths();
-  safeDeleteFile(final);
-  safeDeleteFile(temp);
-  emit(isModelPublished(MODEL) ? MISSING : NOT_PUBLISHED);
+  for (const model of MODELS) {
+    const { final, temp } = modelPaths(model);
+    safeDeleteFile(final);
+    safeDeleteFile(temp);
+  }
+  emit(isPublished() ? MISSING : NOT_PUBLISHED);
 }
 
 function getSnapshot(): ModelState {

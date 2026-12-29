@@ -5,9 +5,10 @@ import { Icon } from '@/components/Icon';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { Section } from '@/components/Section';
 import { SunMark } from '@/components/Sky';
+import { TeacherNotice } from '@/components/TeacherNotice';
 import { AUDIO_ATTRIBUTION, reciterCredits } from '@/audio';
 import { TANZIL_ATTRIBUTION } from '@/quran';
-import { MODEL } from '@/speech';
+import { EAR_MODELS, MODEL } from '@/speech';
 import { useTheme } from '@/theme';
 
 export default function AboutScreen() {
@@ -25,6 +26,10 @@ export default function AboutScreen() {
         </Text>
         <Text style={[muted, styles.center]}>Lesen, rezitieren, auswendig lernen.</Text>
       </View>
+
+      <Section title="Wichtiger Hinweis">
+        <TeacherNotice />
+      </Section>
 
       <Section title="Wofür">
         <Text style={body}>
@@ -76,6 +81,18 @@ export default function AboutScreen() {
               ['NVIDIA-Grundmodell öffnen', 'https://huggingface.co/nvidia/stt_ar_fastconformer_hybrid_large_pcd_v1.0'],
               ['Lizenz CC BY 4.0 öffnen', 'https://creativecommons.org/licenses/by/4.0/'],
               ['ONNX Runtime öffnen', 'https://github.com/microsoft/onnxruntime'],
+            ]}
+          />
+          <Source
+            title="Aussprache-Prüfung"
+            text={`${EAR_MODELS.tilawa.credit}. ${EAR_MODELS.tajweed.credit}. Lautschrift des Korans: quran-transcript von obadx (MIT).`}
+            links={[
+              ['Tilawa öffnen', EAR_MODELS.tilawa.sourceUrl],
+              ['Tajweed v2 öffnen', EAR_MODELS.tajweed.sourceUrl],
+              ['Muaalem v3.2 öffnen', 'https://huggingface.co/obadx/muaalem-model-v3_2'],
+              ['Quran Muaalem License 1.1 öffnen', 'https://huggingface.co/obadx/muaalem-model-v3_2/blob/main/LICENSE'],
+              ['Apache License 2.0 öffnen', 'https://www.apache.org/licenses/LICENSE-2.0'],
+              ['quran-transcript öffnen', 'https://github.com/obadx/quran-transcript'],
             ]}
           />
         </View>

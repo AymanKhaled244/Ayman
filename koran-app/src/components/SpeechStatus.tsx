@@ -55,8 +55,8 @@ export function SpeechStatus() {
         );
         break;
       case 'missing':
-        status = 'Noch nicht geladen';
-        detail = `${modelSizeText() ? `${modelSizeText()}, ` : ''}wird einmalig geladen und bleibt auf dem Handy.`;
+        status = state.bytes ? 'Noch nicht vollständig' : 'Noch nicht geladen';
+        detail = `${modelSizeText(state.bytes) ? `${state.bytes ? 'Es fehlen noch ' : ''}${modelSizeText(state.bytes)}, ` : ''}wird einmalig geladen und bleibt auf dem Handy.`;
         action = <Button label="Jetzt laden" icon="download" onPress={() => router.push('/setup')} />;
         break;
       case 'downloading':
@@ -66,7 +66,18 @@ export function SpeechStatus() {
       case 'error':
         status = 'Laden hat nicht geklappt';
         detail = state.message;
-        action = <Button label="Nochmal versuchen" variant="secondary" icon="retry" onPress={startDownload} />;
+        action = (
+          <Button
+            label="Nochmal versuchen"
+            variant="secondary"
+            icon="retry"
+            onPress={() => {
+              // Über die Einrichtung, damit der Pflicht-Hinweis immer vor der ersten Nutzung zu sehen war.
+              router.push('/setup');
+              startDownload();
+            }}
+          />
+        );
         break;
       default:
         status = '…';

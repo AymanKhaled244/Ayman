@@ -3,38 +3,22 @@ import onnxruntime_objc
 
 /// Kürzer als das ist kein Wort (nur Stille oder ein Knacken).
 private let minFrames = 20
-/// Auf dem PC gemessen: mehr als 2 bringen nichts.
-private let threads: Int32 = 2
 
 /// Buchstaben-Modell (FastConformer-CTC). Nicht threadsicher: alle Aufrufe kommen nacheinander aus einer Warteschlange.
 final class LetterModel {
-  private var env: ORTEnv?
-  private var session: ORTSession?
-  private var path: String?
+  private let model = OrtModel()
 
-  func load(_ newPath: String) throws {
-    if session != nil && newPath == path { return }
-    release()
-    guard FileManager.default.fileExists(atPath: newPath) else {
-      throw Exception(name: "ModelMissing", description: "Die Modell-Datei fehlt.")
-    }
-    let env = try self.env ?? ORTEnv(loggingLevel: .warning)
-    self.env = env
-    let options = try ORTSessionOptions()
-    try options.setIntraOpNumThreads(threads)
-    session = try ORTSession(env: env, modelPath: newPath, sessionOptions: options)
-    path = newPath
+  func load(_ path: String) throws {
+    try model.load(path)
   }
 
   func release() {
-    session = nil
+    model.release()
   }
 
   /// - Returns: je Rahmen 63 Log-Wahrscheinlichkeiten als float32
   func letters(_ samples: [Int16]) throws -> ArrayBuffer {
-    guard let session else {
-      throw Exception(name: "ModelNotLoaded", description: "Das Modell ist nicht geladen.")
-    }
+    let session = try model.loaded()
     let mel = melFeatures(samples)
     if mel.length < minFrames { return ArrayBuffer(size: 0) }
 

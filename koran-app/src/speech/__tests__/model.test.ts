@@ -1,6 +1,6 @@
 /**
  * Download-Ablauf von model.ts mit einem Datei-System im Speicher.
- * Prüft vor allem: Eine halbe oder falsche Datei wird nie "ready".
+ * Prüft vor allem: Eine halbe oder falsche Datei wird nie "ready", und geladen wird nur, was fehlt.
  */
 
 type Stored = { size: number; sha: string };
@@ -18,10 +18,17 @@ const NAME = 'quran-letters-test.onnx';
 const DIR = 'file:///docs/models';
 const FINAL = `${DIR}/${NAME}`;
 const TEMP = `${FINAL}.download`;
+/** Die beiden Aussprache-Modelle, kleiner als das Buchstaben-Modell */
+const EAR_SIZE = 250;
+const EARS = [`${DIR}/ear-a.onnx`, `${DIR}/ear-b.onnx`];
+const sizeOf = (uri: string): number => (uri.startsWith(FINAL) ? SIZE : EAR_SIZE);
 
 const files = new Map<string, Stored>();
 let scenario: Scenario = { kind: 'ok' };
-let downloadsStarted = 0;
+/** gilt nur für diese Datei; `null` = für alle */
+let scenarioFor: string | null = null;
+let downloads: string[] = [];
+const mockExcluded: string[] = [];
 let mockFreeSpace = 10_000_000_000;
 
 function joinParts(parts: unknown[]): string {
@@ -73,27 +80,30 @@ class MockFile {
       },
       release: () => undefined,
       downloadAsync: async () => {
-        downloadsStarted++;
-        opts.onProgress?.({ bytesWritten: SIZE / 2, totalBytes: SIZE });
+        const size = sizeOf(dest.uri);
+        const target = dest.uri.replace('.download', '');
+        const now: Scenario = scenarioFor === null || scenarioFor === target ? scenario : { kind: 'ok' };
+        downloads.push(target);
+        opts.onProgress?.({ bytesWritten: size / 2, totalBytes: size });
         await new Promise((r) => setTimeout(r, 5));
-        if (scenario.kind === 'hangs') return new Promise(() => undefined);
+        if (now.kind === 'hangs') return new Promise(() => undefined);
         if (cancelled) throw new Error('AbortError');
-        switch (scenario.kind) {
+        switch (now.kind) {
           case 'network':
-            if (scenario.partial) files.set(dest.uri, { size: scenario.partial, sha: 'x' });
+            if (now.partial) files.set(dest.uri, { size: now.partial, sha: 'x' });
             throw new Error('The Internet connection appears to be offline.');
           case 'paused':
             return null;
           case 'size':
-            files.set(dest.uri, { size: scenario.size, sha: SHA });
+            files.set(dest.uri, { size: now.size, sha: SHA });
             break;
           case 'hash':
-            files.set(dest.uri, { size: SIZE, sha: scenario.sha });
+            files.set(dest.uri, { size, sha: now.sha });
             break;
           default:
-            files.set(dest.uri, { size: SIZE, sha: SHA });
+            files.set(dest.uri, { size, sha: SHA });
         }
-        opts.onProgress?.({ bytesWritten: SIZE, totalBytes: SIZE });
+        opts.onProgress?.({ bytesWritten: size, totalBytes: size });
         return dest;
       },
     };
@@ -134,17 +144,17 @@ jest.mock('../support', () => ({
   unsupportedReason: () => '',
 }));
 jest.mock('../letterModel', () => ({ releaseModel: jest.fn(async () => undefined) }));
-jest.mock('../modelConfig', () => ({
-  MODEL: {
-    fileName: 'quran-letters-test.onnx',
-    url: 'https://example.com/quran-letters-test.onnx',
-    sizeBytes: 1000,
+jest.mock('../modelConfig', () => {
+  const spec = (fileName: string, sizeBytes: number) => ({
+    fileName,
+    url: `https://example.com/${fileName}`,
+    sizeBytes,
     sha256: 'c'.repeat(64),
-    displayName: 'Test',
-    license: 'CC BY 4.0',
-    sourceUrl: 'https://example.com',
-  },
-}));
+  });
+  const MODEL = spec('quran-letters-test.onnx', 1000);
+  return { MODEL, MODELS: [MODEL, spec('ear-a.onnx', 250), spec('ear-b.onnx', 250)] };
+});
+jest.mock('../../../modules/recording-haptics', () => ({ excludeFromBackup: (uri: string) => mockExcluded.push(uri) }));
 
 import { MESSAGES } from '../modelLogic';
 import * as model from '../model';
@@ -152,21 +162,31 @@ import * as model from '../model';
 beforeEach(() => {
   files.clear();
   scenario = { kind: 'ok' };
-  downloadsStarted = 0;
+  scenarioFor = null;
+  downloads = [];
+  mockExcluded.length = 0;
   mockFreeSpace = 10_000_000_000;
   model.__resetModelStoreForTests();
 });
+
+/** So sieht der Ordner aus, wenn alles da ist. */
+function fill(...uris: string[]): void {
+  uris.forEach((uri) => files.set(uri, { size: sizeOf(uri), sha: SHA }));
+}
 
 describe('downloadModel', () => {
   it('Erfolg → ready, Fortschritt 0..1, keine temp-Datei übrig', async () => {
     const progress: number[] = [];
     const state = await model.downloadModel((p) => progress.push(p));
     expect(state).toEqual({ kind: 'ready', path: FINAL });
-    expect(files.has(TEMP)).toBe(false);
-    expect(files.get(FINAL)).toEqual({ size: SIZE, sha: SHA });
-    expect(progress.length).toBeGreaterThan(0);
-    expect(progress.every((p) => p >= 0 && p <= 1)).toBe(true);
+    expect([...files.keys()]).toEqual([FINAL, ...EARS]);
+    // Ein einziger Fortschritt über alle drei Dateien: 1000 + 250 + 250.
+    expect(progress).toEqual([...progress].sort((a, b) => a - b));
+    expect(progress[0]).toBe(0);
+    expect(progress).toContain(1000 / 1500);
+    expect(progress.filter((p) => p === 1)).toHaveLength(1);
     expect(progress[progress.length - 1]).toBe(1);
+    expect(mockExcluded).toEqual([DIR, FINAL, ...EARS]);
   });
 
   it('falsche Größe → error, Datei gelöscht, nicht ready', async () => {
@@ -207,7 +227,7 @@ describe('downloadModel', () => {
     const state = await model.downloadModel(() => undefined);
     expect(state.kind).toBe('error');
     expect(state.kind === 'error' && state.message).toMatch(/Speicher/);
-    expect(downloadsStarted).toBe(0);
+    expect(downloads).toEqual([]);
   });
 
   it('zwei gleichzeitige Aufrufe teilen sich einen Download', async () => {
@@ -216,13 +236,13 @@ describe('downloadModel', () => {
       model.downloadModel(() => undefined),
     ]);
     expect(a).toEqual(b);
-    expect(downloadsStarted).toBe(1);
+    expect(downloads).toEqual([FINAL, ...EARS]);
   });
 
   it('schon fertig → kein neuer Download', async () => {
-    files.set(FINAL, { size: SIZE, sha: SHA });
+    fill(FINAL, ...EARS);
     await expect(model.downloadModel(() => undefined)).resolves.toEqual({ kind: 'ready', path: FINAL });
-    expect(downloadsStarted).toBe(0);
+    expect(downloads).toEqual([]);
   });
 
   it('cancelDownload → missing', async () => {
@@ -230,6 +250,66 @@ describe('downloadModel', () => {
     model.cancelDownload();
     await expect(pending).resolves.toEqual({ kind: 'missing' });
     expect(files.size).toBe(0);
+  });
+});
+
+describe('Satz aus drei Dateien', () => {
+  it('Update: Buchstaben-Modell ist schon da → nur die beiden neuen laden, Fortschritt nur darüber', async () => {
+    const old = { size: SIZE, sha: SHA };
+    files.set(FINAL, old);
+    await expect(model.getModelState()).resolves.toEqual({ kind: 'missing', bytes: 2 * EAR_SIZE });
+    // Platz wird nur für den Rest gebraucht.
+    mockFreeSpace = 53_000_000;
+    const progress: number[] = [];
+    await expect(model.downloadModel((p) => progress.push(p))).resolves.toEqual({ kind: 'ready', path: FINAL });
+    expect(downloads).toEqual(EARS);
+    expect(files.get(FINAL)).toBe(old);
+    expect(progress).toContain(0.5);
+  });
+
+  it.each<[string, Scenario, string]>([
+    ['kein Netz', { kind: 'network', partial: 100 }, MESSAGES.network],
+    ['falsche Prüfsumme', { kind: 'hash', sha: 'd'.repeat(64) }, MESSAGES.hashMismatch],
+    ['falsche Größe', { kind: 'size', size: 249 }, MESSAGES.sizeMismatch],
+  ])('zweite Datei scheitert (%s) → Fehler, die erste bleibt, der nächste Versuch lädt nur den Rest', async (_name, bad, message) => {
+    scenario = bad;
+    scenarioFor = EARS[0];
+    await expect(model.downloadModel(() => undefined)).resolves.toEqual({ kind: 'error', message });
+    expect([...files.keys()]).toEqual([FINAL]);
+
+    scenarioFor = FINAL;
+    downloads = [];
+    await expect(model.downloadModel(() => undefined)).resolves.toEqual({ kind: 'ready', path: FINAL });
+    expect(downloads).toEqual(EARS);
+  });
+
+  it('Abbrechen bei der zweiten Datei → die fertige bleibt', async () => {
+    scenario = { kind: 'hangs' };
+    scenarioFor = EARS[0];
+    const pending = model.downloadModel(() => undefined);
+    await new Promise((r) => setTimeout(r, 40));
+    model.cancelDownload();
+    await expect(pending).resolves.toEqual({ kind: 'missing', bytes: 2 * EAR_SIZE });
+    expect([...files.keys()]).toEqual([FINAL]);
+  });
+
+  it('Abbrechen, während eine Datei geprüft wird → die nächste beginnt nicht mehr', async () => {
+    const digest = jest.spyOn(MockFile.prototype, 'digest').mockImplementationOnce(async () => {
+      model.cancelDownload();
+      return SHA;
+    });
+    await expect(model.downloadModel(() => undefined)).resolves.toEqual({ kind: 'missing', bytes: 2 * EAR_SIZE });
+    expect(downloads).toEqual([FINAL]);
+    digest.mockRestore();
+  });
+
+  it('ein Aussprache-Modell mit falscher Größe → gelöscht und nachgeladen', async () => {
+    fill(FINAL, EARS[1]);
+    files.set(EARS[0], { size: 3, sha: 'x' });
+    await expect(model.getModelState()).resolves.toEqual({ kind: 'missing', bytes: EAR_SIZE });
+    expect(files.has(EARS[0])).toBe(false);
+    await model.downloadModel(() => undefined);
+    expect(downloads).toEqual([EARS[0]]);
   });
 });
 
@@ -254,7 +334,7 @@ describe('getModelState', () => {
   });
 
   it('im Hintergrund fertig gewordene temp-Datei → nach Hash-Prüfung ready', async () => {
-    files.set(TEMP, { size: SIZE, sha: SHA });
+    fill(TEMP, ...EARS);
     await expect(model.getModelState()).resolves.toEqual({ kind: 'ready', path: FINAL });
     expect(files.has(TEMP)).toBe(false);
   });
@@ -266,16 +346,17 @@ describe('getModelState', () => {
   });
 
   it('alte Modellversion im Ordner wird gelöscht', async () => {
-    files.set(FINAL, { size: SIZE, sha: SHA });
+    fill(FINAL, ...EARS);
     files.set(`${DIR}/quran-whisper-alt.bin`, { size: 5, sha: 'x' });
+    files.set(`${DIR}/ears-alt.onnx.download`, { size: 5, sha: 'x' });
     await expect(model.getModelState()).resolves.toEqual({ kind: 'ready', path: FINAL });
-    expect([...files.keys()]).toEqual([FINAL]);
+    expect([...files.keys()]).toEqual([FINAL, ...EARS]);
   });
 });
 
 describe('deleteModel', () => {
-  it('löscht die Datei → missing', async () => {
-    files.set(FINAL, { size: SIZE, sha: SHA });
+  it('löscht alle Dateien → missing', async () => {
+    fill(FINAL, TEMP, ...EARS);
     await model.deleteModel();
     expect(files.size).toBe(0);
     await expect(model.getModelState()).resolves.toEqual({ kind: 'missing' });

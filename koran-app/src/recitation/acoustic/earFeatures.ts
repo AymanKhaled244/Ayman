@@ -2,6 +2,10 @@
  * Merkmale für die beiden Aussprache-Modelle (`ears.ts`): Kaldi-Fbank für Tilawa v6 (nach dessen fbank.js, MIT) und
  * Whisper-Log-Mel für Tajweed-v2. Geprüft gegen die Originale: größte Abweichung 0,002 bzw. 1e-7.
  */
+import { breathe } from './pace';
+
+/** So viele Rahmen am Stück, dann darf die Oberfläche wieder reagieren. */
+const FRAMES_PER_BREATH = 10;
 const RATE = 16000;
 const WIN = 400;
 const HOP = 160;
@@ -75,7 +79,7 @@ export interface Features {
 }
 
 /** [frames][80]; `lead`/`tail` = Samples Stille davor und danach */
-export function kaldiFbank(pcm: Int16Array, lead: number, tail: number): Features {
+export async function kaldiFbank(pcm: Int16Array, lead: number, tail: number): Promise<Features> {
   if (!kaldiBank) {
     const lo = kaldiMel(20);
     const step = (kaldiMel(RATE / 2 - 400) - lo) / (MELS + 1);
@@ -91,6 +95,7 @@ export function kaldiFbank(pcm: Int16Array, lead: number, tail: number): Feature
   const im = new Float64Array(NFFT);
   const x = new Float64Array(WIN);
   for (let t = 0; t < frames; t++) {
+    if (t % FRAMES_PER_BREATH === 0) await breathe();
     let mean = 0;
     for (let i = 0, at = t * HOP - lead; i < WIN; i++, at++) {
       x[i] = at >= 0 && at < pcm.length ? pcm[at] / 32768 : 0;
@@ -170,7 +175,7 @@ function power400(x: Float64Array, out: Float64Array): void {
 }
 
 /** Wie Whisper (center=True, gespiegelter Rand, letzter Rahmen entfällt). [80][frames] */
-export function whisperMel(pcm: Int16Array, from: number, to: number, pad: number): Features {
+export async function whisperMel(pcm: Int16Array, from: number, to: number, pad: number): Promise<Features> {
   if (!whisperBank) {
     const top = 15 + Math.log(8) / (Math.log(6.4) / 27);
     const edge = Float64Array.from({ length: MELS + 2 }, (_, i) => slaneyHz((top * i) / (MELS + 1)));
@@ -188,6 +193,7 @@ export function whisperMel(pcm: Int16Array, from: number, to: number, pad: numbe
   const pow = new Float64Array(201);
   let peak = -Infinity;
   for (let t = 0; t < all; t++) {
+    if (t % FRAMES_PER_BREATH === 0) await breathe();
     for (let i = 0; i < WIN; i++) {
       let at = t * HOP - 200 + i;
       if (at < 0) at = -at;

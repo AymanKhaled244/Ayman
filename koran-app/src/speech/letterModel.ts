@@ -1,12 +1,15 @@
 /**
- * Spracherkennung auf dem Gerät: Buchstaben-Modell im eigenen Modul `quran-ear`.
+ * Spracherkennung auf dem Gerät: Buchstaben-Modell und zwei Aussprache-Modelle im eigenen Modul `quran-ear`.
+ * Live hört nur das Buchstaben-Modell; die Aussprache-Modelle kommen erst bei der Auswertung dazu.
  * Die Aufnahme verlässt nie das Gerät.
  */
 import type { LiveFrames } from '@/recitation/liveAligner';
+import { createEars } from '@/recitation/acoustic/earModels';
 import { hear, recognizeRecitation, type RecognizeInput, type RecognizeOutcome } from '@/recitation/acoustic/recognize';
 
 import * as quranEar from '../../modules/quran-ear';
 import { createGrowingWavReader } from './liveAudio';
+import { EAR_MODELS } from './modelConfig';
 import { isSpeechSupported, unsupportedReason } from './support';
 
 export const RECOGNITION_MESSAGES = {
@@ -43,6 +46,35 @@ async function letters(pcm: Int16Array): Promise<quranEar.Letters> {
   }
 }
 
+type Ears = ReturnType<typeof createEars>;
+const EAR_NAMES = ['tilawa', 'tajweed'] as const;
+
+/** Ein Aussprache-Modell ist ausgefallen; die Auswertung geht auch ohne. */
+class EarFailed extends Error {}
+
+/** Beide Aussprache-Modelle, oder `undefined`, wenn eines nicht lädt (z. B. zu wenig Speicher). */
+async function loadEars(modelPath: string): Promise<Ears | undefined> {
+  // Alle Modelle liegen im selben Ordner.
+  const folder = modelPath.slice(0, modelPath.lastIndexOf('/') + 1);
+  try {
+    for (const name of EAR_NAMES) await quranEar.loadEar(name, folder + EAR_MODELS[name].fileName);
+  } catch (error) {
+    if (__DEV__) console.warn('[speech] Aussprache-Modell laden fehlgeschlagen, es geht ohne weiter', error);
+    return undefined;
+  }
+  const run = (name: quranEar.EarName) => (features: { data: Float32Array; frames: number }) =>
+    enqueue(() => quranEar.runEar(name, features.data, features.frames));
+  const ears = createEars({ tilawa: run('tilawa'), tajweed: run('tajweed') });
+  const guarded = (name: quranEar.EarName): Ears['tilawa'] => async (pcm) => {
+    try {
+      return await ears[name](pcm);
+    } catch (error) {
+      throw new EarFailed(`${name}: ${(error as Error).message}`);
+    }
+  };
+  return { tilawa: guarded('tilawa'), tajweed: guarded('tajweed') };
+}
+
 /** Wertet eine fertige WAV-Aufnahme aus (16 kHz, mono, 16 bit). Wirft Fehler mit deutscher Meldung. */
 export async function recognizeRecording(
   wavUri: string,
@@ -60,7 +92,15 @@ export async function recognizeRecording(
   } finally {
     reader.close();
   }
-  return recognizeRecitation({ ...options, samples, letters: (pcm) => enqueue(() => letters(pcm)) });
+  const input: RecognizeInput = { ...options, samples, letters: (pcm) => enqueue(() => letters(pcm)) };
+  const ears = await enqueue(() => loadEars(modelPath));
+  try {
+    return await recognizeRecitation({ ...input, ears });
+  } catch (error) {
+    if (!(error instanceof EarFailed)) throw error;
+    if (__DEV__) console.warn('[speech] Aussprache-Modell ausgefallen, neue Auswertung ohne', error);
+    return recognizeRecitation(input);
+  }
 }
 
 /**
@@ -91,7 +131,7 @@ export function abortLive(): void {
   liveGeneration++;
 }
 
-/** Gibt das geladene Modell frei (z. B. vor dem Löschen der Datei). */
+/** Gibt alle geladenen Modelle frei (z. B. vor dem Löschen der Datei). */
 export function releaseModel(): Promise<void> {
   return enqueue(() => quranEar.releaseModel());
 }

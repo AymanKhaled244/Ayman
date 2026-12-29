@@ -1,11 +1,13 @@
-import { MODEL, type ModelSpec } from '../modelConfig';
+import { MODEL, MODELS, type ModelSpec } from '../modelConfig';
 import {
-  decideModelState,
+  decideModelFile,
   downloadProgress,
   isModelPublished,
   MESSAGES,
+  modelSetState,
   requiredFreeBytes,
   tempFileName,
+  totalBytes,
   verifyDownloadedFile,
   type ModelFilesProbe,
 } from '../modelLogic';
@@ -30,12 +32,10 @@ const TEMP = DIR + tempFileName(PUBLISHED);
 function probe(partial: {
   final?: number | null;
   temp?: number | null;
-  strays?: string[];
 }): ModelFilesProbe {
   return {
     final: { uri: FINAL, exists: partial.final != null, size: partial.final ?? null },
     temp: { uri: TEMP, exists: partial.temp != null, size: partial.temp ?? null },
-    strayUris: partial.strays,
   };
 }
 
@@ -44,9 +44,16 @@ describe('isModelPublished', () => {
     expect(isModelPublished(UNPUBLISHED)).toBe(false);
   });
 
-  it('das echte Modell ist veröffentlicht, in einer festen Version (sonst passt die Prüfsumme eines Tages nicht mehr)', () => {
-    expect(isModelPublished(MODEL)).toBe(true);
-    expect(MODEL.url).toMatch(/^https:\/\/huggingface\.co\/.+\/resolve\/[0-9a-f]{40}\/.+\.onnx$/);
+  it.each(MODELS)('$fileName ist veröffentlicht, in einer festen Version (sonst passt die Prüfsumme eines Tages nicht mehr)', (model) => {
+    expect(isModelPublished(model)).toBe(true);
+    expect(model.url).toMatch(/^https:\/\/huggingface\.co\/.+\/resolve\/[0-9a-f]{40}\/.+\.onnx$/);
+    expect(model.url.endsWith(`/${model.fileName}`)).toBe(true);
+  });
+
+  it('drei Modelle, zusammen etwa 226 MB, das Buchstaben-Modell unter seinem alten Namen (sonst laden alle neu)', () => {
+    expect(new Set(MODELS.map((m) => m.fileName)).size).toBe(3);
+    expect(Math.round(totalBytes(MODELS) / 1_000_000)).toBe(226);
+    expect(MODEL.fileName).toBe('quran-letters-int8-v1.onnx');
   });
 
   it('vollständige Konfiguration gilt als veröffentlicht', () => {
@@ -60,69 +67,29 @@ describe('isModelPublished', () => {
   });
 });
 
-describe('decideModelState', () => {
-  it('url TODO → error mit deutscher Meldung, nichts wird gelöscht', () => {
-    const d = decideModelState(probe({ final: 123, temp: 5, strays: [DIR + 'alt.bin'] }), UNPUBLISHED);
-    expect(d.state).toEqual({ kind: 'error', message: MESSAGES.notPublished });
-    expect(d.state.kind === 'error' && d.state.message).toMatch(/noch nicht veröffentlicht/);
-    expect(d.deleteUris).toEqual([]);
-    expect(d.verifyTemp).toBe(false);
+describe('decideModelFile', () => {
+  it.each([
+    ['nichts da', {}, { ready: false, deleteUris: [], verifyTemp: false }],
+    ['Größe passt', { final: PUBLISHED.sizeBytes }, { ready: true, deleteUris: [], verifyTemp: false }],
+    ['fertig, alte temp-Datei übrig', { final: PUBLISHED.sizeBytes, temp: 1000 }, { ready: true, deleteUris: [TEMP], verifyTemp: false }],
+    ['fertige Datei mit falscher Größe', { final: PUBLISHED.sizeBytes - 1 }, { ready: false, deleteUris: [FINAL], verifyTemp: false }],
+    ['abgebrochener Download', { temp: 12_345 }, { ready: false, deleteUris: [TEMP], verifyTemp: false }],
+    ['leere temp-Datei', { temp: 0 }, { ready: false, deleteUris: [TEMP], verifyTemp: false }],
+    ['vollständige temp-Datei: erst Hash prüfen', { temp: PUBLISHED.sizeBytes }, { ready: false, deleteUris: [], verifyTemp: true }],
+    ['falsche fertige Datei, vollständige temp-Datei', { final: 5, temp: PUBLISHED.sizeBytes }, { ready: false, deleteUris: [FINAL], verifyTemp: true }],
+  ])('%s', (_name, files, expected) => {
+    expect(decideModelFile(probe(files), PUBLISHED)).toEqual(expected);
   });
+});
 
-  it('keine Datei → missing', () => {
-    const d = decideModelState(probe({}), PUBLISHED);
-    expect(d.state).toEqual({ kind: 'missing' });
-    expect(d.deleteUris).toEqual([]);
-    expect(d.verifyTemp).toBe(false);
-  });
-
-  it('Größe passt → ready mit Pfad', () => {
-    const d = decideModelState(probe({ final: PUBLISHED.sizeBytes }), PUBLISHED);
-    expect(d.state).toEqual({ kind: 'ready', path: FINAL });
-    expect(d.deleteUris).toEqual([]);
-  });
-
-  it('Größe passt + alte temp-Datei + alte Version → ready, Reste werden gelöscht', () => {
-    const old = DIR + 'quran-whisper-v0.bin';
-    const d = decideModelState(
-      probe({ final: PUBLISHED.sizeBytes, temp: 1000, strays: [old] }),
-      PUBLISHED,
-    );
-    expect(d.state).toEqual({ kind: 'ready', path: FINAL });
-    expect(d.deleteUris).toEqual(expect.arrayContaining([old, TEMP]));
-  });
-
-  it('fertige Datei mit falscher Größe → nie ready; wird gelöscht → missing', () => {
-    const d = decideModelState(probe({ final: PUBLISHED.sizeBytes - 1 }), PUBLISHED);
-    expect(d.state).toEqual({ kind: 'missing' });
-    expect(d.deleteUris).toContain(FINAL);
-    expect(d.verifyTemp).toBe(false);
-  });
-
-  it('abgebrochener Download (halbe temp-Datei) → missing + temp löschen', () => {
-    const d = decideModelState(probe({ temp: 12_345 }), PUBLISHED);
-    expect(d.state).toEqual({ kind: 'missing' });
-    expect(d.deleteUris).toEqual([TEMP]);
-    expect(d.verifyTemp).toBe(false);
-  });
-
-  it('leere temp-Datei → missing + temp löschen', () => {
-    const d = decideModelState(probe({ temp: 0 }), PUBLISHED);
-    expect(d.state).toEqual({ kind: 'missing' });
-    expect(d.deleteUris).toEqual([TEMP]);
-  });
-
-  it('temp-Datei mit exakter Größe → erst Hash prüfen (verifyTemp), noch nicht ready', () => {
-    const d = decideModelState(probe({ temp: PUBLISHED.sizeBytes }), PUBLISHED);
-    expect(d.state.kind).not.toBe('ready');
-    expect(d.verifyTemp).toBe(true);
-    expect(d.deleteUris).not.toContain(TEMP);
-  });
-
-  it('falsche fertige Datei + vollständige temp → fertige löschen, temp prüfen', () => {
-    const d = decideModelState(probe({ final: 5, temp: PUBLISHED.sizeBytes }), PUBLISHED);
-    expect(d.verifyTemp).toBe(true);
-    expect(d.deleteUris).toEqual([FINAL]);
+describe('modelSetState', () => {
+  const small = { ...PUBLISHED, sizeBytes: 10 };
+  const other = { ...PUBLISHED, sizeBytes: 20 };
+  const all = [PUBLISHED, small, other];
+  it('fertig erst, wenn nichts fehlt; sonst mit dem Rest, falls ein Teil schon da ist', () => {
+    expect(modelSetState([], all, FINAL)).toEqual({ kind: 'ready', path: FINAL });
+    expect(modelSetState([small, other], all, FINAL)).toEqual({ kind: 'missing', bytes: 30 });
+    expect(modelSetState(all, all, FINAL)).toEqual({ kind: 'missing' });
   });
 });
 
@@ -158,7 +125,7 @@ describe('downloadProgress', () => {
 });
 
 describe('requiredFreeBytes', () => {
-  it('Modell + 10 % + 50 MB', () => {
-    expect(requiredFreeBytes({ sizeBytes: 100 * 1024 * 1024 })).toBe(110 * 1024 * 1024 + 50 * 1024 * 1024);
+  it('Dateien + 10 % + 50 MB', () => {
+    expect(requiredFreeBytes(100 * 1024 * 1024)).toBe(110 * 1024 * 1024 + 50 * 1024 * 1024);
   });
 });

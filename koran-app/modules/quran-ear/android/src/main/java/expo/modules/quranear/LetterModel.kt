@@ -1,9 +1,6 @@
 package expo.modules.quranear
 
 import ai.onnxruntime.OnnxTensor
-import ai.onnxruntime.OrtEnvironment
-import ai.onnxruntime.OrtSession
-import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -11,35 +8,19 @@ import java.nio.LongBuffer
 
 /** Kürzer als das ist kein Wort (nur Stille oder ein Knacken). */
 private const val MIN_FRAMES = 20
-/** Auf dem PC gemessen: 2 sind am schnellsten, mehr warten nur aufeinander und verbrauchen Akku. */
-private const val THREADS = 2
 
 /** Buchstaben-Modell (FastConformer-CTC). Nicht threadsicher: alle Aufrufe kommen nacheinander aus einer Warteschlange. */
 internal class LetterModel {
-  private val env by lazy { OrtEnvironment.getEnvironment() }
-  private var session: OrtSession? = null
-  private var path: String? = null
+  private val model = OrtModel()
 
-  fun load(newPath: String) {
-    if (session != null && newPath == path) return
-    release()
-    if (!File(newPath).isFile) throw IllegalStateException("Die Modell-Datei fehlt.")
-    session = OrtSession.SessionOptions().use { options ->
-      options.setIntraOpNumThreads(THREADS)
-      env.createSession(newPath, options)
-    }
-    path = newPath
-  }
+  fun load(path: String) = model.load(path)
 
-  fun release() {
-    val old = session
-    session = null
-    old?.close()
-  }
+  fun release() = model.release()
 
   /** @return je Rahmen 63 Log-Wahrscheinlichkeiten als float32 in Geräte-Bytefolge */
   fun letters(samples: ShortArray): ByteBuffer {
-    val session = this.session ?: throw IllegalStateException("Das Modell ist nicht geladen.")
+    val session = model.loaded()
+    val env = model.env
     val mel = melFeatures(samples)
     if (mel.length < MIN_FRAMES) return ByteBuffer.allocateDirect(0)
     val shape = longArrayOf(1, MEL_BANDS.toLong(), mel.frames.toLong())
