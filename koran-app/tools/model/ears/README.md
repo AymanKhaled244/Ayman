@@ -25,6 +25,27 @@ getesteten Rezitator). „Neu“ = sechs andere Rezitatoren, acht andere Suren, 
 Die Grenzen `LIMIT` und `AGAINST` wurden zuletzt mit Blick auf alle diese Aufnahmen gewählt, auch „neu“ (vorher ohne `AGAINST`: 233 von 288, 21 falsch, Laien 56).
 Die Zahlen sind für die Wahl der Grenzen also nicht mehr unabhängig; für die nächste Runde braucht es neue Aufnahmen.
 
+## Echte Lernende (29.12.2026): deutlich schlechter als der Test mit eingesetzten Fehlern
+
+| Aufnahmen | gefunden | zu Unrecht markiert |
+|---|---|---|
+| `obadx/qdat_bench` (Apache-2.0): 159 Lernende, 5:109, Fachleute haben die Laute aufgeschrieben | **7 von 22** Wörtern mit echtem Fehler | 51 von 1.226 richtigen Wörtern (4,2 %) |
+| `RetaSy` „in_correct“/„correct“, überwiegend von Laien bewertet (Übereinstimmung laut Karte 0,63) | in 118 von 318 Clips etwas markiert (37 %) | in 10 von 304 Clips |
+| davon nur von Experten bewertet | 12 von 18 Clips | 0 von 9 |
+
+**Warum:** Gesucht wird nur nach einer festen Liste (anderer Vokal, ähnlicher Buchstabe). Echte Lernende verkürzen oder verlängern Vokale (qālu statt qālū, ʿilmā statt
+ʿilma), lassen Buchstaben weg oder sagen ganz andere. Die Aussprache-Modelle schreiben vieles davon richtig hin.
+
+**Versuch „irgendein anderer Laut“** (`any-sound.py`, noch nicht in der App), beide Modelle müssen zustimmen, zusätzlich zu heute:
+- langer Vokal zu kurz und kurzer zu lang: Fachleute-Satz 7 → 11 von 22, falsch 51 → 54 von 1.226, Clips 37 → 41 %, falsche Clips 3,3 → 6,2 %. Lohnt sich am ehesten.
+- fehlende und beliebige andere Buchstaben: Clips 44 %, aber falsche Clips 10,5 %. So noch nicht brauchbar.
+- Alle Laut-Werte zusammen gelernt (nach Personen getrennt): AUC 0,74. Ohne Training der Modelle ist hier Schluss.
+
+Systematisch zu Unrecht markiert: ghuyūb wie ghiyūb (19 von 51), ʿilma wie ʿalma (13 von 51).
+
+**Lizenz:** RetaSy steht jetzt unter CC BY 4.0 (laut Karte auch kommerziell; Nennung der Autoren Pflicht). 6.828 Aufnahmen von 1.287 Lernenden, davon 1.166 bewertet:
+damit ist Nachtrainieren mit echten Lernenden erlaubt. Kein YouTube: Nutzungsbedingungen, keine Einwilligung der Sprecher, keine Angaben zum Fehler.
+
 ## Modellsuche
 
 Sieben Modelle am alten Test verglichen (eigene Bewertung, nur untereinander vergleichbar): Tajweed-v2 und Tilawa v6 fanden am meisten, das kleine Muaalem und
