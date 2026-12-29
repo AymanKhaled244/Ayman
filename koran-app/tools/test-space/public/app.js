@@ -205,6 +205,7 @@ async function startEngine(threads, bytes) {
       renderModelStatus();
     } else if (m.type === 'ready') {
       engine.threads = m.threads;
+      if (m.lettersOnly) engine.careful = true;
       setEngine('ready');
     } else if (m.type === 'threads-failed') {
       startEngine(1, m.bytes);
@@ -790,21 +791,7 @@ async function decodeTo16k(blob) {
     const p = decoder.decodeAudioData(data, resolve, reject);
     if (p && p.then) p.then(resolve, reject);
   });
-  const rate = L.PCM_SAMPLE_RATE;
-  const length = Math.max(1, Math.ceil(decoded.duration * rate));
-  const off = new OfflineAudioContext(1, length, rate);
-  const src = off.createBufferSource();
-  src.buffer = decoded;
-  src.connect(off.destination);
-  src.start();
-  const rendered = await off.startRendering();
-  const f = rendered.getChannelData(0);
-  const out = new Int16Array(f.length);
-  for (let i = 0; i < f.length; i++) {
-    const v = Math.max(-1, Math.min(1, f[i]));
-    out[i] = v < 0 ? Math.round(v * 32768) : Math.round(v * 32767);
-  }
-  return out;
+  return L.from48k(Array.from({ length: decoded.numberOfChannels }, (_, c) => decoded.getChannelData(c)));
 }
 
 /** Was das Buchstaben-Modell frei mitgeschrieben hätte – nur Anzeige unter „Technische Details“. */
@@ -863,7 +850,7 @@ async function recognize(take) {
       samples,
       surah: job.surah,
       startVerse: job.verse,
-      ears: light ? undefined : ears,
+      ears: light || engine.careful ? undefined : ears, // nach einem Speicherfehler nur das Buchstaben-Modell
       letters: async (pcm) => {
         const heard = await ear.letters(pcm);
         const text = greedyText(heard.logProbs, heard.frames);

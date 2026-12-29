@@ -237,6 +237,9 @@ function withLength(display: string, { letter, kind, from, to }: SoundSlip): str
   if (kind === 'long') return [...chars.slice(0, vowel + 1), STRETCH[from][0], ...chars.slice(vowel + 1)].join('');
   const stretch = chars.findIndex((ch, i) => i > vowel && STRETCH[from].includes(ch));
   if (stretch < 0 || stretch > vowel + 3) return display;
-  if (kind === 'other') return [...chars.slice(0, vowel), to, ...chars.slice(vowel + 1, stretch), STRETCH[to][0], ...chars.slice(stretch + 1)].join('');
-  return [...chars.slice(0, stretch), ...chars.slice(stretch + 1)].join('');
+  // Ein langes a mit Träger zählt als ein Zeichen: \u0649\u0670 (ʿalā) und \u0648\u0670 (ṣalāh).
+  const start = chars[stretch] === DAGGER_ALIF && stretch === vowel + 2 && chars[vowel + 1] === '\u0648' ? stretch - 1 : stretch;
+  const end = chars[stretch] === '\u0649' && chars[stretch + 1] === DAGGER_ALIF ? stretch + 2 : stretch + 1;
+  if (kind === 'other') return [...chars.slice(0, vowel), to, ...chars.slice(vowel + 1, start), STRETCH[to][0], ...chars.slice(end)].join('');
+  return [...chars.slice(0, start), ...chars.slice(end)].join('');
 }

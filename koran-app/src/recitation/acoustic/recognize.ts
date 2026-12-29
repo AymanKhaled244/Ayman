@@ -16,6 +16,7 @@ import { alignStrict, type HeardPart } from './recheck';
 import { fillGaps, rehearCrumbled } from './repair';
 import { cutSilenceKeeping } from './silence';
 import type { Ears } from './verdict';
+import { CTC_VOCAB_SIZE, SAMPLES_PER_FRAME } from './vocab';
 
 /** Lauter als das (Int16-RMS je 20 ms) wird es nie → „nichts verstanden“. Sprache liegt meist über 1000. */
 export const TOO_QUIET_RMS = 300;
@@ -24,6 +25,25 @@ export const MIN_AUDIO_MS = 600;
 
 /** Buchstaben-Modell: bekommt Ton ohne Stille (16 kHz, mono), liefert [frames * 63] log-Wahrscheinlichkeiten. */
 export type Letters = (pcm: Int16Array) => Promise<{ frames: number; logProbs: Float32Array }>;
+
+/** So viel Ton (1,2 s) kommt vor den Anfang einer Aufnahme. */
+const START_LEAD_FRAMES = 30;
+
+/**
+ * Am Anfang einer Aufnahme schreibt das Buchstaben-Modell oft aus Gewohnheit „bismi llāhi“ hin, egal was gesagt wird. Hört es davor
+ * schon etwas (den Schluss derselben Aufnahme), tut es das nicht. Diese Rahmen fallen danach wieder weg.
+ */
+function withLead(letters: Letters): Letters {
+  return async (pcm) => {
+    const lead = START_LEAD_FRAMES * SAMPLES_PER_FRAME;
+    if (pcm.length < 2 * lead) return letters(pcm);
+    const longer = new Int16Array(lead + pcm.length);
+    longer.set(pcm.subarray(pcm.length - lead));
+    longer.set(pcm, lead);
+    const { frames, logProbs } = await letters(longer);
+    return { frames: frames - START_LEAD_FRAMES, logProbs: logProbs.slice(START_LEAD_FRAMES * CTC_VOCAB_SIZE) };
+  };
+}
 
 /** Hört ein Stück Ton an: Stille kürzen, Modell, Lautklassen. */
 export async function hear(letters: Letters, samples: Int16Array): Promise<HeardPart & { pcm: Int16Array; kept: Uint8Array }> {
@@ -89,7 +109,7 @@ async function run({ samples, surah, startVerse, letters, ears, cancelled, onPro
   for (const [i, [start, end]] of chunks.entries()) {
     if (end - start < msToSamples(MIN_AUDIO_MS)) continue;
     onProgress?.({ step: 'listen', part: i + 1, parts: chunks.length });
-    const part = await hear(letters, samples.subarray(start, end));
+    const part = await hear(i === 0 ? withLead(letters) : letters, samples.subarray(start, end));
     check();
     await rehearCrumbled(hearAgain, part);
     parts.push({ ...part, start });
@@ -113,7 +133,7 @@ async function run({ samples, surah, startVerse, letters, ears, cancelled, onPro
   const listen = async (from: number, to: number, word: number, words: number): Promise<AcousticFrames> => {
     check();
     onProgress?.({ step: 'recheck', look: ++look, from, to, word, words });
-    return (await hear(letters, whole.subarray(from, to))).audio;
+    return (await hear(from === 0 ? withLead(letters) : letters, whole.subarray(from, to))).audio;
   };
   const hearChain = async (pcm: Int16Array): ReturnType<Letters> => {
     check();

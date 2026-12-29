@@ -102,6 +102,11 @@ describe('scoreSlips', () => {
     expect(shown(yalid, 1, 'gone', '\u0644', '')).toBe('\u064a\u064e\u062f\u0652');
     expect(shown(yulad, 0, 'short', U, U)).toBe('\u064a\u064f\u0644\u064e\u062f\u0652');
     expect(shown('\u0639\u0650\u0644\u0652\u0645\u064e', 2, 'long', A, '\u0627')).toBe('\u0639\u0650\u0644\u0652\u0645\u064e\u0627');
+    // Langes a mit Träger: ʿalā → ʿala und ʿalī, aṣ-ṣalāta → aṣ-ṣalata
+    const ala = '\u0639\u064e\u0644\u064e\u0649\u0670';
+    expect(shown(ala, 1, 'short', A, A)).toBe('\u0639\u064e\u0644\u064e');
+    expect(shown(ala, 1, 'other', A, I)).toBe('\u0639\u064e\u0644\u0650\u064a');
+    expect(shown('\u0635\u064e\u0644\u064e\u0648\u0670\u0629\u064e', 1, 'short', A, A)).toBe('\u0635\u064e\u0644\u064e\u0629\u064e');
   });
 });
 

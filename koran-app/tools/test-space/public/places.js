@@ -96,6 +96,7 @@
       source.start();
       sources.push(source);
     } catch {
+      if (sound !== mine) return; // inzwischen klingt etwas anderes
       finish(mine);
       say('Deine Aufnahme ließ sich nicht abspielen. Tippe nochmal auf „Du“.');
     }

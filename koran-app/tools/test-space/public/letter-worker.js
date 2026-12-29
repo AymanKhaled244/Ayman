@@ -36,7 +36,13 @@ async function load({ models, keep, wasmBinary, threads, bytes }) {
     try {
       opened[name] = await ort.InferenceSession.create(file, SESSION);
     } catch (e) {
-      if (threads === 1) throw e;
+      if (threads === 1 && name === 'letters') throw e;
+      if (threads === 1) {
+        // Zu wenig Speicher für ein Aussprache-Modell: lieber nur Wörter prüfen als gar nicht.
+        sessions = { letters: opened.letters };
+        post({ type: 'ready', threads: 1, lettersOnly: true });
+        return;
+      }
       // Die Seite startet mit einem Kern neu und bekommt die Datei zurück, damit nichts doppelt geladen wird.
       post({ type: 'threads-failed', bytes: { [name]: file } }, [file.buffer]);
       return;
