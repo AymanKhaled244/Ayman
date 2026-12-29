@@ -10,7 +10,7 @@ Dazu echte Lernende (RetaSy, CC BY 4.0): richtig bewertete mit dem Koran-Text, d
     python train.py                 Kaggle
     KLEIN=1 python train.py         Probelauf auf dem Rechner (wenige Clips, wenige Schritte)
 """
-import io, json, math, os, random, re, subprocess, sys, time, zlib
+import inspect, io, json, math, os, random, re, subprocess, sys, time, zlib
 from concurrent.futures import ThreadPoolExecutor
 
 KLEIN = os.environ.get('KLEIN') == '1'
@@ -52,11 +52,15 @@ HF = 'https://huggingface.co/'
 WORK = os.path.join(OUT, 'quelle'); os.makedirs(WORK, exist_ok=True)
 for f in ('model.safetensors', 'modeling.py'):
     if not os.path.exists(f'{WORK}/{f}'): open(f'{WORK}/{f}', 'wb').write(fetch(f'{HF}Hisnlabs/tajweed-v2/resolve/main/{f}'))
-sys.path.insert(0, WORK)
-from modeling import HifzStudent, PHONEMES
 from safetensors.torch import load_file, save_file
 from transformers import WhisperConfig
-from transformers.models.whisper.modeling_whisper import WhisperEncoder
+from transformers.models.whisper.modeling_whisper import WhisperEncoder, WhisperEncoderLayer
+# Neuere transformers-Versionen kennen `layer_head_mask` nicht mehr, ältere verlangen es.
+if 'layer_head_mask' not in inspect.signature(WhisperEncoderLayer.forward).parameters:
+    code = open(f'{WORK}/modeling.py').read().replace(', layer_head_mask=None', '')
+    open(f'{WORK}/modeling.py', 'w').write(code)
+sys.path.insert(0, WORK)
+from modeling import HifzStudent, PHONEMES
 
 ID = {c: i + 1 for i, c in enumerate(PHONEMES)}
 cfg = WhisperConfig(d_model=512, encoder_layers=6, encoder_attention_heads=8, encoder_ffn_dim=2048, num_mel_bins=80, max_source_positions=1500)

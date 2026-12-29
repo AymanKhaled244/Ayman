@@ -103,5 +103,5 @@ davon sind wahrscheinlich schlecht geschnitten. Helles gegen dunkles a (tafkhim)
 
 ## Werkzeuge
 
-`make-phonemes.py` (Lautschrift), `splice.mjs` (Fehler einsetzen), `measure.mjs` (ganze Kette messen), `fit-weights.py` (Gewichte). Pfade darin anpassen.
+`make-phonemes.py` (Lautschrift), `splice.mjs` (Fehler einsetzen), `measure.mjs` (ganze Kette messen), `fit-weights.py` (Gewichte), `train/to-onnx.py` (Trainingsergebnis ins App-Format). Pfade darin anpassen.
 Die umgewandelten Modelle samt Lizenzen: huggingface.co/KoranApp/koran-app-models.
