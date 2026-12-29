@@ -16,7 +16,7 @@
   - Risiko: Schnittstelle für Mitlese-Zeiten ist „veraltet“ – fällt sie weg, laufen Audio + Wort antippen weiter, nur das Aufleuchten nicht
 - ✅ Sprachmodell nicht im iCloud-Backup (Apple-Regel 2.23)
 - ✅ Neue Erkennung in App und Testseite: bei Laien-Stimmen 1 % statt 12 % der richtigen Wörter zu Unrecht rot, 104 von 113 absichtlichen Fehlern erkannt – Details `tools/model/acoustic-test/README.md`
-- ✅ Testseite öffentlich, ohne Anmeldung: https://koranapp-koran-test.static.hf.space (am iPhone und auf Android-Handys von ersten Testern benutzt)
+- ✅ Testseite öffentlich, ohne Anmeldung: https://koranapp-koran-test.static.hf.space (am iPhone und auf Android-Handys von ersten Testern benutzt) Seit 29.12. abends: Code f2a37e8 plus Seiten-Verbesserungen aus 91f1102 („Du“ nach weiteren Aufnahmen, „Aufnahme verschicken“); Erkennung unverändert
 - ✅ Android-App (APK, 102 MB, kostenlos ohne Store) gebaut; eine frühere Fassung lief im simulierten Handy ohne Absturz, die neueste wurde nur gebaut; **auf einem echten Handy noch nie gelaufen**. Anleitung: `docs/android-bauen.md`
 - ✅ Unabhängige Kontrolle der Erkennung abgeschlossen: kein schwerer Fehler offen, kleinere Punkte in `HANDOVER.md`
 - ✅ Kleine Fehler im Wort: falsche Konsonanten, Vorsilben und Endungen werden rot, falsche Kurzvokale „Aussprache prüfen“; الٓمٓ usw. nie mehr falsch; ausgelassener Vers als eine Zeile

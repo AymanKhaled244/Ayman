@@ -74,10 +74,23 @@ describe('scoreSlips', () => {
     ['yaldid statt yalid: Vokal verschluckt', text.replace(`\u0644${I}\u062f`, '\u0644\u062f'), `1:1 lost ${I}>`],
     ['yulad statt yūlad', text.replace('\u06e5\u06e5', ''), `3:0 short ${U}>${U}`],
     ['yālid statt yalid', text.replace(`\u064a${A}\u0644`, `\u064a${A}\u0627\u0627\u0644`), `1:0 long ${A}>\u0627`],
+    ['yīlad statt yūlad: anderer langer Vokal', text.replace(`${U}\u06e5\u06e5`, `${I}\u06e6\u06e6`), `3:0 other ${U}>${I}`],
     ['yarid statt yalid: ganz anderer Buchstabe', text.replace(`${A}\u0644${I}`, `${A}\u0631${I}`), '1:1 letter \u0644>\u0631'],
     ['yaid statt yalid: Buchstabe fehlt', text.replace(`${A}\u0644${I}`, `${A}${I}`), '1:1 gone \u0644>'],
   ])('%s', async (_name, said, expected) => {
     expect(await best(said)).toBe(expected);
+  });
+
+  it('jēʾa (Imala) und jīʾa statt jāʾa fallen auf, jāʾa nicht', async () => {
+    const jaa = getSounds(110, 1)[1];
+    const said = async (vowel: string) => {
+      const slips = await scoreSlips('tajweed', hearing(jaa.sounds.replace(/\u064e\u0627+/, vowel)), [jaa]);
+      return slips.find((s) => s.slip.kind === 'other')?.score ?? NaN;
+    };
+    expect(await said(`${A}${'\u0627'.repeat(4)}`)).toBeLessThan(-5);
+    expect(await said(`${I}\u06e6\u06e6`)).toBeGreaterThan(5);
+    expect(await said('\u06ea\u0640\u0640')).toBeGreaterThan(5);
+    expect(spellSlip('\u062c\u064e\u0627\u0653\u0621\u064e', { word: 0, letter: 0, kind: 'other', from: A, to: I })).toBe('\u062c\u0650\u064a\u0653\u0621\u064e');
   });
 
   it('zeigt das Wort, wie es gehört wurde', () => {

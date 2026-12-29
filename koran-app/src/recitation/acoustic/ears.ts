@@ -14,9 +14,10 @@ export const EAR_NAMES: readonly EarName[] = ['muaalem', 'tajweed', 'tilawa'];
 
 /**
  * letter = anderer Buchstabe, gone = Buchstabe fehlt, vowel = anderer Kurzvokal, lost = Kurzvokal verschluckt,
- * long = Kurzvokal zu lang (ʿilmā statt ʿilma), short = langer Vokal zu kurz (qālu statt qālū)
+ * long = Kurzvokal zu lang (ʿilmā statt ʿilma), short = langer Vokal zu kurz (qālu statt qālū),
+ * other = anderer langer Vokal (jīʾa oder jēʾa statt jāʾa)
  */
-export type SlipKind = 'letter' | 'gone' | 'vowel' | 'lost' | 'long' | 'short';
+export type SlipKind = 'letter' | 'gone' | 'vowel' | 'lost' | 'long' | 'short' | 'other';
 
 /** Möglicher Fehler an einem Laut. */
 export interface SoundSlip {
@@ -37,6 +38,9 @@ const LONG = ['\u0627', '\u06e5', '\u06e6'];
 const CONSONANTS = [...'ءبتثجحخدذرزسشصضطظعغفقكلمنهوي'];
 /** Nachklang (Qalqala) und kurze Pause: keine eigenen Laute */
 const NO_SOUND = /[\u0687\u06dc]/;
+/** So schreiben Muaalem und Tajweed-v2 ein zu e geneigtes a (majrēhā). */
+const IMALA_VOWEL = '\u06ea';
+const IMALA_LONG = '\u0640';
 const NUN = '\u0646';
 /** Ichfa: für den Vergleich wie n */
 const HIDDEN_NUN = '\u06ba';
@@ -78,6 +82,8 @@ interface Script {
   vowels: readonly number[];
   /** Klassen für einen gedehnten Vokal statt des kurzen */
   stretched(vowel: string): number[];
+  /** andere lange Vokale: was sie schreiben und der Vokal für die Anzeige */
+  otherLong(vowel: string): { said: number[]; vowel: string }[];
   /** Laut einer Klasse, für die Anzeige */
   soundOf(cls: number): string;
 }
@@ -86,6 +92,10 @@ interface Script {
 function phonetic(symbols: string, first: number): Script {
   const list = [...symbols];
   const cls = (sound: string): number => list.indexOf(sound === HIDDEN_NUN ? NUN : sound) + first;
+  const stretched = (vowel: string): number[] => {
+    const long = cls(LONG[VOWELS.indexOf(vowel)]);
+    return [cls(vowel), long, long];
+  };
   return {
     fold: [
       [list.indexOf('\u0687') + first, 0],
@@ -98,10 +108,12 @@ function phonetic(symbols: string, first: number): Script {
       })),
     consonants: CONSONANTS.map(cls),
     vowels: VOWELS.map(cls),
-    stretched: (vowel) => {
-      const long = cls(LONG[VOWELS.indexOf(vowel)]);
-      return [cls(vowel), long, long];
-    },
+    stretched,
+    otherLong: (vowel) => [
+      ...VOWELS.filter((v) => v !== vowel).map((v) => ({ said: stretched(v), vowel: v })),
+      // Imala: a, das zu e wird
+      ...(vowel === VOWELS[0] ? [{ said: [cls(IMALA_VOWEL), cls(IMALA_LONG), cls(IMALA_LONG)], vowel: VOWELS[2] }] : []),
+    ],
     soundOf: (c) => list[c - first],
   };
 }
@@ -141,6 +153,7 @@ function tilawa(): Script {
     consonants: CONSONANTS.map(cls),
     vowels: ['a', 'u', 'i'].map(cls),
     stretched: (vowel) => [cls('āūī'[VOWELS.indexOf(vowel)])],
+    otherLong: (vowel) => VOWELS.filter((v) => v !== vowel).map((v) => ({ said: [cls('āūī'[VOWELS.indexOf(v)])], vowel: v })),
     soundOf: (c) => (list[c] === 'a' ? VOWELS[0] : list[c] === 'u' ? VOWELS[1] : list[c] === 'i' ? VOWELS[2] : list[c]),
   };
 }
@@ -216,9 +229,22 @@ export async function scoreSlips(ear: EarName, heardRaw: Heard, words: readonly 
     };
     if (VOWELS.includes(sound)) {
       const next = signs[k + 1];
-      if (long) report('short', instead([script.vowels[VOWELS.indexOf(sound)]]), sound);
-      else if (next && LONG.includes(units[next.unit].sound)) {
+      /** ein anderer langer Vokal; `end` = nach der Dehnung */
+      const otherLong = (end: number): void => {
+        // Eine Dehnung (bis zu 6 Zeichen) braucht ein eigenes Fenster bis hinter ihr Ende.
+        const until = Math.min(all.length, end + AROUND);
+        const stop = Math.min(to, until < all.length ? places[until].from : places[all.length - 1].to + 3);
+        if (stop <= a) return;
+        const fits = (said: readonly number[]): number => sequenceLog(heard, a, stop, [...all.slice(first, starts[k]), ...said, ...all.slice(end, until)], 0);
+        const best = script.otherLong(sound).map(({ said, vowel }) => ({ score: fits(said), vowel })).reduce((x, y) => (y.score > x.score ? y : x));
+        report('other', best.score - fits(all.slice(starts[k], end)), best.vowel);
+      };
+      if (long) {
+        report('short', instead([script.vowels[VOWELS.indexOf(sound)]]), sound);
+        otherLong(starts[k + 1]);
+      } else if (next && LONG.includes(units[next.unit].sound)) {
         if (starts[k + 2] <= last) report('short', instead(classes, starts[k + 2]), sound);
+        otherLong(starts[k + 2]);
       } else {
         other('vowel', script.vowels);
         report('lost', instead([]));

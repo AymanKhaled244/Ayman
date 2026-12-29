@@ -159,7 +159,7 @@ export async function gatherOpinions({ reference, spans, pcm, sampleAt, frames, 
 /** Gewicht je Meinung, je Art ein Grundwert (gelernt: tools/model/ears/learn-weights.py). */
 const WEIGHTS: Record<EarName, number> & { best: number; least: number } = { muaalem: 0.88, tajweed: 1.24, tilawa: 0.89, best: -0.15, least: -0.04 };
 const BASE = -2.59;
-const KIND: Record<SlipKind, number> = { letter: -0.2, gone: -2.17, vowel: 2.14, lost: -0.86, long: 0.22, short: -0.69 };
+const KIND: Record<SlipKind, number> = { letter: -0.2, gone: -2.17, vowel: 2.14, lost: -0.86, long: 0.22, short: -0.69, other: 2.14 };
 /** Ab hier gibt es einen Hinweis. */
 export const LIMIT = -0.5;
 /** Letzter Buchstabe vor einer Pause: verklingt oft (khawf wie khawm), deshalb strenger, vor allem bei „anderer Buchstabe“. */
@@ -197,7 +197,7 @@ const TANWIN_OF: Record<string, string> = { '\u064e': '\u064b', '\u064f': '\u064
 /** Das Uthmani-Wort mit dem gehörten Laut, für „Gehört: …“. */
 export function spellSlip(display: string, slip: SoundSlip): string {
   const { letter, kind, to } = slip;
-  if (kind === 'short' || kind === 'long') return withLength(display, slip);
+  if (kind === 'short' || kind === 'long' || kind === 'other') return withLength(display, slip);
   let at = -1;
   return [...display]
     .map((ch) => {
@@ -222,7 +222,7 @@ const STRETCH: Record<string, readonly string[]> = {
 };
 
 /** Das Wort ohne die Dehnung nach dem Vokal von `letter` (qālu) oder mit einer zusätzlichen (ʿilmā). */
-function withLength(display: string, { letter, kind, from }: SoundSlip): string {
+function withLength(display: string, { letter, kind, from, to }: SoundSlip): string {
   const chars = [...display];
   let at = -1;
   const vowel = chars.findIndex((ch) => {
@@ -232,5 +232,7 @@ function withLength(display: string, { letter, kind, from }: SoundSlip): string 
   if (vowel < 0) return display;
   if (kind === 'long') return [...chars.slice(0, vowel + 1), STRETCH[from][0], ...chars.slice(vowel + 1)].join('');
   const stretch = chars.findIndex((ch, i) => i > vowel && STRETCH[from].includes(ch));
-  return stretch < 0 || stretch > vowel + 3 ? display : [...chars.slice(0, stretch), ...chars.slice(stretch + 1)].join('');
+  if (stretch < 0 || stretch > vowel + 3) return display;
+  if (kind === 'other') return [...chars.slice(0, vowel), to, ...chars.slice(vowel + 1, stretch), STRETCH[to][0], ...chars.slice(stretch + 1)].join('');
+  return [...chars.slice(0, stretch), ...chars.slice(stretch + 1)].join('');
 }

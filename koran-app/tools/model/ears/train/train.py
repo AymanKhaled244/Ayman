@@ -255,7 +255,7 @@ def corrupt(item, rate):
                 if not pool: continue
                 j, q = random.choice(pool); _, w2, u2, a2 = items[j]
                 if q + 2 < len(u2) and u2[q + 2][0] in LONG: continue
-                seg[i - 1] = w2[a2[q]:a2[q + 1]]; seg[i] = w2[a2[q + 1]:a2[q + 2]]; lab[i] = [o]
+                seg[i - 1] = w2[a2[q]:a2[q + 1]]; seg[i] = w2[a2[q + 1]:a2[q + 2]]; lab[i - 1] = [u2[q][0]] * u2[q][1]; lab[i] = [o]  # Schadda zählt mit
             elif what < .75: seg[i] = seg[i][:0]; lab[i] = []  # verschluckt
             else:  # zu lang
                 pool = bank.get((r, LONG_OF[c], ''))
@@ -263,8 +263,15 @@ def corrupt(item, rate):
                 j, q = random.choice(pool); _, w2, u2, a2 = items[j]
                 seg[i] = np.concatenate([seg[i], w2[a2[q]:a2[q + 1]]]); lab[i] = [c] + [LONG_OF[c]] * u2[q][1]
         elif c in LONG:
-            if k > 3 or what < .5: seg[i] = seg[i][:0]; lab[i] = []  # Dehnung fehlt
-            else: continue
+            if k > 3 or what < .4: seg[i] = seg[i][:0]; lab[i] = []  # Dehnung fehlt
+            else:  # anderer langer Vokal (jīʾa statt jāʾa): Silbe samt Dehnung vom selben Rezitator
+                if i < 2 or u[i - 2][0] not in CONS or u[i - 1][0] not in VOWEL or (i - 3 in done): continue
+                o = random.choice([x for x in VOWEL if LONG_OF[x] != c])
+                pool = bank.get((r, u[i - 2][0], o)) or []
+                fit = [(j, q) for j, q in random.sample(pool, min(len(pool), 40)) if q + 2 < len(items[j][2]) and items[j][2][q + 2][0] == LONG_OF[o] and items[j][2][q + 2][1] <= 3]
+                if not fit: continue
+                j, q = random.choice(fit); _, w2, u2, a2 = items[j]
+                for d in range(3): seg[i - 2 + d] = w2[a2[q + d]:a2[q + d + 1]]; lab[i - 2 + d] = [u2[q + d][0]] * u2[q + d][1]
         elif c in CONS and k <= 2:
             if what < .25: seg[i] = seg[i][:0]; lab[i] = []  # Buchstabe fehlt
             else:

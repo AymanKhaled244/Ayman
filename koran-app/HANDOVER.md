@@ -60,7 +60,7 @@ Eine App zum Koran-Lernen: Man rezitiert, die App hört zu und zeigt Wort für W
 - Whisper („Genau“/„Schnell“) ist seit 22.12.2026 entfernt; alter Stand: Commit `617c429`.
 - Audio-Quellen und Pflicht-Nennung: `docs/audio-sources.md`. Zeitdaten höchstens 7 Tage speichern und nie ins Repo legen.
 
-**Prüfen** (in `koran-app/`): `npm install`, `npx tsc --noEmit -p .`, `npx jest --testTimeout=20000` (492 Tests), `npx eslint src modules tools` (0 Fehler; alte Ordner `tools/test-space/wasm` und `tools/model/work` ausnehmen, falls vorhanden), `npx expo-doctor`.
+**Prüfen** (in `koran-app/`): `npm install`, `npx tsc --noEmit -p .`, `npx jest --testTimeout=20000` (494 Tests), `npx eslint src modules tools` (0 Fehler; alte Ordner `tools/test-space/wasm` und `tools/model/work` ausnehmen, falls vorhanden), `npx expo-doctor`.
 
 **Zugänge und Stolpersteine:**
 - Hugging Face und Expo sind über die Umgebung „Ayman“ angemeldet; der Schlüssel wird unterwegs eingesetzt. Programme brauchen nur einen Platzhalter, z. B. `EXPO_TOKEN=proxy-injected`. Echte Schlüssel nie in Chat oder Repo (**das Repo ist öffentlich**).
@@ -123,6 +123,12 @@ In der Ausgabe steht `https://c-….on.expo.app`. Ayman bekommt denselben Link m
 **Ausgelassene Verse (24.12., Commit e5ea31c).** Meldung aus dem Test: Nach einem übersprungenen Vers kam nicht gleich ein Hinweis. Ursache: Die lange Dehnung am Versende galt als Aussetzer des Modells, der fehlende Vers blieb unmarkiert, live und oft auch nach dem Stopp. Jetzt: Grenze 3,2 s; live wird die Lücke nochmal angehört, bevor „ausgelassen“ kommt (`LiveAligner.confirmMissing`); ein ganzer Vers braucht nur einen Zwischenstand; Text „Vers 3 ausgelassen“ über dem Knopf. Gemessen an sechs Profi-Lesern (je ein Vers herausgeschnitten, 78 Fälle, live): 5 stumm, sonst Hinweis nach 1,5 bis 10,5 s, im Mittel gut 4 s. Vorher 9 von 71 stumm. Nach dem Stopp, Fatiha, 4 Leser: 1 von 12 nicht markiert, vorher 6. Live-Fehlalarm in 4 von 55 fehlerfreien Aufnahmen, keiner davon neu. Drei der Leser waren zuerst zurückgehalten, dann aber für die letzte Änderung mit angesehen. Laien-Aufnahmen mit ausgelassenem Vers und die Rechenzeit auf einem echten Handy sind ungemessen.
 
 **Nur noch eine Bewertung, die strenge** (Aymans Entscheidung, 29.12.): Auswahl „Genauigkeit“ ist aus App und Testseite entfernt, die Grenzen von „Streng“ gelten immer. Preis, gemessen an 258 Laien-Clips (896 gehörte Wörter): blaue Hinweise 7,4 statt 3,8 %, rot gleich (1,0 %).
+
+**Rückmeldung 29.12. abends** (An-Nasr und Quraisch, Testseite f2a37e8; Aufnahmen angefragt, noch nicht da):
+- An-Nasr 21:58, laut Ayman richtig gelesen: naṣru blau („naṣra“) und wa-l-fatḥ „ausgelassen“, beides zu Unrecht. Ohne Aufnahme nicht geklärt.
+- An-Nasr 21:59: fī (V. 2) und innahū (V. 3) wirklich ausgelassen und gefunden. jēʾa (Imala, Khalaf ʿan Hamza) statt jāʾa nicht gefunden: Lange Vokale wurden nur auf „zu kurz“ geprüft, 4-fache Dehnungen gar nicht. Neu in `ears.ts`: `other` (anderer langer Vokal, auch Imala). **Grundwert in `verdict.ts` vorläufig wie bei `vowel`, Fehlalarme werden noch gemessen, nicht online.** Im Training (`corrupt`) fehlte dieser Fehler auch, ist ergänzt.
+- Quraisch 22:04: ausgelassenes min (V. 4) und fehlendes m in īlāfihim (V. 2) gefunden; li-īlāfi (V. 1) blau „li-ilāfi“, laut Ayman richtig gelesen.
+- „Du“ blieb am iPhone nach weiteren Aufnahmen stumm oder fehlte: vermutlich der alte Ton-Ausgang; jetzt nach jeder Aufnahme ein frischer. Am iPhone noch nicht bestätigt.
 
 **yulid / yūlid in 112:3** (Aymans Aufnahme, 29.12.): yūlid blieb grün, obwohl das Modell es im ganzen Vers hingeschrieben hatte; gezählt wurde nur das einzeln gehörte, undeutliche Wort. Neue Regel in `soundLook.ts` (`WHOLE_SURE`): Steht der falsche Laut schon im ganzen Vers klar da, genügt es, dass das einzelne Wort nicht klar dagegen spricht. Unabhängige Kontrolle: 0 zusätzliche Hinweise in 896 richtigen Laien-Wörtern (höchster Wert dort 4,9, Grenze 6), eingebaute Fehler bei 8 Profis 44 statt 40 von 48. Ein falscher Hinweis auf dem Nachbarwort eines echten Fehlers. Die Aufnahme, an der die Regel entstand, ist kein unabhängiger Beleg; es fehlen weitere echte Fehler von Laien.
 Dazu behoben: Sehr kurze Aufnahmen, in denen jedes Wort nur einen Vokal-Hinweis hatte, endeten mit „nichts verstanden“.
