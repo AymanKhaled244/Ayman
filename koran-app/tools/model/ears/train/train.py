@@ -26,6 +26,7 @@ import urllib.request
 
 SEED = int(os.environ.get('SAAT', 7))
 LEARNERS = float(os.environ.get('LERNENDE', .35))  # Anteil echter Lernender
+RATE_SHARE = float(os.environ.get('LERNRATE', 1))  # kleiner = bleibt näher am Ausgangsmodell
 random.seed(SEED); np.random.seed(SEED); torch.manual_seed(SEED)
 DEV = 'cuda' if torch.cuda.is_available() else 'cpu'
 RATE, HOP = 16000, 160
@@ -467,7 +468,7 @@ def progress(t):
     return min(1, max(t / steps, (time.time() - begin) / max(1, MAX_SECONDS - (begin - START))))
 
 
-opt = torch.optim.AdamW([{'params': body, 'lr': 5e-5}, {'params': heads, 'lr': 3e-4}], weight_decay=.01)
+opt = torch.optim.AdamW([{'params': body, 'lr': 5e-5 * RATE_SHARE}, {'params': heads, 'lr': 3e-4 * RATE_SHARE}], weight_decay=.01)
 sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda t: min(1, (t + 1) / 300) * (.5 + .5 * math.cos(math.pi * progress(t))) + .01)
 scaler = torch.amp.GradScaler('cuda', enabled=DEV == 'cuda')
 import multiprocessing as mp
