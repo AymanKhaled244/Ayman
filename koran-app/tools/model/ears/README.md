@@ -4,13 +4,13 @@ Ziel: kleine Lautfehler finden, die das Buchstaben-Modell aus dem Gedächtnis �
 
 | Modell | Größe | Lizenz | Quelle |
 |---|---|---|---|
-| Kleines Muaalem (nur im Branch) | 126 MB int8 | QML 1.1: keine Werbung | `obadx/muaalem-fastconformer-base-v1` |
+| Kleines Muaalem | 126 MB int8 | QML 1.1: keine Werbung | `obadx/muaalem-fastconformer-base-v1` |
 | Tilawa v6 (stream) | 25,5 MB int8 | MIT | `Abdelkareem/tilawa-v6-litert` |
 | Tajweed-v2 | 26,2 MB int8 | Apache-2.0 laut Karte, aber von Muaalem v3_2 abgeleitet (QML 1.1: keine Werbung) | `Hisnlabs/tajweed-v2` |
 
 Ablauf: Das Buchstaben-Modell findet die Wörter wie bisher. Danach hören die Aussprache-Modelle die ganze Aufnahme einmal. `ears.ts` rechnet je
 möglichem Fehler, um wie viel besser der falsche Laut passt; `verdict.ts` addiert die Meinungen gewichtet. Über der Grenze gibt es einen Hinweis.
-Online (drei Modelle): verschluckte Vokale nur, wenn beide zustimmen, widersprechen darf keines klar (`AGAINST`). Im Branch (vier): Muaalem und mindestens ein weiteres müssen dafür sein.
+Muaalem und mindestens ein weiteres müssen dafür sein; bei einem anderen langen Vokal alle drei.
 
 ## Ergebnis der ganzen App-Kette
 
@@ -51,7 +51,7 @@ damit ist Nachtrainieren mit echten Lernenden erlaubt. Kein YouTube: Nutzungsbed
 **Korrektur:** Zuerst stand hier „10 von 304“ falsch markierte Clips. Diese Messung lief noch ohne die endgültigen Gewichte, richtig sind 40. Die AUC-Werte und die
 Prozente unter „Versuch“ für richtig bewertete Clips beruhen auf demselben Fehler und sind zu günstig.
 
-## Kleines Muaalem als drittes Aussprache-Modell (29.12.2026): eingebaut im Branch, NICHT online
+## Kleines Muaalem als drittes Aussprache-Modell (29.12.2026): erste Fassung
 
 Vorab, nur an den Modellen gerechnet (Gewichte gelernt, nach Personen getrennt): 19–20 von 25 Fehlern bei rund 60 von 1.239 falsch. Das war Grund genug zum Einbauen.
 Danach dieselben 444 Aufnahmen durch die ganze Kette, alte Fassung gegen neue:
@@ -68,6 +68,23 @@ Gepaart: Bei den Fachleuten kommen 3 Fehler dazu, 1 geht verloren; der Rückgang
 Achtung: Die Grenzen (`LIMIT`, `LIMIT_AT_END`, `LETTER_LIMIT_AT_END`) wurden an genau diesen Aufnahmen ausgesucht (über 50 Einstellungen verglichen), die neuen Zeilen sind also
 eher zu günstig. 22 echte Fehler reichen nicht, um weiter an Grenzen zu drehen. Es braucht mehr geprüfte Aufnahmen oder nachtrainierte Modelle.
 Werkzeuge: `learn-weights.py`, `compare-versions.py`.
+
+## Veröffentlicht am 29.12.2026 abends: vier Modelle, strengere Buchstaben, lange Vokale (373fee1)
+
+807 Aufnahmen, deren Sprecher in keinem Training vorkommen (`crc32(reciter_id) % 2 == 1`; in der alten Prüfliste stammten 64 von 240 Clips aus der Trainingshälfte), gepaart:
+
+| | vorher online (f2a37e8) | jetzt | Unterschied, 95 % |
+|---|---|---|---|
+| Fachleute: Fehler gefunden | 12/22 | 14/22 | −2 bis +6 |
+| Fachleute: zu Unrecht | 53/1.226 | 36/1.226 | −30 bis −5 |
+| RetaSy „falsch“ markiert | 106/267 | 100/267 | −17 bis +5 |
+| RetaSy „richtig“ markiert | 37/280 | 43/280 | −5 bis +21 |
+| Profis eingesetzt gefunden | 71/90 | 69/90 | −8 bis +4 |
+| Profis zu Unrecht | 5/656 | 2/656 | −7 bis 0 |
+| anderer langer Vokal eingesetzt (4 fremde Rezitatoren) | 34/82 | 60/82 | |
+
+Der Gewinn liegt bei den Fehlalarmen und bei langen Vokalen, sonst etwa gleichauf. `LETTER_LIMIT` (0,5) und die Regel für lange Vokale wurden an diesen Aufnahmen gewählt, die Zahlen sind
+also eher etwas zu günstig. Dritter Beleg ist nur eine einzelne echte Aufnahme (jēʾa statt jāʾa).
 
 ## Großes Muaalem v3.2 an echten Lernenden (29.12.2026): bringt nichts
 

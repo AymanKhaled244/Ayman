@@ -9,14 +9,14 @@
 - ✅ Spracherkennung auf dem Gerät (Aufnahme, Modell-Download, Buchstaben-Modell); auf einem echten Handy noch nie gelaufen
 - ✅ Oberfläche: Suren-Liste, Lesen, Üben, Auswendig, Einstellungen, Über die App
 - ✅ Live-Rückmeldung beim Rezitieren: rot + sanfter Ton + leichte Vibration, Klang bei fehlerfreiem Vers
-- ✅ Online drei Sprachmodelle zusammen (226 MB, ein Download): eins findet die Wörter, zwei prüfen die Aussprache; Whisper ist entfernt. Eigene Kopie: huggingface.co/KoranApp/koran-app-models
+- ✅ Vier Sprachmodelle zusammen (352 MB, ein Download): eins findet die Wörter, drei prüfen die Aussprache; Whisper ist entfernt. Eigene Kopie: huggingface.co/KoranApp/koran-app-models
 - ✅ Design „Morgenlicht“ (hell + Nacht), eigenes App-Symbol + Startbildschirm
 - ✅ Audio: Wort antippen → Aussprache; 7 Scheichs (Alafasy, Husary, Husary Lehr-Stil, Minshawi, Abdul Basit ×2, Sudais); Mitlesen Wort für Wort mit Auto-Scrollen; Vers wiederholen, Tempo 0,75–1,25×
   - Quelle: Quran Foundation (quran.com), Werbung erlaubt, Nennung Pflicht (in „Über die App“). Details: `docs/audio-sources.md`
   - Risiko: Schnittstelle für Mitlese-Zeiten ist „veraltet“ – fällt sie weg, laufen Audio + Wort antippen weiter, nur das Aufleuchten nicht
 - ✅ Sprachmodell nicht im iCloud-Backup (Apple-Regel 2.23)
 - ✅ Neue Erkennung in App und Testseite: bei Laien-Stimmen 1 % statt 12 % der richtigen Wörter zu Unrecht rot, 104 von 113 absichtlichen Fehlern erkannt – Details `tools/model/acoustic-test/README.md`
-- ✅ Testseite öffentlich, ohne Anmeldung: https://koranapp-koran-test.static.hf.space (am iPhone und auf Android-Handys von ersten Testern benutzt) Seit 29.12. abends: Code f2a37e8 plus Seiten-Verbesserungen aus 91f1102 („Du“ nach weiteren Aufnahmen, „Aufnahme verschicken“); Erkennung unverändert
+- ✅ Testseite öffentlich, ohne Anmeldung: https://koranapp-koran-test.static.hf.space (am iPhone und auf Android-Handys von ersten Testern benutzt) Stand 29.12. abends: Commit 373fee1 mit vier Modellen (352 MB), „Du“ nach weiteren Aufnahmen, „Aufnahme verschicken“
 - ✅ Android-App (APK, 102 MB, kostenlos ohne Store) gebaut; eine frühere Fassung lief im simulierten Handy ohne Absturz, die neueste wurde nur gebaut; **auf einem echten Handy noch nie gelaufen**. Anleitung: `docs/android-bauen.md`
 - ✅ Unabhängige Kontrolle der Erkennung abgeschlossen: kein schwerer Fehler offen, kleinere Punkte in `HANDOVER.md`
 - ✅ Kleine Fehler im Wort: falsche Konsonanten, Vorsilben und Endungen werden rot, falsche Kurzvokale „Aussprache prüfen“; الٓمٓ usw. nie mehr falsch; ausgelassener Vers als eine Zeile
@@ -28,8 +28,8 @@
 - ✅ Aymans Test am iPhone (Al-Ikhlas, 29.12.): richtig gelesen → alles grün, zwei ausgelassene Wörter → gefunden, Auswertung in 1 Sekunde. „yūlid“ statt „yūlad“ wurde übersehen und wird jetzt gefunden
 - ✅ Nur noch eine Bewertung: immer streng, keine Auswahl mehr. Bei Laien bekommen rund 5 von 100 richtigen Wörtern einen blauen Hinweis, rot 1 von 100
 - ✅ Android-App mit den drei Modellen neu gebaut (29.12., 102 MB); noch nie gestartet, auch nicht im Emulator
-- ⚠️ **An echten Lernenden findet die App bisher nur etwa jeden zweiten Fehler** (159 Lernende, von Fachleuten geprüft: 12 von 22, seit auch Vokallängen geprüft werden), 4 % der richtigen Wörter werden falsch markiert. Nächster Schritt: Nachtraining auf Kaggle (`tools/model/ears/train/train.py`). Die ersten Läufe (29.12.) waren unbrauchbar: zu wenig Grafikspeicher, dann falsch beschriftete Übungsfehler. Beides ist behoben. Seit 29.12. 21:56 UTC warten zwei korrigierte Aufträge: `koran-ohr-training-3` und `koran-ohr-training-2` (mehr echte Lernende). Höchstens 3,5 Stunden je Auftrag, ein Ergebnis gibt es noch nicht
-- ✅ Drei Sprachmodelle zusammen (226 MB): 235 statt 170 von 288 eingesetzten Fehlern bei unbekannten Stimmen gefunden, gleich wenige Fehlalarme. Dafür darf die App nie Werbung zeigen
+- ⚠️ **An echten Lernenden findet die App bisher nur etwa jeden zweiten Fehler** (159 Lernende, von Fachleuten geprüft: 14 von 22), 3 % der richtigen Wörter werden falsch markiert. Nächster Schritt: Nachtraining auf Kaggle (`tools/model/ears/train/train.py`). Die ersten Läufe (29.12.) waren unbrauchbar: zu wenig Grafikspeicher, dann falsch beschriftete Übungsfehler. Beides ist behoben. Seit 29.12. 21:56 UTC warten zwei korrigierte Aufträge: `koran-ohr-training-3` und `koran-ohr-training-2` (mehr echte Lernende). Höchstens 3,5 Stunden je Auftrag, ein Ergebnis gibt es noch nicht
+- ✅ Erste Fassung mit drei Sprachmodellen (226 MB, 29.12. mittags): 235 statt 170 von 288 eingesetzten Fehlern bei unbekannten Stimmen gefunden, gleich wenige Fehlalarme. Dafür darf die App nie Werbung zeigen
 - ⚠️ Viertes Modell (kleines Muaalem, zusammen 352 MB) ist im Code eingebaut, aber **nicht online und nicht in der APK**: im direkten Vergleich kein klarer Gewinn (14 statt 12 von 22 Fehlern, bei einer zweiten Gruppe mehr Fehlalarme). Zahlen: `tools/model/ears/README.md`
 - ✅ 492 automatische Tests grün, darunter Aymans Aufnahmen (ohne Ton)
 - 📄 Für einen neuen Chat: `HANDOVER.md`
