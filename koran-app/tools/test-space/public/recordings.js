@@ -168,6 +168,6 @@
     render();
   }
 
-  window.KoranRecordings = { save };
+  window.KoranRecordings = { save, share: (blob, surah) => exportFile({ id: Date.now(), surah, type: blob.type, data: blob }) };
   init();
 })();

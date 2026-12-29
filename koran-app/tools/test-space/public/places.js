@@ -54,6 +54,18 @@
 
   let context = null;
 
+  /**
+   * Nach einer Aufnahme ist ein älterer Ton-Ausgang am iPhone oft unbrauchbar: Er bleibt stumm oder startet nie. Deshalb gibt
+   * es nach jeder Aufnahme einen frischen.
+   */
+  function dropContext() {
+    context?.close().catch(() => {});
+    context = null;
+  }
+
+  /** So lange darf das Einschalten dauern, danach kommt ein Hinweis statt Stille. */
+  const START_MS = 2000;
+
   /** `load`: liefert die Aufnahme als Int16, 16 kHz (dieselben Samples, aus denen die Zeiten stammen). */
   async function playOwn(key, load, { startMs, endMs }, say) {
     const sources = [];
@@ -63,24 +75,29 @@
       // Sonst schaltet der Lautlos-Schalter am iPhone „Du“ stumm (Web Audio), „Richtig“ aber nicht.
       if (navigator.audioSession) navigator.audioSession.type = 'playback';
       // Noch im Tippen starten, vor jedem Warten: Sonst bleibt iOS stumm.
-      context ??= new (window.AudioContext || window.webkitAudioContext)();
-      const running = context.resume();
+      if (context && context.state !== 'running') dropContext();
+      const output = (context ??= new (window.AudioContext || window.webkitAudioContext)());
+      const running = Promise.race([output.resume(), new Promise((resolve) => setTimeout(resolve, START_MS))]);
       const samples = await load();
       await running;
       if (sound !== mine) return;
+      if (output.state !== 'running') {
+        dropContext();
+        throw new Error('stumm');
+      }
       const part = samples.subarray(L.msToSamples(startMs), L.msToSamples(endMs));
       if (part.length === 0) throw new Error('leer');
-      const buffer = context.createBuffer(1, part.length, L.PCM_SAMPLE_RATE);
+      const buffer = output.createBuffer(1, part.length, L.PCM_SAMPLE_RATE);
       buffer.getChannelData(0).set(Float32Array.from(part, (v) => v / 32768));
-      const source = context.createBufferSource();
+      const source = output.createBufferSource();
       source.buffer = buffer;
-      source.connect(context.destination);
+      source.connect(output.destination);
       source.onended = () => finish(mine);
       source.start();
       sources.push(source);
     } catch {
       finish(mine);
-      say('Deine Aufnahme ließ sich nicht abspielen.');
+      say('Deine Aufnahme ließ sich nicht abspielen. Tippe nochmal auf „Du“.');
     }
   }
 
@@ -154,5 +171,5 @@
     return ul;
   }
 
-  window.KoranPlaces = { list, paint, silence, stop };
+  window.KoranPlaces = { dropContext, list, paint, silence, stop };
 })();

@@ -427,6 +427,7 @@ const ICONS = {
   retry: '<path d="M19 12a7 7 0 1 1-2.05-4.95M19 4.5V8h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   forward: '<path d="M5 12h13M13 6.5 18.5 12 13 17.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   ear: '<path d="M7 9.5a5 5 0 0 1 10 0c0 3-2.5 3.8-3 6.2-.4 2-1.6 3.3-3.4 3.3A2.6 2.6 0 0 1 8 16.4M10 10a2 2 0 0 1 4 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
+  share: '<path d="M12 15V4M8 7.5 12 3.5l4 4M5.5 12v6.5a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
   warning: '<path d="M12 3 2.5 20h19L12 3z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.3v.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
 };
 
@@ -552,6 +553,7 @@ function renderResult(job) {
   } else {
     buttons.append(button(`Weiter ab Vers ${next}`, 'forward', () => goto(next)), button(`Nochmal ab Vers ${job.verse}`, 'retry', again, true));
   }
+  if (job.blob) buttons.append(button('Aufnahme verschicken', 'share', () => window.KoranRecordings.share(job.blob, job.surah), true));
   dock.append(el('p', { class: 'r-note', text: L.RESULT_CAVEAT }), buttons);
   setControlsDisabled(false);
   dock.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -610,6 +612,7 @@ async function startRecording() {
   state.phase = 'starting';
   setControlsDisabled(true);
   window.KoranPlaces.silence();
+  window.KoranPlaces.dropContext();
   if (navigator.audioSession) navigator.audioSession.type = 'auto'; // 'playback' (places.js) sperrt das Mikrofon
   window.__lastJob = null; // hält den Ton der letzten Aufnahme
   // AudioContext im Tipp erzeugen (iOS verlangt eine Nutzeraktion).
@@ -847,6 +850,7 @@ async function recognize(take) {
       await ensureEngine();
     }
     const samples = await decodeTo16k(blob);
+    job.blob = blob; // für „Aufnahme verschicken“
     job.samples = samples; // für „Du“; mit dem Ergebnis verschwindet auch der Ton
     job.debug.audioSeconds = L.samplesToMs(samples.length) / 1000;
     job.debug.lostSeconds = Math.round((wallSeconds - job.debug.audioSeconds) * 100) / 100;
