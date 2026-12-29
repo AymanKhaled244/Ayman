@@ -1,7 +1,7 @@
 # Android-APK bauen (geprüft am 22.12.2026 auf Linux, 4 Kerne, 16 GB)
 
 Nie im Repo bauen: `npx expo prebuild` legt `android/` an. Immer in einer Kopie arbeiten.
-Zuletzt gebaut: Commit 94876d2, 99 MB, SHA-256 `984c177eb6222da446dc497df090560d591c751cffbf787c3082132c34a01dcd`.
+Zuletzt gebaut: Commit 951c1df (29.12.2026, drei Modelle), 102 MB, SHA-256 `1299f07be6f646e4b091bbf006f6310f65e4a3f708d0fe74196179b1be475d4e`. Nur gebaut, nicht gestartet.
 Die Datei selbst liegt nicht im Repo, Ayman hat sie im Chat bekommen.
 
 ## 1. Einmalig: Werkzeuge
@@ -35,6 +35,7 @@ cd android && NODE_ENV=production CI=1 ./gradlew :app:assembleRelease \
 - Für den Emulator `-PreactNativeArchitectures=x86_64`.
 - Erster Bau etwa 25 Minuten, danach 2 bis 12. Mehr Speicher/Worker führte hier zum Abbruch durch den Kernel.
 - Antwortet Maven Central mit 429, hilft ein Gradle-Init-Skript mit dem Google-Spiegel derselben Dateien (`maven-central.storage-download.googleapis.com/maven2`).
+  Der Spiegel muss an ERSTER Stelle stehen, auch in `pluginManagement` und `buildscript`: Das Plugin-Portal leitet sonst zu Maven Central weiter.
 
 ## 4. Prüfen
 Mit den Werkzeugen aus `$ANDROID_HOME/build-tools/36.0.0`: `aapt2 dump badging <apk>` (Rechte, SDK-Stufen, ABIs), `apksigner verify --print-certs <apk>`, `zipalign -c -P 16 4 <apk>`.
