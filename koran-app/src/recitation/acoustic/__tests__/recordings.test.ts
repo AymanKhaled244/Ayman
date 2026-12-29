@@ -61,10 +61,10 @@ describe('Aufnahme 2: Luqman 1–10 mit absichtlichen Fehlern', () => {
     expect(at(result, verse, wordIndex)?.status).toBe(status);
   });
 
-  // 2:1 klingt nach ayati, 5:2 meldet nur die strenge Grenze: Hinweise, keine Fehler.
+  // 2:1 klingt nach ayati: ein Hinweis, kein Fehler.
   it('meldet außerdem nur Vers 6, die zwei Stellen in 31:10, die auch im zweiten Blick anders klingen, und Vokal-Hinweise', () => {
     expect(places(summarizeResult(result).mistakes)).toEqual([
-      '2:0 vowel', '2:1 vowel', '4:1 wrong', '4:2 wrong', '4:8 wrong', '5:2 vowel', '6:0 verse', '7:13 wrong', '10:9 wrong', '10:11 wrong',
+      '2:0 vowel', '2:1 vowel', '4:1 wrong', '4:2 wrong', '4:8 wrong', '6:0 verse', '7:13 wrong', '10:9 wrong', '10:11 wrong',
     ]);
   });
 

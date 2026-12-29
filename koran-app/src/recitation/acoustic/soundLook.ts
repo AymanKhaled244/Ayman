@@ -269,6 +269,11 @@ const LIMITS: Record<Sort, number> = { ending: 0.7, tanwin: 0.5, mixed: 2, vowel
  * Bei richtig gelesenen Wörtern kam „ganz“ höchstens auf 4,9 (319 Laien-Clips, 87 Profi-Verse).
  */
 const WHOLE_SURE = 6;
+/**
+ * Umgekehrt: Passt im ganzen Vers das Soll-Wort besser, muss der Ausschnitt um diesen Anteil deutlicher sein. Kurze Wörter
+ * klingen ausgeschnitten oft falsch (qul wie qal, scharr wie sarr). Nur ein Anteil, weil dort auch das Gedächtnis mitredet.
+ */
+const WHOLE_AGAINST = 0.1;
 const ALONE_AGAINST = -4;
 /** Ab hier ist ein anderer Buchstabe ein Fehler und nicht nur ein Hinweis. */
 const SURE_LETTER = 8;
@@ -338,7 +343,7 @@ export async function lookAtSounds(input: SoundInput): Promise<Map<number, Sound
     if (!single) continue;
     let best = 0;
     sortsOf(p).forEach((sort, k) => {
-      const score = combine(sort, single[k], pair.get(p.index)?.[k]);
+      const score = combine(sort, single[k], pair.get(p.index)?.[k]) + WHOLE_AGAINST * Math.min(0, p.whole[k] ?? 0);
       const evident = p.whole[k] >= WHOLE_SURE && single[k] > ALONE_AGAINST;
       const margin = Math.max(score - LIMITS[sort], evident ? p.whole[k] - WHOLE_SURE + single[k] - ALONE_AGAINST : -Infinity);
       if (margin <= best) return;

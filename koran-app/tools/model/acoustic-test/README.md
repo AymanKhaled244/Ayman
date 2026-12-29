@@ -91,6 +91,7 @@ gehörten Wort; nur ein sehr deutlich anderer Buchstabe wird `wrong`.
   erlaubt (`readings.ts`), wird der Laut nicht geprüft.
 - Rechenzeit: Wörter, deren Abweichungen schon im ganzen Stück aussichtslos sind, kommen nicht in die Ketten; lange Dehnungen werden darin
   gekürzt; höchstens 90 s Ketten je Aufnahme (die verdächtigsten Wörter zuerst). Die Grenze greift ab etwa 2 Minuten Ton.
+- Passt im ganzen Vers das Soll-Wort besser, muss der Ausschnitt deutlicher sein (`WHOLE_AGAINST`), siehe `HANDOVER.md`, Abschnitt 5.
 - Seit 29.12.2026 gelten immer die Grenzen, die in den Tabellen „Streng“ heißen; „Normal“ gibt es nicht mehr.
 - Steht der falsche Laut schon im ganzen Vers klar da (`WHOLE_SURE`), genügt ein einzelnes Wort, das nicht klar dagegen spricht. Kontrolle
   an der zurückgehaltenen Laien-Hälfte (896 Wörter): kein Hinweis mehr. Eingesetzte yūlid/yalid in 112:3, 8 Profis, auch schnell und mit
