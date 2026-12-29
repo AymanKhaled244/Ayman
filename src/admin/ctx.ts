@@ -11,7 +11,7 @@ export interface AdminCtx {
   tasks: Task[]
   /** Datenbank-Funktionen der gewählten Webseite */
   office: Office
-  /** "Hauptseite" oder wie die andere heißt */
+  /** Name im Umschalter, zum Beispiel "Männer" */
   label: string
   /** "Helfern" oder "Helferinnen" */
   people?: string

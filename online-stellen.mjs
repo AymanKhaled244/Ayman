@@ -141,7 +141,9 @@ if (arg.einspielen) {
 
 const area = (d) => ({ id: d.path.split('/')[1], ...Object.fromEntries(Object.entries(d.fields).map(([k, v]) => [k, v.stringValue ?? Number(v.integerValue)])) })
 const sites = docs.filter((d) => /^areas\/[^/]+$/.test(d.path)).map(area).sort((a, b) => a.order - b.order)
-if (!sites.length) sites.push({ id: 'haupt', order: 0, site: project, label: 'Hauptseite', name: 'Verein der Zukunft', people: 'Helfern', url: `https://${project}.web.app` })
+if (!sites.length) sites.push({ id: 'haupt', order: 0, site: project, label: 'Männer', name: 'Verein der Zukunft', people: 'Helfern', url: `https://${project}.web.app` })
+// Bis zum 29.12.2026 hieß die erste Seite im Umschalter der Leitung anders.
+if (sites[0].label === 'Hauptseite') sites[0].label = 'Männer'
 if (arg.adresse) {
   let s = sites.find((x) => x.site === arg.adresse)
   if (!s) {

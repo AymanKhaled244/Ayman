@@ -68,7 +68,7 @@ beforeEach(async () => {
   await env.clearFirestore()
   await seed(async (db) => {
     await Promise.all([
-      setDoc(doc(db, HAUPT), { label: 'Hauptseite', order: 0 }),
+      setDoc(doc(db, HAUPT), { label: 'Männer', order: 0 }),
       setDoc(doc(db, ZWEI), { label: 'Zweite', order: 1 }),
       setDoc(doc(db, 'admins/admin-uid'), { at: ts(NOW) }),
       setDoc(doc(db, HAUPT, 'config/app'), { seasonStart: TODAY, seasonEnd: addDays(TODAY, 29) }),

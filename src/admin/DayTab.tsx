@@ -6,7 +6,7 @@ import { addDays, clock, dateKey, longDate } from '../lib/time'
 import type { Shift, TimeRef } from '../lib/types'
 import { Icon } from '../ui/Icon'
 import { Sheet } from '../ui/Sheet'
-import { Meter, Names, Status } from '../ui/TaskParts'
+import { Names, Seats, Status } from '../ui/TaskParts'
 import { Gaps } from './Gaps'
 import { TaskForm } from './TaskForm'
 import { firstDay, useAdmin, useShifts } from './ctx'
@@ -104,7 +104,7 @@ function Row({ s, onOpen }: { s: Shift; onOpen: (o: Open) => void }) {
         <Status shift={s} now={now} />
       </div>
       {s.note && <p className="card-note">{s.note}</p>}
-      {!s.cancelled && <Meter shift={s} word={people} />}
+      {!s.cancelled && <Seats shift={s} now={now} word={people} />}
       <Names shift={s} extra={(key, name) => (
         <button className="adm-x" onClick={() => onOpen({ kind: 'remove', id: s.id, key, name })}><Icon name="close" /><span className="vh">{name} bei {s.title} austragen</span></button>
       )} />

@@ -23,13 +23,23 @@ export function Status({ shift: s, now }: { shift: Shift; now: Date }) {
   return <span className={`state ${kind}`}><Icon name={icon} />{text}</span>
 }
 
-/** "3 von 5 Helfern" mit Balken */
-export function Meter({ shift: s, word = site().people }: { shift: Shift; word?: string }) {
-  const full = free(s) === 0
+const ARCH = 'M1 45.2V18C1 10.5 8 8.8 13 5.6 16 3.7 17.3 2.4 18 1 18.7 2.4 20 3.7 23 5.6 28 8.8 35 10.5 35 18V45.2z'
+
+/** "3 von 5 Helfern", darunter ein Torbogen je Platz. Besetzte tragen den Anfangsbuchstaben, freie leuchten in Gold, der dunkle bist du. */
+export function Seats({ shift: s, uid, now, word = site().people }: { shift: Shift; uid?: string; now: Date; word?: string }) {
+  const people = peopleList(s)
+  const lit = ['open', 'closed'].includes(shiftState(s, now))
   return (
-    <div className={full ? 'meter full' : 'meter'}>
+    <div className="seats">
       <p>{taken(s)} von {s.seats} {word}</p>
-      <svg viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="4" /><rect className="fill" width={s.seats ? Math.min(100, (taken(s) / s.seats) * 100) : 0} height="4" /></svg>
+      {s.seats <= 20 && (
+        <div className={lit ? 'arches lit' : 'arches'} aria-hidden="true">
+          {Array.from({ length: s.seats }, (_, i) => {
+            const p = people[i]
+            return <svg key={i} viewBox="0 0 36 46" className={p ? (p.key === uid ? 'on me' : 'on') : ''}><path d={ARCH} />{p && <text x="18" y="33">{[...p.name][0]}</text>}</svg>
+          })}
+        </div>
+      )}
     </div>
   )
 }

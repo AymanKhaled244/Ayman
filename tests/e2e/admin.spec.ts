@@ -68,7 +68,7 @@ test('Ein Bereich steuert beide Seiten, Mitteilungen und Feedback bleiben getren
   await page.goto('/leitung')
   await login(page)
   const site = (name: string) => page.getByRole('group', { name: 'Webseite wählen' }).getByRole('button', { name })
-  await expect(site('Hauptseite')).toHaveAttribute('aria-pressed', 'true')
+  await expect(site('Männer')).toHaveAttribute('aria-pressed', 'true')
   // Die zweite Seite hat beim ersten Login dieselben Aufgaben und Tage bekommen
   expect(await all(ZWEI)).toHaveLength(30)
   const [a, b] = await Promise.all([helper(browser, 'Omar T'), helper(browser, 'Maryam L', {}, SITE2)])
@@ -108,7 +108,7 @@ test('Ein Bereich steuert beide Seiten, Mitteilungen und Feedback bleiben getren
   await page.getByRole('button', { name: 'Löschen: Zettel Zweite' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Löschen' }).click()
   await expect(page.getByText('Hier hängt noch kein Zettel.')).toBeVisible()
-  await site('Hauptseite').click()
+  await site('Männer').click()
   await expect(page.getByText('Zettel Hauptseite', { exact: true })).toBeVisible()
 
   // Neue Aufgabe nur auf der zweiten Seite
