@@ -98,14 +98,14 @@ test('Alle Zustände stehen als Text da', async ({ browser }) => {
     shift('<img src=x onerror=alert(1)>', { order: 8 }),
   ])
   const p = await helper(browser, 'Amina K')
-  await expect(task(p, 'Offen')).toContainText('Noch 2 gesucht')
+  await expect(task(p, 'Offen')).toContainText('2 fehlen')
   await expect(task(p, 'Offen')).toContainText('Uhrzeit folgt')
   await expect(task(p, 'Offen')).toContainText(/Eintragen geht bis \d\d:\d\d Uhr/)
   await expect(task(p, 'Voll')).toContainText('Voll')
-  await expect(task(p, 'Zu')).toContainText('Geschlossen, 2 fehlen')
+  await expect(task(p, 'Zu')).toContainText(/0 von 2 Helfern.*Geschlossen/)
   await expect(task(p, 'Vorbei')).toContainText('Vorbei')
-  // Ab 23 Uhr liegt die Öffnung am nächsten Tag, dann steht das Datum dabei.
-  await expect(task(p, 'Später')).toContainText(/Öffnet (am .+ )?um \d\d:\d\d Uhr/)
+  // Ab 23 Uhr liegt die Öffnung am nächsten Tag, dann steht der Tag dabei.
+  await expect(task(p, 'Später')).toContainText(/2 frei.*Eintragen geht ab (.+, )?\d\d:\d\d Uhr/)
   await expect(task(p, 'Abgesagt')).toContainText('Fällt')
   await expect(task(p, 'Ordner')).toContainText('8 von 10 Helfern')
   // Viele Namen: drei sofort, der Rest auf Tippen

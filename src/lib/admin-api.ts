@@ -5,7 +5,7 @@ import {
   limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore'
 import { type Backup, BackupError } from './export'
-import { type Backend, backend, toNote, toShift } from './firebase'
+import { type Backend, backend, site, toNote, toShift } from './firebase'
 import { PROBLEM_TEXT, problemOf } from './helper-api'
 import { CALENDAR } from './mawaqit'
 import { DEFAULT_CLOSES, DEFAULT_OPENS, SERIES_DAYS, type ShiftTemplate, planDay, shiftId, taken, testDays } from './schedule'
@@ -33,8 +33,11 @@ export function textOf(e: unknown): string {
 
 export type Access = { kind: 'out' } | { kind: 'admin'; uid: string }
 
-/** Ein Konto für die ganze Leitung. Die Adresse ist kein Geheimnis und empfängt keine Post, geprüft wird das Passwort bei Google. */
-export const leitungMail = (project: string) => `leitung@${project}.web.app`
+/**
+ * Jede Webseite hat ein eigenes Konto für ihre Leitung. Die Adresse ist kein Geheimnis und empfängt keine Post,
+ * geprüft wird das Passwort bei Google. Steht genauso in online-stellen.mjs.
+ */
+const leitungMail = (project: string) => `leitung${site().area === 'haupt' ? '' : `-${site().area}`}@${project}.web.app`
 
 /** Startet ein Live-Abo und meldet auch Fehler vor dem Abo (Konfiguration fehlt, offline). */
 async function live(start: (b: Backend) => () => void, fail: (text: string) => void): Promise<() => void> {
@@ -46,7 +49,7 @@ async function live(start: (b: Backend) => () => void, fail: (text: string) => v
   }
 }
 
-/** Zur Leitung gehört, wessen Konto in /admins steht. Nach einer Passwortänderung meldet Google die anderen Geräte ab. */
+/** Zur Leitung gehört, wessen Konto in /admins mit dem Bereich dieser Webseite steht. Nach einer Passwortänderung meldet Google die anderen Geräte ab. */
 export const watchAccess = (cb: (a: Access) => void, fail: (text: string) => void) =>
   live(({ auth: a, db }) => {
     let stop = () => {}
@@ -57,7 +60,7 @@ export const watchAccess = (cb: (a: Access) => void, fail: (text: string) => voi
       stop = onSnapshot(
         doc(db, 'admins', user.uid), { includeMetadataChanges: true },
         (s) => {
-          if (s.exists()) cb({ kind: 'admin', uid: user.uid })
+          if (s.data()?.area === site().area) cb({ kind: 'admin', uid: user.uid })
           else if (!s.metadata.fromCache) void signOut(a)
         },
         (e) => fail(textOf(e)),
@@ -171,20 +174,11 @@ const bare = ({ id: _, ...rest }: Task) => rest
 
 export type TaskDraft = Omit<Task, 'id' | 'order'>
 
-export interface Area { id: string; label: string; name: string; url: string; people?: string; look?: string }
+export type Office = ReturnType<typeof openOffice>
 
-/** Alle Webseiten, die diese Leitung steuert */
-export const watchAreas = (cb: (a: Area[]) => void, fail: (text: string) => void) =>
-  live(({ db }) => onSnapshot(
-    collection(db, 'areas'),
-    (s) => { if (!s.empty || !s.metadata.fromCache) cb(s.docs.map((d) => ({ ...d.data(), id: d.id }) as Area & { order: number }).sort((a, b) => a.order - b.order)) },
-    (e) => fail(textOf(e)),
-  ), fail)
-
-export type Office = ReturnType<typeof officeOf>
-
-/** Alle Funktionen der Leitung für genau eine Webseite. Ein Wechsel mitten in einer Aktion kann so nie auf der falschen Seite landen. */
-export function officeOf(area: string) {
+/** Alle Funktionen der Leitung, immer nur für den Bereich dieser Webseite */
+export function openOffice() {
+  const { area } = site()
   const ref = (db: Firestore, ...path: string[]) => doc(db, 'areas', area, ...path)
   const list = (db: Firestore, name: string) => collection(db, 'areas', area, name)
 
@@ -463,14 +457,9 @@ export function officeOf(area: string) {
   }
 }
 
-/** Nach dem Login: neue Webseiten bekommen Zeitraum und Aufgaben der ersten, geänderte Gebetszeiten kommen in alle Tage. */
-export async function prepare(areas: Area[]) {
-  if (!areas[0] || !navigator.onLine) return
-  const first = await officeOf(areas[0].id).readPlan()
-  for (const a of areas) {
-    const office = officeOf(a.id)
-    const { cfg, tasks } = a === areas[0] ? first : await office.readPlan()
-    if (cfg && cfg.calendar !== CALENDAR) await office.takeCalendar(cfg, tasks)
-    if (!cfg && first.cfg) await office.setUp(first.cfg, first.tasks)
-  }
+/** Nach dem Login: Fehlen die Tage noch oder gelten neue Gebetszeiten, entstehen sie jetzt. */
+export async function prepare(office: Office) {
+  if (!navigator.onLine) return
+  const { cfg, tasks } = await office.readPlan()
+  if (cfg && cfg.calendar !== CALENDAR) await office.takeCalendar(cfg, tasks)
 }

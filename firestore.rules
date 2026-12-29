@@ -4,21 +4,22 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Leitung ist, wessen Konto in /admins steht. Hinein schreibt nur online-stellen.mjs.
-    function isAdmin() {
-      return request.auth != null
-        && request.auth.token.get('email', '') != ''
-        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
-    }
-
+    // Wer zu welcher Leitung gehört, schreibt nur online-stellen.mjs hinein.
     match /admins/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
     }
 
     // Jede Webseite hat ihren eigenen Bereich. Die Hauptseite heißt "haupt", jede weitere hat eine zufällige Kennung,
-    // die nur ihre eigene Seite kennt. Auflisten kann die Bereiche nur die Leitung.
+    // die nur ihre eigene Seite kennt. Auflisten kann die Bereiche niemand, auch keine Leitung.
     match /areas/{area} {
-      allow read: if isAdmin();
+
+      // Jede Webseite hat ihre eigene Leitung. Sie kommt an keinen anderen Bereich.
+      function isAdmin() {
+        return request.auth != null
+          && request.auth.token.get('email', '') != ''
+          && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+          && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('area', '') == area;
+      }
 
       function member() {
         return get(/databases/$(database)/documents/areas/$(area)/members/$(request.auth.uid)).data;

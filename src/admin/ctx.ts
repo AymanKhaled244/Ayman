@@ -9,12 +9,8 @@ export type Tab = 'tag' | 'wichtig' | 'feedback' | 'aufgaben' | 'mehr'
 export interface AdminCtx {
   cfg: AdminConfig
   tasks: Task[]
-  /** Datenbank-Funktionen der gewählten Webseite */
+  /** Datenbank-Funktionen */
   office: Office
-  /** Name im Umschalter, zum Beispiel "Männer" */
-  label: string
-  /** "Helfern" oder "Helferinnen" */
-  people?: string
   date: string
   goDay: (date: string) => void
   /** Aktion ausführen, Knöpfe sperren, Ergebnis oder Fehler melden. Gibt true zurück, wenn sie geklappt hat. */

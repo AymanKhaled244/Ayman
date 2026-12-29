@@ -4,7 +4,7 @@
 - [Teil B: Online stellen](#teil-b-online-stellen) für die Person, die sich um die Technik kümmert
 - [Teil C: Grenzen](#teil-c-grenzen)
 
-Ganz unten auf der Seite steht **Leitung**. Tipp darauf und gib das gemeinsame Passwort ein. Gibt es mehrere Webseiten, wählst du oben, welche du bearbeitest. Darunter liegen fünf Bereiche: **Tag**, **Wichtig**, **Feedback**, **Aufgaben** und **Mehr**.
+Ganz unten auf der Seite steht **Leitung**. Tipp darauf und gib das Passwort ein. Jede Webseite hat ihre eigene Leitung mit eigenem Passwort und sieht nur ihre eigenen Aufgaben, Namen, Mitteilungen und Zettel. Es gibt fünf Bereiche: **Tag**, **Wichtig**, **Feedback**, **Aufgaben** und **Mehr**.
 
 ---
 
@@ -12,7 +12,7 @@ Ganz unten auf der Seite steht **Leitung**. Tipp darauf und gib das gemeinsame P
 
 ### Eine wichtige Mitteilung schreiben
 
-Öffne **Wichtig** und tippe auf **Neue Mitteilung**. Sie erscheint sofort ganz oben auf der gewählten Webseite. Ist sie erledigt, lösche sie. Ohne Mitteilung verschwindet der gelbe Bereich.
+Öffne **Wichtig** und tippe auf **Neue Mitteilung**. Sie erscheint sofort ganz oben auf der Seite. Ist sie erledigt, lösche sie. Ohne Mitteilung verschwindet der gelbe Bereich.
 
 ### Feedback lesen
 
@@ -22,7 +22,7 @@ Unter **Feedback** hängen die Zettel der Helfer, die neuesten zuerst. Niemand s
 
 Öffne **Tag** und wähle das Datum. Dort trägst du Personen ein oder aus, änderst Uhrzeit oder Plätze und sagst eine Aufgabe ab. Das geht auch nach Asr. Unter **Wo fehlt noch jemand?** siehst du die Lücken der nächsten Tage.
 
-**Tagesplan für WhatsApp** macht aus dem Tag einen fertigen Text. Darin stehen Namen, also schick ihn nur in die Helfergruppe.
+**Teilen** macht aus dem Tag einen fertigen Text. Darin stehen Namen, also schick ihn nur in die Helfergruppe.
 
 ### Aufgaben ändern
 
@@ -33,7 +33,7 @@ Unter **Feedback** hängen die Zettel der Helfer, die neuesten zuerst. Niemand s
 1. Lade unter **Mehr** eine Sicherung herunter und lösche die alten Namen.
 2. Prüfe unter **Aufgaben**, ob Plätze und Uhrzeiten noch stimmen.
 3. Trag unter **Mehr** den ersten und letzten Fastentag ein und speichere. Die Seite legt alle Tage an.
-4. Mach das für jede Webseite einzeln.
+4. Die Leitung jeder Webseite macht das für sich.
 
 Der Beginn verschiebt sich um einen Tag? Ändere das Datum und speichere noch einmal. Einträge bleiben erhalten.
 
@@ -51,7 +51,7 @@ Lade unter **Mehr** eine Sicherung herunter, bevor du Namen löschst, und im Ram
 
 ### Namen nach dem Ramadan löschen
 
-Lösche unter **Mehr** die alten Namen, am besten in den ersten Wochen nach dem Fest. Die Seite erinnert dich daran. Mach das für jede Webseite.
+Lösche unter **Mehr** die alten Namen, am besten in den ersten Wochen nach dem Fest. Die Seite erinnert dich daran.
 
 ---
 
@@ -68,7 +68,7 @@ Du brauchst einen Browser und das Google-Konto, dem das Firebase-Projekt gehört
 cd ~; git clone https://github.com/AymanKhaled244/Ayman helferplan; cd ~/helferplan && git fetch -q && git checkout -q claude/zwei-seiten-und-leitung && git pull -q && node online-stellen.mjs
 ```
 
-Das Skript speichert zuerst die ganze Datenbank im Ordner `helferplan-sicherungen` deiner Cloud Shell. Klappt das nicht, bricht es ab und ändert nichts. Beim ersten Mal fragt es nach der Projekt-ID und dem Passwort für die Leitung. Du kannst dieselbe Zeile gefahrlos noch einmal starten.
+Das Skript speichert zuerst die ganze Datenbank im Ordner `helferplan-sicherungen` deiner Cloud Shell. Klappt das nicht, bricht es ab und ändert nichts. Beim ersten Mal fragt es nach der Projekt-ID und einem Passwort für jede Leitung. Du kannst dieselbe Zeile gefahrlos noch einmal starten.
 
 ### Weitere Befehle
 
@@ -76,11 +76,11 @@ Alle starten im Ordner `~/helferplan`:
 
 | Befehl | Wirkung |
 |---|---|
-| `node online-stellen.mjs --passwort` | setzt ein neues Passwort für die Leitung |
+| `node online-stellen.mjs --passwort` | fragt für jede Leitung nach einem neuen Passwort. Nur Enter lässt das alte |
 | `node online-stellen.mjs --einspielen=DATEI` | spielt eine Sicherung zurück |
-| `node online-stellen.mjs --adresse=ADRESSE --name="NAME" --knopf=KURZNAME --menschen=Helferinnen --farbe=beere` | legt einmalig eine weitere, getrennte Webseite an, auf Wunsch in Beerenrosa. Mit derselben Adresse noch einmal gestartet, ändert er Name oder Farbe |
+| `node online-stellen.mjs --adresse=ADRESSE --name="NAME" --kurz=KURZNAME --menschen=Helferinnen --farbe=beere` | legt einmalig eine weitere, getrennte Webseite an, auf Wunsch in Beerenrosa. Mit derselben Adresse noch einmal gestartet, ändert er Name oder Farbe |
 
-Melde dich nach dem Online-Stellen einmal bei der Leitung an. Dabei bekommen neue Webseiten Zeitraum und Aufgaben der ersten.
+Eine neue Webseite startet mit Zeitraum und Aufgaben der ersten, danach sind beide unabhängig. Melde dich nach dem Online-Stellen einmal bei jeder Leitung an, dabei entstehen die Tage.
 
 ### Ein neues Projekt anlegen
 
@@ -100,7 +100,7 @@ Gib der neuen Person in der Firebase-Konsole Zugriff: Zahnrad > **Nutzer und Ber
 
 **Die Seite ist öffentlich.** Jeder mit der Adresse kann die Namen lesen und sich eintragen, auch mit einem falschen Namen. In Suchmaschinen erscheint sie nicht.
 
-**Getrennte Webseiten.** Keine Webseite zeigt oder verrät Daten der anderen. Wer die Adresse der anderen kennt, kann sie aber öffnen wie jeder andere auch.
+**Getrennte Webseiten.** Keine Webseite und keine Leitung kommt an die Daten der anderen. Wer die Adresse der anderen kennt, kann sie aber öffnen wie jeder andere auch.
 
 **Fehlversuche beim Passwort.** Google bremst sie. Ab wie vielen, legt Google fest und veröffentlicht es nicht. Nehmt deshalb ein langes Passwort.
 

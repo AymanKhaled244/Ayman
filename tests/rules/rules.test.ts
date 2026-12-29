@@ -54,6 +54,7 @@ const raw = async (path: string): Promise<any> => {
 const as = (uid: string, token: Data = { firebase: { sign_in_provider: 'anonymous' } }) =>
   env.authenticatedContext(uid, token).firestore() as unknown as Firestore
 const admin = () => as('admin-uid', { email: ADMIN })
+const adminTwo = () => as('admin-zwei', { email: 'zwei@example.org' })
 const nobody = () => env.unauthenticatedContext().firestore() as unknown as Firestore
 const amina = () => as('amina')
 const bilal = () => as('bilal')
@@ -70,7 +71,8 @@ beforeEach(async () => {
     await Promise.all([
       setDoc(doc(db, HAUPT), { label: 'Männer', order: 0 }),
       setDoc(doc(db, ZWEI), { label: 'Zweite', order: 1 }),
-      setDoc(doc(db, 'admins/admin-uid'), { at: ts(NOW) }),
+      setDoc(doc(db, 'admins/admin-uid'), { area: 'haupt', at: ts(NOW) }),
+      setDoc(doc(db, 'admins/admin-zwei'), { area: ZWEI.slice(6), at: ts(NOW) }),
       setDoc(doc(db, HAUPT, 'config/app'), { seasonStart: TODAY, seasonEnd: addDays(TODAY, 29) }),
       setDoc(doc(db, HAUPT, 'tasks/parken'), { title: 'Parken', note: '', seats: 2 }),
       setDoc(doc(db, HAUPT, 'members/amina'), { ...member('Amina K.'), at: ts(NOW) }),
@@ -139,9 +141,26 @@ describe('Getrennte Webseiten', () => {
     await assertFails(setDoc(doc(amina(), 'areas/erfunden'), { label: 'x' }))
     await assertFails(setDoc(doc(admin(), 'areas/erfunden'), { label: 'x' }))
   })
-  it('zeigt der Leitung beide Seiten', async () => {
-    await assertSucceeds(getDocs(collection(admin(), 'areas')))
-    for (const a of [HAUPT, ZWEI]) await assertSucceeds(getDocs(collection(admin(), a, 'shifts')))
+  it('gibt jeder Leitung nur ihre eigene Seite', async () => {
+    for (const [db, own, other] of [[admin(), HAUPT, ZWEI], [adminTwo(), ZWEI, HAUPT]] as const) {
+      for (const c of ['shifts', 'tasks', 'members', 'messages', 'feedback']) {
+        await assertSucceeds(getDocs(collection(db, own, c)))
+        await assertFails(getDocs(collectionGroup(db, c)))
+      }
+      await peek(db, other)
+      await assertFails(getDocs(collection(db, 'areas')))
+      await assertFails(setDoc(doc(db, other, 'messages/x'), { text: 'Hallo', at: ts(NOW) }))
+      await assertFails(setDoc(doc(db, other, 'config/app'), { seasonStart: TODAY }))
+      await assertFails(updateDoc(doc(db, other, 'shifts', id('parken')), { cancelled: true }))
+      await assertFails(deleteDoc(doc(db, other, 'feedback/f1')))
+      await assertFails(deleteDoc(doc(db, other, 'shifts', id('parken'))))
+    }
+  })
+  it('lässt eine Leitung ihren Bereich nicht wechseln', async () => {
+    await assertFails(updateDoc(doc(admin(), 'admins/admin-uid'), { area: ZWEI.slice(6) }))
+    await assertFails(getDoc(doc(admin(), 'admins/admin-zwei')))
+    await seed((db) => setDoc(doc(db, 'admins/admin-uid'), { at: ts(NOW) }))
+    await assertFails(getDocs(collection(admin(), HAUPT, 'shifts')))
   })
 })
 
@@ -396,7 +415,7 @@ describe('Rechte der Leitung', () => {
     ]
     for (const [uid, db] of attackers) {
       for (const key of [uid, 'admin-uid', ADMIN]) {
-        await assertFails(setDoc(doc(db, 'admins', key), { at: serverTimestamp() }))
+        await assertFails(setDoc(doc(db, 'admins', key), { area: 'haupt', at: serverTimestamp() }))
         await assertFails(deleteDoc(doc(db, 'admins', key)))
       }
       await assertFails(getDocs(collection(db, 'admins')))
@@ -406,7 +425,7 @@ describe('Rechte der Leitung', () => {
     }
   })
   it('vergibt auch die Leitung nicht weiter, das macht nur das Skript', async () => {
-    await assertFails(setDoc(doc(admin(), 'admins/direkt'), { at: serverTimestamp() }))
+    await assertFails(setDoc(doc(admin(), 'admins/direkt'), { area: 'haupt', at: serverTimestamp() }))
     await assertFails(deleteDoc(doc(admin(), 'admins/admin-uid')))
     await assertFails(getDocs(collection(admin(), 'admins')))
   })

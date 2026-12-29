@@ -6,7 +6,7 @@ import { addDays, clock, dateKey, longDate } from '../lib/time'
 import type { Shift, TimeRef } from '../lib/types'
 import { Icon } from '../ui/Icon'
 import { Sheet } from '../ui/Sheet'
-import { Names, Seats, Status } from '../ui/TaskParts'
+import { Names, Seats } from '../ui/TaskParts'
 import { Gaps } from './Gaps'
 import { TaskForm } from './TaskForm'
 import { firstDay, useAdmin, useShifts } from './ctx'
@@ -46,7 +46,7 @@ export function DayTab() {
         <label className="vh" htmlFor="adm-date">Datum wählen</label>
         <input id="adm-date" type="date" value={date} onChange={(e) => e.target.value && goDay(e.target.value)} />
         {date !== jump && <button className="btn quiet" onClick={() => goDay(jump)}>{jump === today ? 'Heute' : 'Erster Tag'}</button>}
-        {!!shifts?.length && <button className="btn share" onClick={() => setOpen({ kind: 'share' })}><Icon name="share" />Tagesplan für WhatsApp</button>}
+        {!!shifts?.length && <button className="btn quiet" onClick={() => setOpen({ kind: 'share' })} aria-label="Tagesplan für WhatsApp teilen"><Icon name="share" />Teilen</button>}
       </div>
 
       {error ? <Bad>{error}</Bad> : !shifts ? <Loading /> : !shifts.length ? (
@@ -91,20 +91,17 @@ export function DayTab() {
 }
 
 function Row({ s, onOpen }: { s: Shift; onOpen: (o: Open) => void }) {
-  const { tasks, people } = useAdmin()
+  const { tasks } = useAdmin()
   const n = free(s)
   const now = new Date()
   return (
     <li className={`card is-${shiftState(s, now)}`} data-task={s.title}>
-      <div className="card-head">
-        <div>
-          <h3>{s.title}</h3>
-          <p className="card-when">{timeRange(s)}{s.custom ? ', für diesen Tag geändert' : ''}</p>
-        </div>
-        <Status shift={s} now={now} />
+      <div>
+        <h3>{s.title}</h3>
+        <p className="card-when">{timeRange(s)}{s.custom ? ', für diesen Tag geändert' : ''}</p>
+        {s.note && <p className="card-when">{s.note}</p>}
       </div>
-      {s.note && <p className="card-note">{s.note}</p>}
-      {!s.cancelled && <Seats shift={s} now={now} word={people} />}
+      <Seats shift={s} now={now} />
       <Names shift={s} extra={(key, name) => (
         <button className="adm-x" onClick={() => onOpen({ kind: 'remove', id: s.id, key, name })}><Icon name="close" /><span className="vh">{name} bei {s.title} austragen</span></button>
       )} />

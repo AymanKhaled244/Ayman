@@ -44,8 +44,7 @@ export function shift(taskId: string, extra: Record<string, unknown> = {}, day =
 }
 
 export function areas(b: ReturnType<typeof writeBatch>, db: any) {
-  b.set(doc(db, HAUPT), { order: 0, label: 'Männer', name: 'Verein der Zukunft', url: 'http://127.0.0.1:5000' })
-  b.set(doc(db, ZWEI), { order: 1, label: 'Zweite', name: 'Zweite Seite', url: SITE2, people: 'Helferinnen', look: 'beere' })
+  for (const a of [HAUPT, ZWEI]) b.set(doc(db, a), { order: 0 })
 }
 
 export async function seed(shifts: ReturnType<typeof shift>[]) {

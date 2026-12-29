@@ -11,7 +11,7 @@ Die Werte stammen von der Vereinsseite vereinderzukunft.de: Petrol `--night` #08
 - Alles andere: Atkinson Hyperlegible Next, entwickelt für Menschen mit Sehschwäche. Grundgröße 18 px, nichts unter 16 px.
 
 ## Bausteine
-- **Karte:** eine Aufgabe an einem Tag: Titel, Zeit, Status, "3 von 5 Helfern" mit einem Torbogen je Platz (besetzte tragen den Anfangsbuchstaben, der dunkle bist du), Namen untereinander, „Eintragen“ rechts neben dem Titel. Gold heißt, es fehlt jemand, Grün heißt voll, beides steht auch als Text da. Der eigene Eintrag steht zuerst, die Karte bekommt einen grünen Rand. Ab fünf Namen eingeklappt. Helfer und Leitung sehen dieselben Teile (`src/ui/TaskParts.tsx`).
+- **Karte:** eine Aufgabe an einem Tag: Titel mit „Eintragen“ rechts daneben, Zeit, ein Torbogen je Platz (besetzte tragen den Anfangsbuchstaben, der dunkle bist du), darunter in einer Zeile "3 von 5 Helfern" und der Status, dann die Namen untereinander. Kein Schatten, keine Trennlinien, nichts steht zweimal da: Das Datum steht nur in der Überschrift. Gold heißt, es fehlt jemand, Grün heißt voll, beides steht auch als Text da. Der eigene Eintrag steht zuerst, die Karte bekommt einen grünen Rand. Ab fünf Namen eingeklappt. Karten in einer Reihe sind gleich hoch. Helfer und Leitung sehen dieselben Teile (`src/ui/TaskParts.tsx`).
 - **Wichtig:** das einzige kräftig gelbe Feld, immer vor den Aufgaben. Ohne Mitteilung nicht da.
 - **Pinnwand:** weiße Zettel mit Reißzwecke, gerade und in Reihen, neueste zuerst.
 - **Reihenfolge:** Wichtig, Aufgaben, Feedback, Fußzeile. Nichts steht doppelt.

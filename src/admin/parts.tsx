@@ -32,6 +32,11 @@ export function cleanName(text: string): string | null {
   return NAME_RE.test(s) ? s : null
 }
 
+/** Ein Bereich zum Aufklappen, damit die Seite „Mehr“ kurz bleibt. */
+export function Fold({ title, open, children }: { title: string; open?: boolean; children: ReactNode }) {
+  return <details className="adm-fold" open={open}><summary><h2>{title}</h2><Icon name="down" /></summary><div>{children}</div></details>
+}
+
 export function Confirm({ title, children, action, busy, onYes, onClose }: {
   title: string; children: ReactNode; action: string; busy: boolean; onYes: () => void; onClose: () => void
 }) {

@@ -1,38 +1,34 @@
 import { site } from '../lib/firebase'
 import { free, peopleList, shiftState, taken } from '../lib/schedule'
-import { clock, dateKey, shortDate } from '../lib/time'
 import type { Shift } from '../lib/types'
 import { Icon, type IconName } from './Icon'
 import './task-parts.css'
 
-const moment = (d: Date, date: string) => (dateKey(d) === date ? `um ${clock(d)} Uhr` : `am ${shortDate(dateKey(d))} um ${clock(d)} Uhr`)
-
 /** Auf einen Blick: fehlt jemand, oder ist es voll? Immer Farbe und Text zusammen. */
-export function Status({ shift: s, now }: { shift: Shift; now: Date }) {
+function Status({ shift: s, now }: { shift: Shift; now: Date }) {
   const gap = free(s)
-  const [kind, icon, text]: ['need' | 'full' | 'off', IconName, string] = (() => {
+  const [kind, icon, text]: ['need' | 'full' | 'off', IconName | null, string] = (() => {
     switch (shiftState(s, now)) {
       case 'cancelled': return ['off', 'close', 'Fällt aus']
-      case 'past': return ['off', 'check', 'Vorbei']
+      case 'past': return ['off', null, 'Vorbei']
       case 'full': return ['full', 'check', 'Voll']
-      case 'closed': return gap ? ['off', 'lock', `Geschlossen, ${gap} ${gap === 1 ? 'fehlt' : 'fehlen'}`] : ['full', 'check', 'Geschlossen, voll']
-      case 'upcoming': return ['off', 'clock', `Öffnet ${moment(s.opensAt, s.date)}`]
-      case 'open': return ['need', 'person', gap === 1 ? 'Noch 1 gesucht' : `Noch ${gap} gesucht`]
+      case 'closed': return ['off', 'lock', 'Geschlossen']
+      case 'upcoming': return ['off', null, `${gap} frei`]
+      case 'open': return ['need', null, gap === 1 ? '1 fehlt' : `${gap} fehlen`]
     }
   })()
-  return <span className={`state ${kind}`}><Icon name={icon} />{text}</span>
+  return <span className={`state ${kind}`}>{icon && <Icon name={icon} />}{text}</span>
 }
 
 const ARCH = 'M1 45.2V18C1 10.5 8 8.8 13 5.6 16 3.7 17.3 2.4 18 1 18.7 2.4 20 3.7 23 5.6 28 8.8 35 10.5 35 18V45.2z'
 
-/** "3 von 5 Helfern", darunter ein Torbogen je Platz. Besetzte tragen den Anfangsbuchstaben, freie leuchten in Gold, der dunkle bist du. */
-export function Seats({ shift: s, uid, now, word = site().people }: { shift: Shift; uid?: string; now: Date; word?: string }) {
+/** Ein Torbogen je Platz: besetzte tragen den Anfangsbuchstaben, freie leuchten in Gold, der dunkle bist du. Darunter dasselbe als Text. */
+export function Seats({ shift: s, uid, now }: { shift: Shift; uid?: string; now: Date }) {
   const people = peopleList(s)
   const lit = ['open', 'closed'].includes(shiftState(s, now))
   return (
     <div className="seats">
-      <p>{taken(s)} von {s.seats} {word}</p>
-      {s.seats <= 20 && (
+      {!s.cancelled && s.seats <= 20 && (
         <div className={lit ? 'arches lit' : 'arches'} aria-hidden="true">
           {Array.from({ length: s.seats }, (_, i) => {
             const p = people[i]
@@ -40,6 +36,7 @@ export function Seats({ shift: s, uid, now, word = site().people }: { shift: Shi
           })}
         </div>
       )}
+      <p>{!s.cancelled && <span>{taken(s)} von {s.seats} {site().people}</span>}<Status shift={s} now={now} /></p>
     </div>
   )
 }

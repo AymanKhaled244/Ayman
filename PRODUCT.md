@@ -11,7 +11,7 @@ React, Vite, TypeScript, Firebase (Firestore, Auth, Hosting; Spark-Tarif). Vom N
 
 ## Users
 - **Helfer** aller Altersgruppen, meist am Handy, ohne Account. Sie wollen in wenigen Sekunden sehen, wo heute jemand fehlt, und sich eintragen.
-- **Leitung** des Vereins, mit einem gemeinsamen Passwort für alle Webseiten. Sie schreibt Mitteilungen, liest Feedback, plant den Ramadan, füllt Lücken und gibt den Tagesplan in WhatsApp weiter.
+- **Leitung** des Vereins, mit einem eigenen Passwort je Webseite. Sie schreibt Mitteilungen, liest Feedback, plant den Ramadan, füllt Lücken und gibt den Tagesplan in WhatsApp weiter.
 
 ## Product Purpose
 Der Moscheeverein in München verteilt damit die Ramadan-Aufgaben: Wer hilft wann wobei? Die Seite ist jedes Jahr wiederverwendbar. Erfolg heißt: Alle Plätze sind vor Asr besetzt.
@@ -29,7 +29,7 @@ Der Tag läuft nach den Gebetszeiten der eigenen Moschee: Eintragen geht von Faj
 - Offen: Uhrzeiten der Aufgaben. Die Seite zeigt "Uhrzeit folgt", bis die Leitung sie einträgt.
 - Kein App Check (Entscheidung des Nutzers), keine Cloud Functions, keine kostenpflichtigen Dienste, keine Tracker.
 - Öffentlich: Wer die Adresse hat, gibt nur seinen Namen ein und ist drin. Gespeichert werden Vorname und erster Buchstabe des Nachnamens.
-- Mehrere Webseiten aus einem Code, jede mit eigenem Bereich in der Datenbank. Keine verrät etwas über die andere.
+- Mehrere Webseiten aus einem Code, jede mit eigenem Bereich in der Datenbank. Keine verrät etwas über die andere, und jede Leitung kommt nur an ihre eigene.
 - Feedback ist anonym, höchstens 100 Zeichen, ein Zettel alle 10 Minuten pro Gerät.
 - Keine Verantwortlichen pro Aufgabe.
 - Ganz auf Deutsch, Zeitzone Europe/Berlin.

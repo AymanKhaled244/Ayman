@@ -3,7 +3,7 @@ import { shiftState } from '../lib/schedule'
 import { clock, dateKey, shortDate } from '../lib/time'
 import type { Shift } from '../lib/types'
 import { Icon } from '../ui/Icon'
-import { Names, Seats, Status } from '../ui/TaskParts'
+import { Names, Seats } from '../ui/TaskParts'
 
 interface Props {
   shift: Shift; uid: string; now: Date; online: boolean; busy: boolean; anyBusy: boolean
@@ -17,20 +17,23 @@ export function TaskCard({ shift: s, uid, now, online, busy, anyBusy, sameClose,
   const state = shiftState(s, now)
   const canLeave = mine && !s.cancelled && now < s.closesAt && state !== 'past'
   const locked = !online || anyBusy
+  // Steht nur da, wenn diese Aufgabe andere Zeiten hat als die übrigen. Sonst reicht die Zeit im Kopf.
+  const early = dateKey(s.opensAt) !== s.date
+  const hint = state === 'open' && !mine && !sameClose ? `bis ${clock(s.closesAt)}`
+    : state === 'upcoming' && (early || (s.date === dateKey(now) && !sameClose)) ? `ab ${early ? `${shortDate(dateKey(s.opensAt))}, ` : ''}${clock(s.opensAt)}` : ''
   return (
     <li className={`card is-${state}${mine ? ' mine' : ''}`} data-task={s.title}>
-      <div className="card-head">
+      <div>
         <div className="card-title">
           <H>{s.title}</H>
           {state === 'open' && !mine && <button className="btn" onClick={onJoin} disabled={locked} aria-busy={busy} aria-label={`${s.title}: eintragen`}>{busy ? 'Moment …' : 'Eintragen'}</button>}
         </div>
-        <p className="card-when">{s.date === dateKey(now) ? 'Heute' : shortDate(s.date)}{s.timeText ? ':' : ','} {timeRange(s)}</p>
-        <Status shift={s} now={now} />
+        <p className="card-when">{timeRange(s)}</p>
+        {s.note && <p className="card-when">{s.note}</p>}
       </div>
-      {s.note && <p className="card-note">{s.note}</p>}
-      {!s.cancelled && <Seats shift={s} uid={uid} now={now} />}
+      <Seats shift={s} uid={uid} now={now} />
       <Names shift={s} uid={uid} />
-      {state === 'open' && !mine && !sameClose && <p className="card-hint">Eintragen geht bis {clock(s.closesAt)} Uhr.</p>}
+      {hint && <p className="card-hint">Eintragen geht {hint} Uhr.</p>}
       {canLeave && (
         <div className="card-own">
           {onSeries && state !== 'closed' && <button className="btn" onClick={onSeries} disabled={locked}><Icon name="repeat" />Auch nächste Tage</button>}

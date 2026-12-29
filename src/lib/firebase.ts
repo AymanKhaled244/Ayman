@@ -43,10 +43,9 @@ function load() {
 /** Einmal vor dem ersten Zeichnen, damit Name und Bereich feststehen. */
 export async function loadSite() {
   try { current = (await load()).site } catch { /* backend() meldet den Fehler gleich noch einmal mit Text */ }
-  setLook(current.look)
+  document.documentElement.dataset.look = current.look ?? ''
 }
 export const site = () => current
-export const setLook = (look = '') => { document.documentElement.dataset.look = look }
 
 const open = new Map<string, Promise<Backend>>()
 

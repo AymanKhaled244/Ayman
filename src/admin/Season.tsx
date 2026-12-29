@@ -31,7 +31,6 @@ export function Season() {
   return (
     <form className="adm-form" onSubmit={save}>
       <section>
-        <h2>Zeitraum</h2>
         <p>Beim Speichern entsteht für jeden Tag ein Plan. Vorhandene Einträge bleiben, auch wenn du das Datum verschiebst.</p>
         <div className="adm-two">
           <Field label="Erster Fastentag">{(id) => <input id={id} type="date" required value={from} onChange={(e) => setFrom(e.target.value)} />}</Field>
@@ -42,7 +41,7 @@ export function Season() {
       </section>
 
       <section>
-        <h2>Gebetszeiten</h2>
+        <h3>Gebetszeiten</h3>
         <p>Die Zeiten kommen aus dem <a href={CALENDAR_URL} target="_blank" rel="noopener noreferrer">Mawaqit-Kalender der Moschee</a>, Stand Dezember 2026. Ändert er sich, korrigierst du sie hier in Minuten.</p>
         <table className="adm-prayers">
           <thead><tr><th scope="col">Gebet</th><th scope="col">Am {shortDate(day)}</th><th scope="col">Korrektur in Min.</th></tr></thead>
@@ -77,8 +76,7 @@ export function Trial() {
   const { cfg, tasks, office, run, busy } = useAdmin()
   const [ask, setAsk] = useState(false)
   return (
-    <section>
-      <h2>Testbetrieb</h2>
+    <>
       {cfg.test ? <>
         <p className="note need"><Icon name="alert" /><span>Der Testbetrieb {cfg.test.to < dateKey(new Date()) ? 'ist abgelaufen' : 'läuft'}: {longDate(cfg.test.from)} bis {longDate(cfg.test.to)}.</span></p>
         <button className="btn bad" disabled={busy} onClick={() => setAsk(true)}>Testbetrieb beenden</button>
@@ -93,6 +91,6 @@ export function Trial() {
           <p>Du löschst alle Einträge vom {longDate(cfg.test.from)} bis {longDate(cfg.test.to)}. Der Plan für den Ramadan bleibt.</p>
         </Confirm>
       )}
-    </section>
+    </>
   )
 }

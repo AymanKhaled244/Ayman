@@ -5,7 +5,7 @@
 //   node online-stellen.mjs                         neue Fassung einspielen
 //   node online-stellen.mjs --passwort              neues Passwort für die Leitung
 //   node online-stellen.mjs --einspielen=DATEI      eine Sicherung zurückspielen
-//   node online-stellen.mjs --adresse=meine-zweite-seite --name="Name der Seite" --knopf=Kurzname --menschen=Helferinnen --farbe=beere
+//   node online-stellen.mjs --adresse=meine-zweite-seite --name="Name der Seite" --kurz=Kurzname --menschen=Helferinnen --farbe=beere
 //                                                   einmalig: eine weitere Webseite anlegen
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -26,8 +26,8 @@ const ask = (question, hidden = false) => {
   return text.trim()
 }
 
-const { values: arg } = parseArgs({ options: { passwort: { type: 'boolean' }, einspielen: { type: 'string' }, adresse: { type: 'string' }, name: { type: 'string' }, knopf: { type: 'string' }, menschen: { type: 'string' }, farbe: { type: 'string' } } })
-for (const k of ['name', 'knopf', 'menschen']) if (arg[k] !== undefined && !/^[\p{L}\d .'’-]{2,60}$/u.test(arg[k])) stop(`--${k} darf nur Buchstaben, Ziffern und Leerzeichen enthalten.`)
+const { values: arg } = parseArgs({ options: { passwort: { type: 'boolean' }, einspielen: { type: 'string' }, adresse: { type: 'string' }, name: { type: 'string' }, kurz: { type: 'string' }, knopf: { type: 'string' }, menschen: { type: 'string' }, farbe: { type: 'string' } } })
+for (const k of ['name', 'kurz', 'knopf', 'menschen']) if (arg[k] !== undefined && !/^[\p{L}\d .'’-]{2,60}$/u.test(arg[k])) stop(`--${k} darf nur Buchstaben, Ziffern und Leerzeichen enthalten.`)
 if (arg.adresse !== undefined && !/^[a-z0-9][a-z0-9-]{4,28}[a-z0-9]$/.test(arg.adresse)) stop('--adresse darf nur kleine Buchstaben, Ziffern und Bindestriche enthalten, 6 bis 30 Zeichen.')
 if (arg.farbe !== undefined && !(arg.farbe in LOOKS)) stop('--farbe kennt nur beere.')
 if (arg.adresse && !arg.name) stop('Zu --adresse gehört auch --name="Name der Seite".')
@@ -142,7 +142,7 @@ if (arg.einspielen) {
 const area = (d) => ({ id: d.path.split('/')[1], ...Object.fromEntries(Object.entries(d.fields).map(([k, v]) => [k, v.stringValue ?? Number(v.integerValue)])) })
 const sites = docs.filter((d) => /^areas\/[^/]+$/.test(d.path)).map(area).sort((a, b) => a.order - b.order)
 if (!sites.length) sites.push({ id: 'haupt', order: 0, site: project, label: 'Männer', name: 'Verein der Zukunft', people: 'Helfern', url: `https://${project}.web.app` })
-// Bis zum 29.12.2026 hieß die erste Seite im Umschalter der Leitung anders.
+// So hieß die erste Seite bis zum 29.12.2026.
 if (sites[0].label === 'Hauptseite') sites[0].label = 'Männer'
 if (arg.adresse) {
   let s = sites.find((x) => x.site === arg.adresse)
@@ -154,7 +154,7 @@ if (arg.adresse) {
     }
     sites.push(s = { id: randomBytes(10).toString('hex'), order: sites.length, site: arg.adresse, url: `https://${arg.adresse}.web.app` })
   }
-  Object.assign(s, { name: arg.name, label: arg.knopf ?? s.label ?? arg.name, people: arg.menschen ?? s.people ?? 'Helfern', look: arg.farbe ?? s.look ?? '' })
+  Object.assign(s, { name: arg.name, label: arg.kurz ?? arg.knopf ?? s.label ?? arg.name, people: arg.menschen ?? s.people ?? 'Helfern', look: arg.farbe ?? s.look ?? '' })
 }
 
 say('Seite bauen')
@@ -164,20 +164,27 @@ const sdk = firebaseJson('apps:sdkconfig', 'WEB', apps[0].appId).sdkConfig
 sites.forEach((s) => makeSite('dist', `dist-seiten/${s.site}`, { area: s.id, name: s.name, people: s.people, look: s.look }, sdk))
 writeFileSync('firebase.deploy.json', JSON.stringify({ ...JSON.parse(readFileSync('firebase.json', 'utf8')), hosting: hosting(sites.map((s) => ({ site: s.site, folder: `dist-seiten/${s.site}` }))) }, null, 2))
 
-// Das Passwort vor dem Hochladen fragen: Danach soll nichts mehr auf eine Eingabe warten.
-const mail = `leitung@${project}.web.app`
+// Jede Webseite hat ihre eigene Leitung mit eigenem Passwort. Die Passwörter vor dem Hochladen fragen: Danach soll nichts mehr warten.
 auth = headers()
-const account = async () => (await call(`${AUTH}:lookup`, 'POST', { email: [mail] }, [400, 404])).data.users?.[0]?.localId
-const admins = docs.filter((d) => d.path.startsWith('admins/')).map((d) => d.path.slice(7))
-let uid = await account().catch(() => undefined)
-let password = ''
-if (arg.passwort || !uid || !admins.includes(uid)) {
-  say('Passwort für die Leitung')
-  console.log('Denk dir ein gemeinsames Passwort aus, mindestens 12 Zeichen, am besten vier zufällige Wörter. Beim Tippen siehst du nichts, das ist normal.')
+const mailOf = (s) => `leitung${s.id === 'haupt' ? '' : `-${s.id}`}@${project}.web.app`
+const account = async (s) => (await call(`${AUTH}:lookup`, 'POST', { email: [mailOf(s)] }, [400, 404])).data.users?.[0]?.localId
+const admins = docs.filter((d) => d.path.startsWith('admins/')).map((d) => ({ uid: d.path.slice(7), area: d.fields.area?.stringValue }))
+// Bis zum 29.12.2026 gab es eine gemeinsame Leitung ohne Bereich. Sie wird die Leitung der ersten Seite und behält ihr Passwort.
+const splitting = admins.length > 0 && admins.every((a) => !a.area)
+let asked = false
+for (const s of sites) {
+  s.uid = await account(s).catch(() => undefined)
+  const known = s.uid && admins.some((a) => a.uid === s.uid)
+  if (known && !arg.passwort) continue
+  say(`Passwort für die Leitung: ${s.label}`)
+  if (!asked) console.log('Mindestens 12 Zeichen, am besten vier zufällige Wörter. Beim Tippen siehst du nichts, das ist normal.')
+  asked = true
   for (;;) {
-    password = ask('Neues Passwort:', true)
-    if (password.length < 12) { console.log('Zu kurz, es müssen mindestens 12 Zeichen sein.'); if (!password) stop('Kein Passwort eingegeben. An deiner Seite wurde nichts verändert.'); continue }
-    if (ask('Noch einmal zur Kontrolle:', true) === password) break
+    const password = ask(known ? 'Neues Passwort (nur Enter lässt das alte):' : 'Neues Passwort:', true)
+    if (!password && known) break
+    if (!password) stop('Kein Passwort eingegeben. An deiner Seite wurde nichts verändert.')
+    if (password.length < 12) { console.log('Zu kurz, es müssen mindestens 12 Zeichen sein.'); continue }
+    if (ask('Noch einmal zur Kontrolle:', true) === password) { s.password = password; break }
     console.log('Die beiden stimmen nicht überein. Noch mal von vorn.')
   }
 }
@@ -208,22 +215,42 @@ try {
     console.log(`Übernommen: ${wanted.filter((d) => d.path.includes('/shifts/')).length} Tagespläne mit ${names(wanted)} Einträgen.`)
   }
 
-  if (password) {
-    uid ??= await account()
-    if (uid) await call(`${AUTH}:update`, 'POST', { localId: uid, password, validSince: String(Math.floor(Date.now() / 1000)) })
-    else uid = (await call(AUTH, 'POST', { email: mail, password })).data.localId
-    await put({ path: `admins/${uid}`, fields: { at: { timestampValue: new Date().toISOString() } } })
-    // Die persönlichen Admin-Konten von früher gibt es nicht mehr.
-    for (const old of admins.filter((a) => a !== uid)) {
-      await call(url(`admins/${old}`), 'DELETE')
-      await call(`${AUTH}:delete`, 'POST', { localId: old }, [400, 404])
+  // Eine neue Seite startet mit Zeitraum und Aufgaben der ersten. Die Tage entstehen beim ersten Login ihrer Leitung.
+  const all = await readAll()
+  const has = (path) => all.find((d) => d.path === path)
+  const base = has('areas/haupt/config/app')
+  for (const s of sites.filter((x) => base && !has(`areas/${x.id}/config/app`))) {
+    const { test, calendar, namesDeletedFor, ...fields } = base.fields
+    await each(all.filter((d) => d.path.startsWith('areas/haupt/tasks/')), (d) => put({ path: d.path.replace('haupt', s.id), fields: d.fields }))
+    await put({ path: `areas/${s.id}/config/app`, fields })
+  }
+  if (splitting) {
+    // Einmalig, vom Verein gewünscht: Essen ohne Uhrzeit beginnt zum Iftar. Ohne Kalenderstand rechnet der nächste Login alle Tage neu.
+    const iftar = { mapValue: { fields: { kind: text('prayer'), prayer: text('maghrib'), offset: { integerValue: '0' } } } }
+    for (const d of (await readAll()).filter((x) => /^areas\/[^/]+\/tasks\/essen$/.test(x.path) && x.fields.start?.mapValue?.fields?.kind?.stringValue === 'none')) {
+      await put({ path: d.path, fields: { ...d.fields, start: iftar } })
+      const c = `${d.path.split('/').slice(0, 2).join('/')}/config/app`
+      await call(`${url(c)}?updateMask.fieldPaths=calendar`, 'PATCH', { fields: {} })
     }
+  }
+
+  for (const s of sites) {
+    if (s.password) {
+      s.uid ??= await account(s)
+      if (s.uid) await call(`${AUTH}:update`, 'POST', { localId: s.uid, password: s.password, validSince: String(Math.floor(Date.now() / 1000)) })
+      else s.uid = (await call(AUTH, 'POST', { email: mailOf(s), password: s.password })).data.localId
+    }
+    if (s.uid) await put({ path: `admins/${s.uid}`, fields: { area: text(s.id), at: { timestampValue: new Date().toISOString() } } })
+  }
+  // Konten von früher, die zu keiner Seite mehr gehören
+  for (const { uid } of admins.filter((a) => !sites.some((s) => s.uid === a.uid))) {
+    await call(url(`admins/${uid}`), 'DELETE')
+    await call(`${AUTH}:delete`, 'POST', { localId: uid }, [400, 404])
   }
 } catch (e) {
   stop(`Die Seite ist hochgeladen, aber noch nicht fertig eingerichtet. ${again} (${e.message})`)
 }
 
 say('Fertig')
-for (const s of sites) console.log(`${s.label.padEnd(12)} ${s.url}`)
-console.log(`${'Leitung'.padEnd(12)} ${sites[0].url}/leitung`)
-console.log('\nMelde dich jetzt einmal bei der Leitung an. Dabei bekommen neue Seiten ihre Aufgaben und alle Tage die aktuellen Gebetszeiten.')
+for (const s of sites) console.log(`${s.label}\n   Seite:    ${s.url}\n   Leitung:  ${s.url}/leitung\n`)
+console.log(sites.length > 1 ? 'Melde dich jetzt bei jeder Leitung einmal an. Dabei entstehen alle Tage mit den aktuellen Gebetszeiten.' : 'Melde dich jetzt einmal bei der Leitung an. Dabei entstehen alle Tage mit den aktuellen Gebetszeiten.')
