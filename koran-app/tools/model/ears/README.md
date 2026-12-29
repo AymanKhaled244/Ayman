@@ -86,7 +86,7 @@ vorerst auch nicht als Lehrer. Grenzen: nur 25 Fehler aus einem Vers; volle Gena
 
 `train/train.py`: Tajweed-v2 lernt mit zerschnittenen, falsch zusammengesetzten Rezitationen und echten Lernenden (RetaSy), damit es schreibt, was zu hören ist.
 Prüfstimmen bleiben draußen (6 Rezitatoren, die Hälfte der RetaSy-Sprecher, qdat_bench). Probelauf mit `KLEIN=1` lief am 29.12. in der heutigen Fassung am Rechner durch (ohne Grafikkarte); der Teil mit den Lernenden danach einzeln mit 100 echten Aufnahmen. Lehrer ist jetzt das kleine Muaalem, einzeln geprüft: 5,6 % Laut-Fehler an qdat_bench wie im Modellvergleich. Läuft auf Kaggle (30 h GPU je Woche);
-Aymans Konto war am 29.12. noch zu neu, um Programme zu starten. Das Ergebnis steht unter QML 1.1 (Lehrer Muaalem).
+Kaggle nimmt Aufträge seit dem Abend des 29.12. an, gelaufen ist noch nichts. Das Ergebnis steht unter QML 1.1 (Lehrer Muaalem).
 
 ## Modellsuche
 
