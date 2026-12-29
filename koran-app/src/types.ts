@@ -75,17 +75,12 @@ export type ThemePreference = 'system' | 'light' | 'dark';
 /** Welcher der drei sanften Fehler-Töne (assets/sounds/mistake-N.m4a). */
 export type MistakeSound = 1 | 2 | 3;
 
-/** Genauigkeit: 'strict' meldet auch unsichere Stellen. */
-export type Strictness = 'normal' | 'strict';
-
 export interface Settings {
   /** Faktor für die Koran-Schrift, 0.8 .. 2.0, Standard 1.0 */
   fontScale: number;
   theme: ThemePreference;
   /** Fehler schon während des Rezitierens zeigen (Standard: an). */
   liveFeedback: boolean;
-  /** Wie streng nach dem Stopp geprüft wird (Standard: 'normal'). */
-  strictness: Strictness;
   /** Sanfter Ton bei einem Fehler + leiser Klang bei fehlerfreiem Vers (Standard: an). */
   sounds: boolean;
   /** Leichte Vibration bei einem Fehler (Standard: an). */

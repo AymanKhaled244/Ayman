@@ -8,7 +8,6 @@
  */
 import { getRefWords, getVerses } from '@/quran';
 import { FRAME_SAMPLES, frameRms, isQuiet, msToSamples, PCM_SAMPLE_RATE, planChunks } from '@/speech/pcm';
-import type { Strictness } from '@/types';
 
 import { alignAcousticPaced, concatFrames, foldPosteriors, pickVerseWindowByLetters, type AcousticFrames, type AcousticResult } from './alignAcoustic';
 import { originalTimes } from './originalTime';
@@ -46,8 +45,6 @@ export interface RecognizeInput {
   surah: number;
   startVerse: number;
   letters: Letters;
-  /** Wie genau geprüft wird (Einstellung „Genauigkeit“), Standard 'normal'. */
-  strictness?: Strictness;
   /** Liefert das `true`, endet die Auswertung beim nächsten Schritt mit `cancelled`. */
   cancelled?: () => boolean;
   onProgress?: (progress: RecognizeProgress) => void;
@@ -70,7 +67,7 @@ export async function recognizeRecitation(input: RecognizeInput): Promise<Recogn
   }
 }
 
-async function run({ samples, surah, startVerse, letters, strictness = 'normal', cancelled, onProgress }: RecognizeInput): Promise<RecognizeOutcome> {
+async function run({ samples, surah, startVerse, letters, cancelled, onProgress }: RecognizeInput): Promise<RecognizeOutcome> {
   const check = (): void => {
     if (cancelled?.()) throw new Cancelled();
   };
@@ -120,9 +117,11 @@ async function run({ samples, surah, startVerse, letters, strictness = 'normal',
     onProgress?.({ step: 'recheck', look: ++look });
     return letters(pcm);
   };
-  const result = await alignStrict(getRefWords(surah, startVerse, toVerse), parts, listen, { pcm: whole, hear: hearChain, strictness });
+  const result = await alignStrict(getRefWords(surah, startVerse, toVerse), parts, listen, { pcm: whole, hear: hearChain });
   check();
-  return result.correctCount === 0 ? { kind: 'nothing', reason: 'noMatch' } : { kind: 'result', result: { ...result, times: originalTimes(result.spans, parts) }, toVerse };
+  // Ein Wort mit falschem Vokal ist trotzdem das erwartete Wort: Dann gibt es ein Ergebnis.
+  const matched = result.words.some((w) => w.status === 'correct' || w.status === 'vowel');
+  return !matched ? { kind: 'nothing', reason: 'noMatch' } : { kind: 'result', result: { ...result, times: originalTimes(result.spans, parts) }, toVerse };
 }
 
 /** Lautstärke je Rahmen, sekundenweise mit Pausen: 5 Minuten sind fast 5 Millionen Samples. */

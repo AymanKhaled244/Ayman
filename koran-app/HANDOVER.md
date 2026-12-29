@@ -1,6 +1,6 @@
 # HANDOVER – Koran-App
 
-Stand: 22.12.2026. Alles Wichtige, um in einem neuen Chat ohne Vorwissen weiterzuarbeiten.
+Stand: 29.12.2026. Alles Wichtige, um in einem neuen Chat ohne Vorwissen weiterzuarbeiten.
 Aktueller Stand und To-dos stehen zusätzlich in `STATUS.md` (immer aktuell halten).
 
 ---
@@ -60,7 +60,7 @@ Eine App zum Koran-Lernen: Man rezitiert, die App hört zu und zeigt Wort für W
 - Whisper („Genau“/„Schnell“) ist seit 22.12.2026 entfernt; alter Stand: Commit `617c429`.
 - Audio-Quellen und Pflicht-Nennung: `docs/audio-sources.md`. Zeitdaten höchstens 7 Tage speichern und nie ins Repo legen.
 
-**Prüfen** (in `koran-app/`): `npm install`, `npx tsc --noEmit -p .`, `npx jest --testTimeout=20000` (453 Tests), `npx eslint src modules tools` (0 Fehler), `npx expo-doctor`.
+**Prüfen** (in `koran-app/`): `npm install`, `npx tsc --noEmit -p .`, `npx jest --testTimeout=20000` (449 Tests), `npx eslint src modules tools` (0 Fehler; alte Ordner `tools/test-space/wasm` und `tools/model/work` ausnehmen, falls vorhanden), `npx expo-doctor`.
 
 **Zugänge und Stolpersteine:**
 - Hugging Face und Expo sind über die Umgebung „Ayman“ angemeldet; der Schlüssel wird unterwegs eingesetzt. Programme brauchen nur einen Platzhalter, z. B. `EXPO_TOKEN=proxy-injected`. Echte Schlüssel nie in Chat oder Repo (**das Repo ist öffentlich**).
@@ -122,7 +122,12 @@ In der Ausgabe steht `https://c-….on.expo.app`. Ayman bekommt denselben Link m
 
 **Ausgelassene Verse (24.12., Commit e5ea31c).** Meldung aus dem Test: Nach einem übersprungenen Vers kam nicht gleich ein Hinweis. Ursache: Die lange Dehnung am Versende galt als Aussetzer des Modells, der fehlende Vers blieb unmarkiert, live und oft auch nach dem Stopp. Jetzt: Grenze 3,2 s; live wird die Lücke nochmal angehört, bevor „ausgelassen“ kommt (`LiveAligner.confirmMissing`); ein ganzer Vers braucht nur einen Zwischenstand; Text „Vers 3 ausgelassen“ über dem Knopf. Gemessen an sechs Profi-Lesern (je ein Vers herausgeschnitten, 78 Fälle, live): 5 stumm, sonst Hinweis nach 1,5 bis 10,5 s, im Mittel gut 4 s. Vorher 9 von 71 stumm. Nach dem Stopp, Fatiha, 4 Leser: 1 von 12 nicht markiert, vorher 6. Live-Fehlalarm in 4 von 55 fehlerfreien Aufnahmen, keiner davon neu. Drei der Leser waren zuerst zurückgehalten, dann aber für die letzte Änderung mit angesehen. Laien-Aufnahmen mit ausgelassenem Vers und die Rechenzeit auf einem echten Handy sind ungemessen.
 
-**„yalid“ statt „yūlad“ in 112:3 (29.12., Aymans Test am iPhone):** blieb ganz grün; richtig gelesen und zwei ausgelassene Wörter wurden richtig erkannt. Mit Profi-Ton nicht nachstellbar: 4 Leser, Wort aus demselben Vers eingesetzt (yalid/yulid statt yulad, yulad statt yalid), je sauber, 1,5-fach, Handy-Hall, Rauschen: 46 von 48 markiert, richtige Fassung 15 von 16 ohne Markierung. Bei 4 weiteren Lesern sauber: 4 von 4. Vermutung, nicht bewiesen: Laien-Stimme plus Gedächtnis des Modells. Es fehlt Aymans Aufnahme oder der Roh-Text aus „Technische Details“. Lücke im Code, hier aber nicht die Ursache: `soundChanges` probiert je Wort nur einen geänderten Laut und nie die Dehnung (yū).
+**Nur noch eine Bewertung, die strenge** (Aymans Entscheidung, 29.12.): Auswahl „Genauigkeit“ ist aus App und Testseite entfernt, die Grenzen von „Streng“ gelten immer. Preis, gemessen an 258 Laien-Clips (896 gehörte Wörter): blaue Hinweise 7,4 statt 3,8 %, rot gleich (1,0 %).
+
+**yulid / yūlid in 112:3** (Aymans Aufnahme, 29.12.): yūlid blieb grün, obwohl das Modell es im ganzen Vers hingeschrieben hatte; gezählt wurde nur das einzeln gehörte, undeutliche Wort. Neue Regel in `soundLook.ts` (`WHOLE_SURE`): Steht der falsche Laut schon im ganzen Vers klar da, genügt es, dass das einzelne Wort nicht klar dagegen spricht. Unabhängige Kontrolle: 0 zusätzliche Hinweise in 896 richtigen Laien-Wörtern (höchster Wert dort 4,9, Grenze 6), eingebaute Fehler bei 8 Profis 44 statt 40 von 48. Ein falscher Hinweis auf dem Nachbarwort eines echten Fehlers. Die Aufnahme, an der die Regel entstand, ist kein unabhängiger Beleg; es fehlen weitere echte Fehler von Laien.
+Dazu behoben: Sehr kurze Aufnahmen, in denen jedes Wort nur einen Vokal-Hinweis hatte, endeten mit „nichts verstanden“.
+Der Test zu „Luqman mit Fehlern“ läuft nur noch mit der Fassung aus dem Browser. Die Datei-Fassung passte nicht mehr zu den strengen Grenzen und der Originalton lag hier nicht vor; wer ihn hat, kann sie mit `record-fixture.mjs` neu erzeugen.
+**Die Android-App (APK) vom 24.12. enthält das alles noch nicht.**
 
 **Nachtrainieren ist doch möglich** (frühere Aussage „für 0 € nicht realistisch“ war zu streng): mrmuminov veröffentlicht Gewichte (`model.safetensors`, 437 MB) und Trainingscode unter CC BY 4.0, Kaggle bietet laut mehreren Quellen rund 30 h GPU je Woche gratis (Konto mit Telefonnummer). Grund für die Schwäche: trainiert nur auf 28 Profi-Lesern mit fehlerfreiem Text, deshalb schreibt es lieber den bekannten Vers als das Gehörte. Idee: Wörter aus Rezitationen neu mischen, sodass der Text nicht mehr vorhersagbar ist, dazu Laien-Aufnahmen mit Einverständnis. Nicht verwenden: IqraEval-Daten (CC BY-NC, nicht für eine App, die Geld verdient), RetaSy (keine Lizenz). Erfolg ist nicht sicher; erst ein kleiner Versuch.
 

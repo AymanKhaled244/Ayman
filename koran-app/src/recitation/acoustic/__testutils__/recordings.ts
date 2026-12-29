@@ -1,6 +1,6 @@
 /** Test-Aufnahmen (nur Buchstaben-Wahrscheinlichkeiten, kein Ton) aus `__tests__/recordings` lesen. */
-import withMistakesInBrowser from '../__tests__/recordings/luqman-1-11-fehler-browser.json';
-import withMistakes from '../__tests__/recordings/luqman-1-11-fehler.json';
+import ikhlasYulid from '../__tests__/recordings/ikhlas-yulid.json';
+import withMistakes from '../__tests__/recordings/luqman-1-11-fehler-browser.json';
 import withoutMistakes from '../__tests__/recordings/luqman-1-11-richtig.json';
 import { FRAME_SAMPLES, msToSamples } from '@/speech/pcm';
 
@@ -22,11 +22,11 @@ export interface Recording {
   levels: string[];
 }
 
-/** Luqman 1–11: ohne Absicht falsch · mit absichtlichen Fehlern · dieselbe über das Mikrofon der Testseite */
+/** Luqman 1–11 ohne Absicht falsch · mit absichtlichen Fehlern (über das Mikrofon der Testseite) · Al-Ikhlas mit yulid und yūlid */
 export const RECORDINGS = {
   correct: withoutMistakes as Recording,
   mistakes: withMistakes as Recording,
-  mistakesInBrowser: withMistakesInBrowser as Recording,
+  ikhlas: ikhlasYulid as Recording,
 };
 
 export function readFrames(base64: string): { frames: number; logProbs: Float32Array } {

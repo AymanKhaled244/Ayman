@@ -6,7 +6,7 @@
  *
  * Schwellen gemessen an echten Aufnahmen, siehe tools/model/acoustic-test/README.md.
  */
-import type { RefWord, Strictness, WordResult } from '@/types';
+import type { RefWord, WordResult } from '@/types';
 
 import { countWords } from '../countWords';
 import { isMuqattaat, softenMuqattaat } from '../muqattaat';
@@ -36,7 +36,6 @@ export { SAMPLES_PER_FRAME };
 export interface SoundOptions {
   pcm: Int16Array;
   hear: HearChain;
-  strictness: Strictness;
 }
 
 /**

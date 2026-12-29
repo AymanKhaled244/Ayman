@@ -1,5 +1,4 @@
 import { getRefWords } from '@/quran';
-import type { Strictness } from '@/types';
 
 import { foldPosteriors } from '../alignAcoustic';
 import { alignStrict } from '../recheck';
@@ -34,9 +33,9 @@ function logProbsOf(outputs: readonly number[], others = 1e-4): Float32Array {
  * Ganz sicher ist es sich dabei nicht (`doubt` = Wahrscheinlichkeit jedes anderen Zeichens).
  * Jeder Rahmen des Tons trägt seine Nummer, damit die Kette weiß, welche Stelle gefragt ist.
  */
-async function recite(verses: [surah: number, from: number, to: number], change: Record<number, string>, options: { pauses?: number[]; strictness?: Strictness; noise?: number; doubt?: number } = {}) {
+async function recite(verses: [surah: number, from: number, to: number], change: Record<number, string>, options: { pauses?: number[]; noise?: number; doubt?: number } = {}) {
   const ref = getRefWords(...verses);
-  const { pauses = [ref.length - 1], strictness = 'normal', noise = 0, doubt = 1e-3 } = options;
+  const { pauses = [ref.length - 1], noise = 0, doubt = 1e-3 } = options;
   const text = ref.map((w) => w.display);
   const said = speak(text.map((w, i) => change[i] ?? w), pauses);
   const remembered = speak(text, pauses);
@@ -52,7 +51,7 @@ async function recite(verses: [surah: number, from: number, to: number], change:
     chains.push(at);
     return { frames: at.length, logProbs: logProbsOf(at.map((t) => said.outputs[t] ?? CTC_BLANK)) };
   };
-  const result = await alignStrict(ref, [{ audio, samples: pcm.length }], async () => audio, { pcm, hear, strictness });
+  const result = await alignStrict(ref, [{ audio, samples: pcm.length }], async () => audio, { pcm, hear });
   const marks = result.words.flatMap((w) => (w.status === 'correct' ? [] : [`${w.verse}:${w.wordIndex} ${w.status} ${w.heard ?? ''}`]));
   return { marks, chains, ref };
 }

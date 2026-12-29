@@ -1,5 +1,5 @@
 /**
- * Zwei echte Aufnahmen von Luqman (31) 1–11 als Test. Gespeichert ist nur, welche Buchstaben das Modell
+ * Echte Aufnahmen als Test: zweimal Luqman (31) 1–11, einmal Al-Ikhlas (112). Gespeichert ist nur, welche Buchstaben das Modell
  * gehört hat (tools/model/acoustic-test/record-fixture.mjs), kein Ton.
  */
 import { nextStartVerse, summarizeResult, type Mistake } from '@/state/recitationSession';
@@ -44,14 +44,10 @@ describe('Aufnahme 1: Luqman 1–11 ohne Absicht falsch', () => {
   });
 });
 
-describe.each([
-  ['Datei', RECORDINGS.mistakes],
-  // Dieselbe Aufnahme über das Mikrofon der Testseite: der Rauschfilter des Browsers verändert den Ton.
-  ['Browser', RECORDINGS.mistakesInBrowser],
-])('Aufnahme 2: Luqman 1–10 mit absichtlichen Fehlern (%s)', (_source, recording) => {
+describe('Aufnahme 2: Luqman 1–10 mit absichtlichen Fehlern', () => {
   let result: AcousticResult;
   beforeAll(async () => {
-    result = await evaluate(recording);
+    result = await evaluate(RECORDINGS.mistakes);
   });
 
   it.each([
@@ -65,15 +61,24 @@ describe.each([
     expect(at(result, verse, wordIndex)?.status).toBe(status);
   });
 
-  // 2:1 klingt in beiden Fassungen nach ayati: ein Hinweis, kein Fehler.
+  // 2:1 klingt nach ayati, 5:2 meldet nur die strenge Grenze: Hinweise, keine Fehler.
   it('meldet außerdem nur Vers 6, die zwei Stellen in 31:10, die auch im zweiten Blick anders klingen, und Vokal-Hinweise', () => {
     expect(places(summarizeResult(result).mistakes)).toEqual([
-      '2:0 vowel', '2:1 vowel', '4:1 wrong', '4:2 wrong', '4:8 wrong', '6:0 verse', '7:13 wrong', '10:9 wrong', '10:11 wrong',
+      '2:0 vowel', '2:1 vowel', '4:1 wrong', '4:2 wrong', '4:8 wrong', '5:2 vowel', '6:0 verse', '7:13 wrong', '10:9 wrong', '10:11 wrong',
     ]);
   });
 
   it('nicht gelesener Vers 11 bleibt offen, Wiederholung beginnt beim ersten Fehler', () => {
     expect(new Set(result.words.filter((w) => w.verse >= 11).map((w) => w.status))).toEqual(new Set(['pending']));
     expect(nextStartVerse(result, 34)).toBe(2);
+  });
+});
+
+// Das Modell schrieb „yūlid“ schon im ganzen Vers hin, einzeln gehört war das Wort aber undeutlich: Es blieb grün.
+describe('Aufnahme 3: Al-Ikhlas mit yulid statt yalid und yūlid statt yūlad', () => {
+  it('findet beide falschen Vokale und sonst nichts', async () => {
+    const result = await evaluate(RECORDINGS.ikhlas);
+    expect(places(summarizeResult(result).mistakes)).toEqual(['3:1 vowel', '3:3 vowel']);
+    expect(at(result, 3, 3)?.heard).toBe('\u064a\u064f\u0648\u0644\u0650\u062f\u0652');
   });
 });

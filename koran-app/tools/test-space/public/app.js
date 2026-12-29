@@ -7,7 +7,6 @@
 const $ = (sel) => document.querySelector(sel);
 const MAX_LISTED = 8; // wie ResultSummary.tsx
 const MAX_UNSURE = 3;
-const STRICTNESS_KEY = 'koran.strictness';
 const MAX_RECORD_MS = 5 * 60 * 1000;
 
 const state = {
@@ -19,7 +18,6 @@ const state = {
   marks: null, // Map verse → statuses[]
   phase: 'idle',
   status: null,
-  strictness: 'normal', // wie Einstellungen → Genauigkeit in der App
 };
 
 function el(tag, attrs, ...children) {
@@ -394,7 +392,7 @@ function renderIdle() {
 }
 
 function setControlsDisabled(disabled) {
-  for (const n of document.querySelectorAll('#surah, #verse, #verse-minus, #verse-plus, #strictness input')) n.disabled = disabled;
+  for (const n of document.querySelectorAll('#surah, #verse, #verse-minus, #verse-plus')) n.disabled = disabled;
 }
 
 const ICONS = {
@@ -542,7 +540,6 @@ function renderTech(job) {
   add('Kerne', `${threads} von ${navigator.hardwareConcurrency || '?'}${window.crossOriginIsolated ? '' : ' (mehr gibt der Browser hier nicht frei)'}`);
   add('Rechenzeit', `${sec(job.recognitionSeconds)} für ${sec(d.audioSeconds)} Ton`);
   add('Gesamt', sec(job.totalSeconds));
-  add('Genauigkeit', job.strictness === 'strict' ? 'Streng' : 'Normal');
   add('Aufnahme', `${sec(d.audioSeconds)} · ${job.mime} · ${Math.round(job.uploadBytes / 1024)} KB`);
   add('Verlorener Ton', sec(Math.max(0, d.lostSeconds)));
   add('Stücke', d.ahead ? `${d.parts} (${d.ahead}-mal schon während der Aufnahme gehört)` : String(d.parts));
@@ -809,7 +806,7 @@ async function recognize(take) {
   ear.ahead = false;
   const t0 = performance.now();
   const seconds = () => (performance.now() - t0) / 1000;
-  const job = { surah: state.surah, verse: state.verse, strictness: state.strictness, uploadBytes: blob.size, mime, debug: { parts: 0, gaps: 0, looks: 0 } };
+  const job = { surah: state.surah, verse: state.verse, uploadBytes: blob.size, mime, debug: { parts: 0, gaps: 0, looks: 0 } };
   let title = 'Wird ausgewertet …';
   let step = '';
   const showStep = () => {
@@ -835,7 +832,6 @@ async function recognize(take) {
       samples,
       surah: job.surah,
       startVerse: job.verse,
-      strictness: job.strictness,
       letters: async (pcm) => {
         const heard = await ear.letters(pcm);
         const text = greedyText(heard.logProbs, heard.frames);
@@ -942,22 +938,6 @@ function setupControls() {
   input.addEventListener('change', () => setVerse(Number(input.value)));
   $('#verse-minus').addEventListener('click', () => setVerse(state.verse - 1));
   $('#verse-plus').addEventListener('click', () => setVerse(state.verse + 1));
-  try {
-    if (localStorage.getItem(STRICTNESS_KEY) === 'strict') state.strictness = 'strict';
-  } catch {
-    /* ohne Speicher: Normal */
-  }
-  for (const radio of document.querySelectorAll('#strictness input')) {
-    radio.checked = radio.value === state.strictness;
-    radio.addEventListener('change', () => {
-      state.strictness = radio.value;
-      try {
-        localStorage.setItem(STRICTNESS_KEY, radio.value);
-      } catch {
-        /* gilt dann bis zum Neuladen */
-      }
-    });
-  }
   $('#more').addEventListener('click', () => {
     state.shownUntil = Math.min(state.verses.length, state.shownUntil + 7);
     renderVerses();

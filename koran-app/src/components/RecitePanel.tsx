@@ -61,7 +61,6 @@ export function RecitePanel({
     live: settings.liveFeedback,
     cues,
     keep: settings.saveRecordings,
-    strictness: settings.strictness,
   });
   const { state, busy, reset, start, stop } = session;
 

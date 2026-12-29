@@ -89,7 +89,7 @@ a { color: var(--accent); }
 
 .setup { display: grid; grid-template-columns: 1fr auto; gap: 14px 12px; }
 .setup .field:first-child { grid-column: 1 / -1; }
-.setup .field:last-child, #strictness { grid-column: 1 / -1; }
+.setup .field:last-child { grid-column: 1 / -1; }
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .label { font-size: 13px; line-height: 16px; font-weight: 600; color: var(--ink-muted); letter-spacing: 0.2px; }
 
@@ -118,17 +118,6 @@ select:focus-visible, input:focus-visible, button:focus-visible { outline: 2px s
 .model-status .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--accent); vertical-align: 1px; }
 .model-status .dot.wait { background: var(--sun); }
 .model-status .dot.err { background: var(--wrong); }
-
-#strictness { border: 0; margin: 0; padding: 0; }
-#strictness legend { padding: 0; margin-bottom: 6px; }
-.segments { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--sunken); }
-.segments label { position: relative; display: block; cursor: pointer; }
-.segments input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.segments span { display: grid; place-items: center; min-height: 44px; border-radius: 11px; font-weight: 600; font-size: 15px; color: var(--ink-muted); }
-.segments input:checked + span { background: var(--surface); color: var(--accent); box-shadow: var(--shadow-card); }
-.segments input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
-.segments input:disabled + span { opacity: 0.6; }
-.field-note { margin: 0 2px; font-size: 13px; line-height: 18px; color: var(--ink-muted); }
 
 /* Verse */
 .verses-card { padding: 8px 8px 12px; }

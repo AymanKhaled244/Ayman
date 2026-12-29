@@ -1,6 +1,6 @@
 # STATUS – Koran-App
 
-**Zuletzt aktualisiert:** 24.12.2026 (Weihnachtsferien)
+**Zuletzt aktualisiert:** 29.12.2026 (Weihnachtsferien)
 **Code:** GitHub-Repo `AymanKhaled244/Ayman`, Branch `claude/koran-app-start`, Ordner `koran-app/`
 
 ## Wo wir stehen
@@ -23,9 +23,11 @@
 - ✅ Fehler behoben: In 2719 von 6236 Versen saßen Markierung und Wort-Ton auf dem falschen Wort; ein Test prüft jetzt alle Verse
 - ✅ Eigene Aufnahmen speichern und später anhören: in der App (Einstellungen → „Meine Aufnahmen“, an) und auf der Testseite (Schalter, aus). Nur auf dem Gerät. Auf echten Handys noch ungetestet
 - ✅ Eigene Fehler anhören: im Ergebnis „Du“ und „Richtig“ neben jeder markierten Stelle, in „Meine Aufnahmen“ direkt zum Fehler springen (App und Testseite, auf echten Handys noch ungetestet)
-- ✅ Rückmeldungen der ersten Tester umgesetzt: falsche Endvokale, Vokale im Wort und ähnliche Buchstaben werden gefunden, Genauigkeit „Normal“ oder „Streng“, Testseite rechnet mit zwei Kernen. Haken: Bei einer Laien-Gruppe sind 4,6 % der richtigen Wörter blau oder rot, Ziel war 1,5 %. Messung: Tabelle in `HANDOVER.md`, Abschnitt 5
+- ✅ Rückmeldungen der ersten Tester umgesetzt: falsche Endvokale, Vokale im Wort und ähnliche Buchstaben werden gefunden, Testseite rechnet mit zwei Kernen. Haken: Bei einer Laien-Gruppe sind 4,6 % der richtigen Wörter blau oder rot, Ziel war 1,5 %. Messung: Tabelle in `HANDOVER.md`, Abschnitt 5
 - ✅ Übersprungener Vers wird beim Rezitieren gemeldet (Ton und Text „Vers 3 ausgelassen“), meist nach etwa 4 Sekunden; vorher oft gar nicht. Messung in `HANDOVER.md`, Abschnitt 5
-- ✅ 456 automatische Tests grün, darunter beide Luqman-Aufnahmen (ohne Ton)
+- ✅ Aymans Test am iPhone (Al-Ikhlas, 29.12.): richtig gelesen → alles grün, zwei ausgelassene Wörter → gefunden, Auswertung in 1 Sekunde. „yūlid“ statt „yūlad“ wurde übersehen und wird jetzt gefunden
+- ✅ Nur noch eine Bewertung: immer streng, keine Auswahl mehr. Haken: rund 7 von 100 richtigen Wörtern bekommen bei Laien einen blauen Hinweis (vorher 4), rot bleibt bei 1 von 100
+- ✅ 449 automatische Tests grün, darunter Aymans Aufnahmen (ohne Ton)
 - 📄 Für einen neuen Chat: `HANDOVER.md`
 
 ## Entscheidungen von Ayman
@@ -71,6 +73,7 @@
 **Notieren:** Was war falsch markiert, obwohl richtig? (Wichtigster Fehler!) Screenshot + Sure/Vers aufschreiben.
 
 ## Nächste Schritte (Claude)
+- Android-App neu bauen (die vom 24.12. hat die neue Regel und die strenge Bewertung noch nicht)
 - Zweite Runde Rückmeldungen auswerten; danach entscheiden, ob ein kleiner Wortprüfer dazukommt (`HANDOVER.md`, Abschnitt 5)
 - Aymans Test auf einem echten Android-Handy auswerten
 - Aymans Test mit einer anderen Sure auswerten

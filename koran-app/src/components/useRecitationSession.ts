@@ -23,7 +23,7 @@ import {
   useRecitationRecorder,
 } from '@/speech';
 import { INITIAL_SESSION, isSessionBusy, sessionReducer, type SessionState } from '@/state/recitationSession';
-import type { AlignmentResult, Strictness } from '@/types';
+import type { AlignmentResult } from '@/types';
 
 /** Live-Rückmeldung: aus (Einstellung/Gerät), hört mit, oder pausiert (zu langsam/Fehler). */
 export type LiveStatus = 'off' | 'listening' | 'paused';
@@ -54,8 +54,6 @@ interface Options {
   cues?: CueSettings;
   /** Ausgewertete Aufnahmen behalten (Einstellung „Aufnahmen speichern“). */
   keep?: boolean;
-  /** Einstellung „Genauigkeit“ */
-  strictness?: Strictness;
   /** Jeder Live-Zwischenstand; `null`, sobald er verworfen wird. */
   onLive?: (update: LiveFeedbackUpdate | null, startVerse: number) => void;
 }
@@ -95,7 +93,6 @@ export function useRecitationSession({
   cues = NO_CUES,
   onLive,
   keep = false,
-  strictness = 'normal',
 }: Options): RecitationSession {
   const [state, dispatch] = useReducer(sessionReducer, INITIAL_SESSION);
   /** Aufnahme, in der die Live-Rückmeldung aufgegeben wurde. */
@@ -109,7 +106,7 @@ export function useRecitationSession({
   const token = useRef(0);
   const recorderRef = useRef(recorder);
   const stateRef = useRef(state);
-  const params = useRef({ surah, startVerse, modelPath, keep, strictness });
+  const params = useRef({ surah, startVerse, modelPath, keep });
   /** Startvers der laufenden Runde (beim Start festgehalten). */
   const runStart = useRef(startVerse);
   const onResultRef = useRef(onResult);
@@ -129,7 +126,7 @@ export function useRecitationSession({
   useLayoutEffect(() => {
     recorderRef.current = recorder;
     stateRef.current = state;
-    params.current = { surah, startVerse, modelPath, keep, strictness };
+    params.current = { surah, startVerse, modelPath, keep };
     onResultRef.current = onResult;
     onLiveRef.current = onLive;
     cuesRef.current = cues;
@@ -293,7 +290,6 @@ export function useRecitationSession({
       const outcome = await recognizeRecording(recorded, path, {
         surah: s,
         startVerse: from,
-        strictness: params.current.strictness,
         cancelled: () => token.current !== my,
       });
       if (token.current !== my) return;

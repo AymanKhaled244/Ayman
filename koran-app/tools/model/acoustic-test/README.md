@@ -64,8 +64,8 @@ Profis mit künstlich geändertem Soll-Text (1 Wort von 11): Konsonant 32/32 →
 u/i 0/15 → 15/15, a/i 0/47 → 43/47, Fehlalarme in 1590 unveränderten Wörtern 1 → 0.
 
 **Vorbehalte:** Die Schwellen wurden an der Aufnahme mit Fehlern eingestellt, 5 von 5 ist also keine unabhängige Trefferquote.
-Für تُلْكَ und يُونِنُونَ mussten sie nachgezogen werden, weil der Rauschfilter des Browsers den Ton verändert (deshalb gibt es
-die Aufnahme auch als Test „Browser“). Der zweite Blick kostet Zeit: im Container 6 bis 33 Ausschnitte, je etwa 1 s; iPad ungemessen.
+Für تُلْكَ und يُونِنُونَ mussten sie nachgezogen werden, weil der Rauschfilter des Browsers den Ton verändert (der Test benutzt
+deshalb die Fassung aus dem Browser). Der zweite Blick kostet Zeit: im Container 6 bis 33 Ausschnitte, je etwa 1 s; iPad ungemessen.
 
 **Automatischer Test aus einer Aufnahme:** `record-fixture.mjs` (Aufruf steht in der Datei) speichert nur Buchstaben-Wahrscheinlichkeiten
 und stille Stellen, keinen Ton. Aufnahmen selbst nie ins Repo. Ändern sich Ausschnitte oder Modell, Fixtures neu erzeugen und Ergebnis prüfen.
@@ -91,7 +91,10 @@ gehörten Wort; nur ein sehr deutlich anderer Buchstabe wird `wrong`.
   erlaubt (`readings.ts`), wird der Laut nicht geprüft.
 - Rechenzeit: Wörter, deren Abweichungen schon im ganzen Stück aussichtslos sind, kommen nicht in die Ketten; lange Dehnungen werden darin
   gekürzt; höchstens 90 s Ketten je Aufnahme (die verdächtigsten Wörter zuerst). Die Grenze greift ab etwa 2 Minuten Ton.
-- `strictness: 'strict'` senkt nur die Grenzen (`LIMITS`), die Aufrufe bleiben fast gleich.
+- Seit 29.12.2026 gelten immer die Grenzen, die in den Tabellen „Streng“ heißen; „Normal“ gibt es nicht mehr.
+- Steht der falsche Laut schon im ganzen Vers klar da (`WHOLE_SURE`), genügt ein einzelnes Wort, das nicht klar dagegen spricht. Kontrolle
+  an der zurückgehaltenen Laien-Hälfte (896 Wörter): kein Hinweis mehr. Eingesetzte yūlid/yalid in 112:3, 8 Profis, auch schnell und mit
+  Handy-Klang: 44 statt 40 von 48.
 
 | Rot oder blau am richtigen Wort | vorher | Normal | Streng |
 |---|---|---|---|

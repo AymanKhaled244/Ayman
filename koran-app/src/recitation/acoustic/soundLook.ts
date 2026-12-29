@@ -8,7 +8,7 @@
  *
  * Messwerte: tools/model/acoustic-test/README.md.
  */
-import type { RefWord, Strictness } from '@/types';
+import type { RefWord } from '@/types';
 
 import type { FrameSpan } from './alignAcoustic';
 import { breathe } from './pace';
@@ -83,7 +83,6 @@ export interface SoundInput {
   pcm: Int16Array;
   sampleAt: (frame: number) => number;
   hear: HearChain;
-  strictness: Strictness;
 }
 
 interface Place {
@@ -96,7 +95,8 @@ interface Place {
   next: number;
   /** Das nächste Wort schließt ohne Pause an. */
   joined: boolean;
-  /** Wie gut die beste Abweichung schon im ganzen Stück passt (log). */
+  /** Wie gut jede Abweichung schon im ganzen Stück passt (log), sonst leer; `suspicion` = die beste davon. */
+  whole: number[];
   suspicion: number;
 }
 
@@ -172,7 +172,7 @@ async function findPlaces({ reference, spans, logProbs, frames, pcm, sampleAt }:
       : scoreChanges(logProbs, { from: Math.max(0, from - 1), to: next }, [words[at]], 0, changes, FAINT);
     const suspicion = Math.max(...(first ?? [0]));
     if (suspicion < CLEARLY_RIGHT) continue;
-    places.push({ index: i, changes, suspicion, from, to, before: hasLeft ? signs[start - 2].to : Math.max(0, from - REACH_FRAMES), next, joined });
+    places.push({ index: i, changes, whole: first ?? [], suspicion, from, to, before: hasLeft ? signs[start - 2].to : Math.max(0, from - REACH_FRAMES), next, joined });
   }
   return { places, holds: holds.sort((a, b) => a.from - b.from), ends };
 }
@@ -260,12 +260,16 @@ const needsNext = (sort: Sort): boolean => sort === 'ending' || sort === 'tanwin
 
 /**
  * Ab hier zählt eine Abweichung (log, wie viel besser sie zum Ton passt als der Soll-Text). An Laien so gewählt,
- * dass richtig gelesene Wörter selten auffallen; Messung im README.
+ * dass richtig gelesene Wörter selten auffallen; Messung im README. Lieber einmal zu viel melden (Ayman, 29.12.2026).
  */
-const LIMITS: Record<Strictness, Record<Sort, number>> = {
-  normal: { ending: 1.5, tanwin: 1.5, mixed: 3, vowel: 1.8, lost: 1.5, letter: 3.5 },
-  strict: { ending: 0.7, tanwin: 0.5, mixed: 2, vowel: 1.2, lost: 0.9, letter: 2 },
-};
+const LIMITS: Record<Sort, number> = { ending: 0.7, tanwin: 0.5, mixed: 2, vowel: 1.2, lost: 0.9, letter: 2 };
+/**
+ * Schreibt das Modell den falschen Laut schon im ganzen Vers hin, also gegen sein Gedächtnis, wiegt das schwer: Dann
+ * genügt es, dass das einzelne Wort nicht klar dagegen spricht. Anlass: yūlid in 112:3 (ganz 12,2, einzeln −1,5).
+ * Bei richtig gelesenen Wörtern kam „ganz“ höchstens auf 4,9 (319 Laien-Clips, 87 Profi-Verse).
+ */
+const WHOLE_SURE = 6;
+const ALONE_AGAINST = -4;
 /** Ab hier ist ein anderer Buchstabe ein Fehler und nicht nur ein Hinweis. */
 const SURE_LETTER = 8;
 /** Eine Endung, die einzeln so klar richtig klingt, wird mit dem nächsten Wort zusammen nicht mehr falsch. */
@@ -292,7 +296,7 @@ function combine(sort: Sort, alone: number, pair: number | undefined): number {
 
 /** Sucht in allen richtig gefundenen Wörtern nach falschen Lauten. Schlüssel: Stelle in `reference`. */
 export async function lookAtSounds(input: SoundInput): Promise<Map<number, SoundFinding>> {
-  const { reference, spans, pcm, sampleAt, hear, strictness } = input;
+  const { reference, spans, pcm, sampleAt, hear } = input;
   const { places, holds, ends } = await findPlaces(input);
   const cut = (p: Place, to: number): Int16Array => cutOut(pcm, sampleAt, holds, Math.max(0, p.before - 1, p.from - LEAD_FRAMES), to);
   const pairEnd = (p: Place): number => ends.get(p.index + 1) ?? (spans[p.index + 1] as FrameSpan).to;
@@ -312,11 +316,10 @@ export async function lookAtSounds(input: SoundInput): Promise<Map<number, Sound
     });
   }
 
-  const limits = LIMITS[strictness];
   const sorts = new Map(chosen.map((p) => [p.index, p.changes.map((c) => sortOf(reference[p.index].display, c))]));
   const sortsOf = (p: Place): Sort[] => sorts.get(p.index) ?? [];
   const isDoubtful = (p: Place): boolean =>
-    p.joined && sortsOf(p).some((sort, k) => (alone.get(p.index)?.[k] ?? -Infinity) > (needsNext(sort) ? ENDING_WORTH_PAIR : limits[sort]));
+    p.joined && sortsOf(p).some((sort, k) => (alone.get(p.index)?.[k] ?? -Infinity) > (needsNext(sort) ? ENDING_WORTH_PAIR : LIMITS[sort]));
   const doubtful = order.filter(isDoubtful);
   const pair = new Map<number, number[]>();
   for (let k = 0; k < doubtful.length; k += PAIRS_PER_CHAIN) {
@@ -336,8 +339,10 @@ export async function lookAtSounds(input: SoundInput): Promise<Map<number, Sound
     let best = 0;
     sortsOf(p).forEach((sort, k) => {
       const score = combine(sort, single[k], pair.get(p.index)?.[k]);
-      if (score - limits[sort] <= best) return;
-      best = score - limits[sort];
+      const evident = p.whole[k] >= WHOLE_SURE && single[k] > ALONE_AGAINST;
+      const margin = Math.max(score - LIMITS[sort], evident ? p.whole[k] - WHOLE_SURE + single[k] - ALONE_AGAINST : -Infinity);
+      if (margin <= best) return;
+      best = margin;
       findings.set(p.index, { change: p.changes[k], sure: sort === 'letter' && score >= SURE_LETTER });
     });
   }
