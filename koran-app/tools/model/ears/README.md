@@ -68,10 +68,24 @@ Achtung: Die Grenzen (`LIMIT`, `LIMIT_AT_END`, `LETTER_LIMIT_AT_END`) wurden an 
 eher zu günstig. 22 echte Fehler reichen nicht, um weiter an Grenzen zu drehen. Es braucht mehr geprüfte Aufnahmen oder nachtrainierte Modelle.
 Werkzeuge: `learn-weights.py`, `compare-versions.py`.
 
+## Großes Muaalem v3.2 an echten Lernenden (29.12.2026): bringt nichts
+
+Export int4 (427 MB, NZ2026); der einzige gefundene int8-Export hat 876 MB. 159 Lernende (qdat_bench), Modelle allein:
+
+| | groß | klein |
+|---|---|---|
+| Laut-Fehlerrate (ohne Längen) | 5,9 % (2,5 %) | 5,6 % (2,2 %) |
+| Clips mit Fehler erkannt | 23/23 | 23/23 |
+| richtige Clips zu Unrecht markiert | 37/136 | 31/136 |
+| 10 s Ton, 2 Kerne am PC | 5,0–6,4 s | 0,22–0,26 s |
+
+Als viertes Modell dazu, gelernt und nach Personen getrennt: bei 3/4/5 % falsch 14,1/17,6/20,0 statt 14,5/17,5/20,3 von 25 Fehlern, also kein Unterschied. Nicht in die App,
+vorerst auch nicht als Lehrer. Grenzen: nur 25 Fehler aus einem Vers; volle Genauigkeit an Lernenden nicht getestet.
+
 ## Training (vorbereitet, noch nicht gelaufen)
 
 `train/train.py`: Tajweed-v2 lernt mit zerschnittenen, falsch zusammengesetzten Rezitationen und echten Lernenden (RetaSy), damit es schreibt, was zu hören ist.
-Prüfstimmen bleiben draußen (6 Rezitatoren, die Hälfte der RetaSy-Sprecher, qdat_bench). Probelauf mit `KLEIN=1` lief am 29.12. durch. Läuft auf Kaggle (30 h GPU je Woche);
+Prüfstimmen bleiben draußen (6 Rezitatoren, die Hälfte der RetaSy-Sprecher, qdat_bench). Probelauf mit `KLEIN=1` lief am 29.12. in der heutigen Fassung am Rechner durch (ohne Grafikkarte, ohne Lernende und ohne Lehrer). Läuft auf Kaggle (30 h GPU je Woche);
 Aymans Konto war am 29.12. noch zu neu, um Programme zu starten. Das Ergebnis steht unter QML 1.1 (Lehrer Muaalem).
 
 ## Modellsuche

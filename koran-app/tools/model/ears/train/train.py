@@ -413,7 +413,7 @@ for k in range(1 if KLEIN else 4): ctx.Process(target=feeder, args=(100 + k,), d
 best, total = None, 0.
 for step in range(1, steps + 1):
     batch = queue.get(); model.train()
-    x, n = features([w for w, _ in batch]); lab = torch.tensor([i for _, l in batch for i in l]); ln = torch.tensor([len(l) for _, l in batch])
+    x, n = features([w for w, _ in batch]); lab = torch.tensor([i for _, l in batch for i in l], device=DEV); ln = torch.tensor([len(l) for _, l in batch])
     with torch.autocast('cuda', torch.float16, enabled=DEV == 'cuda'): out = model(x, n)['phonemes']
     loss = F.ctc_loss(out.float().log_softmax(-1).transpose(0, 1), lab, (n // 2).cpu(), ln, blank=0, zero_infinity=True)
     opt.zero_grad(set_to_none=True); scaler.scale(loss).backward(); scaler.unscale_(opt); torch.nn.utils.clip_grad_norm_(body + heads, 1.)
