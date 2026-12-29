@@ -89,7 +89,14 @@ await view.waitForFunction(() => (document.querySelector('#model-status')?.textC
 const modelStatus = await view.locator('#model-status').textContent();
 const modelReady = (Date.now() - t0) / 1000;
 await view.click('[data-action="start"]');
-await page.waitForTimeout(seconds * 1000 + 700);
+// Was schon während der Aufnahme markiert ist, jede halbe Sekunde (nur Änderungen)
+const live = [];
+for (const start = Date.now(); Date.now() - start < seconds * 1000 + 700; await page.waitForTimeout(500)) {
+  const marks = await view.evaluate(() =>
+    [...document.querySelectorAll('.verse')].flatMap((v) => [...v.querySelectorAll('.w')].flatMap((w, i) => (w.classList[1] ? [`${v.querySelector('.vnum').textContent}:${i}=${w.classList[1]}`] : []))).join(' '),
+  );
+  if (marks !== (live.at(-1)?.marks ?? '')) live.push({ second: Math.round((Date.now() - start) / 100) / 10, marks });
+}
 await view.click('[data-action="stop"]');
 await view.waitForFunction(() => window.__lastJob, null, { timeout: 15 * 60_000 });
 const job = await view.evaluate(() => {
@@ -97,7 +104,7 @@ const job = await view.evaluate(() => {
   return { ...j, samples: undefined, result: j.result ? { correctCount: j.result.correctCount, recitedCount: j.result.recitedCount, statuses: j.result.words.map((w) => `${w.verse}:${w.wordIndex}=${w.status}${w.heard ? '(' + w.heard + ')' : ''}`).filter((s) => !s.includes('pending')) } : undefined };
 });
 const title = await view.locator('.r-title, .gate h2').first().textContent().catch(() => null);
-console.log(JSON.stringify({ modelStatus, modelReadySeconds: modelReady, title, job }, null, 2));
+console.log(JSON.stringify({ modelStatus, modelReadySeconds: modelReady, title, live, job }, null, 2));
 if (shot) {
   await view.locator('.r-title').first().evaluate((el) => el.closest('.dock').scrollIntoView({ block: 'end' })).catch(() => {});
   // Ergebnis-Karte und markierte Verse gemeinsam zeigen
