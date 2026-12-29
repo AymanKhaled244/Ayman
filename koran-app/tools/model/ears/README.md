@@ -83,11 +83,15 @@ Export int4 (427 MB, NZ2026); der einzige gefundene int8-Export hat 876 MB. 159 
 Als viertes Modell dazu, gelernt und nach Personen getrennt: bei 3/4/5 % falsch 14,1/17,6/20,0 statt 14,5/17,5/20,3 von 25 Fehlern, also kein Unterschied. Nicht in die App,
 vorerst auch nicht als Lehrer. Grenzen: nur 25 Fehler aus einem Vers; volle Genauigkeit an Lernenden nicht getestet.
 
-## Training (vorbereitet, noch nicht gelaufen)
+## Training
 
 `train/train.py`: Tajweed-v2 lernt mit zerschnittenen, falsch zusammengesetzten Rezitationen und echten Lernenden (RetaSy), damit es schreibt, was zu hören ist.
 Prüfstimmen bleiben draußen (6 Rezitatoren, die Hälfte der RetaSy-Sprecher, qdat_bench). Probelauf mit `KLEIN=1` lief am 29.12. in der heutigen Fassung am Rechner durch (ohne Grafikkarte); der Teil mit den Lernenden danach einzeln mit 100 echten Aufnahmen. Lehrer ist jetzt das kleine Muaalem, einzeln geprüft: 5,6 % Laut-Fehler an qdat_bench wie im Modellvergleich. Läuft auf Kaggle (30 h GPU je Woche);
-Kaggle nimmt Aufträge seit dem Abend des 29.12. an, gelaufen ist noch nichts. Das Ergebnis steht unter QML 1.1 (Lehrer Muaalem).
+siehe `STATUS.md`. Das Ergebnis steht unter QML 1.1 (Lehrer Muaalem).
+
+**Übungsfehler geprüft (29.12.):** Das Modell meldet einen Konsonanten erst gegen sein Ende. Beim ersten Schnitt blieb der alte Buchstabe deshalb hörbar, obwohl der Text
+schon den neuen nannte: Nach dem kleinen Muaalem klangen nur 5–8 % der Buchstaben-Fehler wie beschriftet. Mit angepasstem Schnitt: Buchstabe fehlt 66 %, anderer Buchstabe 70 %,
+anderer Vokal 64 %, anderer langer Vokal 70 %, Wort fehlt oder vertauscht 94–100 %, Vokal zu lang nur 44 % (je 50 Proben; der Lehrer kennt den Koran selbst und neigt zum Original).
 
 ## Modellsuche
 

@@ -24,7 +24,9 @@ import torch
 import torch.nn.functional as F
 import urllib.request
 
-random.seed(7); np.random.seed(7); torch.manual_seed(7)
+SEED = int(os.environ.get('SAAT', 7))
+LEARNERS = float(os.environ.get('LERNENDE', .35))  # Anteil echter Lernender
+random.seed(SEED); np.random.seed(SEED); torch.manual_seed(SEED)
 DEV = 'cuda' if torch.cuda.is_available() else 'cpu'
 RATE, HOP = 16000, 160
 FRAME = 320  # Samples je Ausgabe-Rahmen (20 ms)
@@ -94,6 +96,7 @@ def features(waves):
     return (torch.maximum(m, peak - 8) + 4) / 4, frames
 
 
+HAFS = lambda n: torch.zeros(len(n), dtype=torch.long, device=DEV)  # so ruft es auch die App auf
 BUDGET = 240  # Sekunden Ton (mit Auffüllung) je Durchgang; ein Stapel wird aufgeteilt, das Ergebnis bleibt gleich
 
 
@@ -105,7 +108,7 @@ def backward(batch, scaler):
         parts[-1].append(x)
     for part in parts:
         x, n = features([w for w, _ in part]); lab = torch.tensor([i for _, l in part for i in l], device=DEV); ln = torch.tensor([len(l) for _, l in part])
-        with torch.autocast('cuda', torch.float16, enabled=DEV == 'cuda'): out = model(x, n)['phonemes']
+        with torch.autocast('cuda', torch.float16, enabled=DEV == 'cuda'): out = model(x, n, HAFS(n))['phonemes']
         loss = F.ctc_loss(out.float().log_softmax(-1).transpose(0, 1), lab, (n // 2).cpu(), ln, blank=0, zero_infinity=True) * len(part) / len(batch)
         scaler.scale(loss).backward(); total += loss.item()
     return total
@@ -146,7 +149,7 @@ TRAIN_RECITERS = ['Alafasy_128kbps', 'Husary_128kbps', 'Minshawy_Murattal_128kbp
 # Prüfstimmen, nie im Training: Hudhaify, Shuraym, Ayyoub, Basfar, Jibreel, Rifai
 COUNT = {1: 7, **{s: n for s, n in zip(range(78, 115), [40, 46, 42, 29, 19, 36, 25, 22, 17, 19, 26, 30, 20, 15, 21, 11, 8, 8, 19, 5, 8, 8, 11, 11, 8, 3, 9, 5, 4, 7, 3, 6, 3, 5, 4, 5, 6])}}
 verses = [(s, v) for s, n in COUNT.items() for v in range(1, n + 1)]
-verses += [(2, v) for v in (1, 2, 3, 4, 5, 6, 7, 255, 285, 286)] + [(36, v) for v in range(1, 41)] + [(67, v) for v in range(1, 31)] + [(55, v) for v in range(1, 41)] + [(5, 109)]
+verses += [(2, v) for v in (1, 2, 3, 4, 5, 6, 7, 255, 285, 286)] + [(36, v) for v in range(1, 41)] + [(67, v) for v in range(1, 31)] + [(55, v) for v in range(1, 41)]  # ohne 5:109, das ist der Text der Prüfaufnahmen qdat_bench
 if KLEIN: TRAIN_RECITERS, verses = TRAIN_RECITERS[:2], [(112, v) for v in range(1, 5)] + [(114, v) for v in range(1, 7)]
 
 
@@ -168,7 +171,7 @@ log('Rezitationen', len(clips), 'von', len(jobs), f'{sum(len(c[3]) for c in clip
 def logprobs(waves):
     model.eval()
     x, n = features(waves)
-    lp = model(x, n)['phonemes'].float().log_softmax(-1).cpu().numpy()
+    lp = model(x, n, HAFS(n))['phonemes'].float().log_softmax(-1).cpu().numpy()
     k = PAD // FRAME
     return [lp[i, k:int(n[i]) // 2 - k] for i in range(len(waves))]
 
@@ -237,6 +240,9 @@ def join(parts, fade=80):
     return out
 
 
+SWAP, STRETCH, CHANGE = 1, 3, 2  # so viele Rahmen am Ende eines Vokals gehören schon zum nächsten Buchstaben (am Lehrer ausprobiert)
+
+
 def corrupt(item, rate):
     """Baut 0…n Fehler ein. Liefert Welle und Lautfolge, die wirklich zu hören ist."""
     r, w, u, at = item
@@ -244,6 +250,20 @@ def corrupt(item, rate):
     lab = [[c] * n for c, n, _ in u]
     head = w[:at[0]]
     n = len(u); done = set()
+
+    # Das Modell meldet einen Konsonanten erst gegen Ende: Sein Anfang (bis zu 6 Rahmen) steckt im Abschnitt davor.
+    # Ohne diese Korrektur blieb der alte Buchstabe hörbar (am Lehrer geprüft: nur 5–8 % klangen wie beschriftet).
+    def body(x, k=6): return x[:max(FRAME, len(x) - k * FRAME)]
+    def onset(x, k=6): return x[len(body(x, k)):]
+    def free(i):
+        nonlocal head
+        if i: seg[i - 1] = body(seg[i - 1])
+        else: head = head[:max(0, len(head) - 6 * FRAME)]
+        if i + 1 < n: seg[i + 1] = seg[i + 1][min(2 * FRAME, len(seg[i + 1]) // 2):]
+    def consonant(w2, u2, a2, q):
+        end = a2[q + 1] + (min(2 * FRAME, (a2[q + 2] - a2[q + 1]) // 2) if q + 1 < len(u2) else 0)
+        return w2[max(0, a2[q] - 6 * FRAME, a2[q - 1] + FRAME if q else 0):end]
+
     for _ in range(np.random.poisson(max(.6, n * rate))):
         i = random.randrange(n)
         if any(j in done for j in range(i - 2, i + 3)): continue
@@ -255,13 +275,13 @@ def corrupt(item, rate):
                 if not pool: continue
                 j, q = random.choice(pool); _, w2, u2, a2 = items[j]
                 if q + 2 < len(u2) and u2[q + 2][0] in LONG: continue
-                seg[i - 1] = w2[a2[q]:a2[q + 1]]; seg[i] = w2[a2[q + 1]:a2[q + 2]]; lab[i - 1] = [u2[q][0]] * u2[q][1]; lab[i] = [o]  # Schadda zählt mit
+                seg[i - 1] = w2[a2[q]:a2[q + 1]]; seg[i] = np.concatenate([body(w2[a2[q + 1]:a2[q + 2]], SWAP), onset(seg[i], SWAP)]); lab[i - 1] = [u2[q][0]] * u2[q][1]; lab[i] = [o]  # Schadda zählt mit
             elif what < .75: seg[i] = seg[i][:0]; lab[i] = []  # verschluckt
             else:  # zu lang
                 pool = bank.get((r, LONG_OF[c], ''))
                 if not pool: continue
                 j, q = random.choice(pool); _, w2, u2, a2 = items[j]
-                seg[i] = np.concatenate([seg[i], w2[a2[q]:a2[q + 1]]]); lab[i] = [c] + [LONG_OF[c]] * u2[q][1]
+                seg[i] = np.concatenate([body(seg[i], STRETCH), body(w2[a2[q]:a2[q + 1]], STRETCH), onset(seg[i], STRETCH)]); lab[i] = [c] + [LONG_OF[c]] * u2[q][1]
         elif c in LONG:
             if k > 3 or what < .4: seg[i] = seg[i][:0]; lab[i] = []  # Dehnung fehlt
             else:  # anderer langer Vokal (jīʾa statt jāʾa): Silbe samt Dehnung vom selben Rezitator
@@ -271,24 +291,35 @@ def corrupt(item, rate):
                 fit = [(j, q) for j, q in random.sample(pool, min(len(pool), 40)) if q + 2 < len(items[j][2]) and items[j][2][q + 2][0] == LONG_OF[o] and items[j][2][q + 2][1] <= 3]
                 if not fit: continue
                 j, q = random.choice(fit); _, w2, u2, a2 = items[j]
+                after = onset(seg[i], CHANGE)
                 for d in range(3): seg[i - 2 + d] = w2[a2[q + d]:a2[q + d + 1]]; lab[i - 2 + d] = [u2[q + d][0]] * u2[q + d][1]
+                seg[i] = np.concatenate([body(seg[i], CHANGE), after])
         elif c in CONS and k <= 2:
-            if what < .25: seg[i] = seg[i][:0]; lab[i] = []  # Buchstabe fehlt
+            if what < .25: free(i); seg[i] = seg[i][:0]; lab[i] = []  # Buchstabe fehlt
             else:
                 o = random.choice(CONF[c]) if c in CONF and what < .85 else random.choice(sorted(CONS - {c}))
                 pool = bank.get((r, o, nxt if nxt in VOWEL else ''))
                 if not pool: continue
                 j, q = random.choice(pool); _, w2, u2, a2 = items[j]
-                seg[i] = w2[a2[q]:a2[q + 1]]; lab[i] = [o] * u2[q][1]
+                free(i); seg[i] = consonant(w2, u2, a2, q); lab[i] = [o] * u2[q][1]
         else: continue
         done.add(i)
-    if random.random() < .15 and n > 6:  # ein Wort fehlt oder zwei sind vertauscht
-        words = sorted({x[2] for x in u}); a = random.choice(words); ia = [i for i in range(n) if u[i][2] == a]
-        if random.random() < .5 or a + 1 not in words:
-            for i in ia: seg[i] = seg[i][:0]; lab[i] = []
-        else:
-            ib = [i for i in range(n) if u[i][2] == a + 1]; o = ib + ia; lo = ia[0]
-            if o and sorted(o) == list(range(lo, lo + len(o))): seg[lo:lo + len(o)] = [seg[i] for i in o]; lab[lo:lo + len(o)] = [lab[i] for i in o]
+    if not done and random.random() < .3 and n > 6:  # ein Wort fehlt oder zwei sind vertauscht
+        words = sorted({x[2] for x in u}); a = random.choice(words); ia = [i for i in range(n) if u[i][2] == a]; ib = [i for i in range(n) if u[i][2] == a + 1]
+        lo = ia[0]; before = seg[lo - 1] if lo else head
+        if len(words) > 1 and ia == list(range(lo, lo + len(ia))):
+            swap = ib and random.random() < .5 and ib == list(range(ia[-1] + 1, ia[-1] + 1 + len(ib)))
+            own, following = onset(before), onset(seg[ia[-1]])  # Anfang dieses und des nächsten Wortes
+            if lo: seg[lo - 1] = body(before)
+            else: head = body(before) if len(before) > 6 * FRAME else before[:0]; own = before[len(head):]
+            if swap:
+                last = onset(seg[ib[-1]]); A = [seg[i] for i in ia[:-1]] + [body(seg[ia[-1]])]; B = [seg[i] for i in ib[:-1]] + [body(seg[ib[-1]])]
+                lab[lo:ib[-1] + 1] = [lab[i] for i in ib + ia]
+                seg[lo:ib[-1] + 1] = [np.concatenate([following, B[0]]), *B[1:], np.concatenate([own, A[0]]), *A[1:]]
+                seg[ib[-1]] = np.concatenate([seg[ib[-1]], last])
+            else:
+                for i in ia: seg[i] = seg[i][:0]; lab[i] = []
+                seg[ia[-1]] = following
     parts = [head] + [x for x in seg if len(x)]
     label = [ID[c] for l in lab for c in l]
     return join(parts), label
@@ -296,6 +327,7 @@ def corrupt(item, rate):
 
 def phone(w):
     """Klang wie am Handy: Lautstärke, Tempo, Band, Rauschen, Hall"""
+    if len(w) < RATE * .1: return w  # sortiert `ready` danach aus
     if random.random() < .35:
         f = random.uniform(.85, 1.3); w = np.interp(np.arange(0, len(w) - 1, f), np.arange(len(w)), w).astype(np.float32)
     if random.random() < .4:
@@ -399,7 +431,9 @@ qdat = []
 if not KLEIN:
     f = f'{WORK}/qdat.parquet'; open(f, 'wb').write(fetch(f'{HF}datasets/obadx/qdat_bench/resolve/main/data/train-00000-of-00001.parquet'))
     qdat = [(decode(x['audio']['bytes']), [ID[c] for c in x['phonetic_transcript'] if c in ID]) for x in pq.read_table(f).to_pylist()]
-fixed = [corrupt(it, .05) for it in random.Random(1).sample(items, min(len(items), 8 if KLEIN else 400))]
+chosen = set(random.Random(1).sample(range(len(items)), min(len(items) // 2, 8 if KLEIN else 400)))
+practice = [it for i, it in enumerate(items) if i not in chosen]  # die Prüfaufnahmen werden nicht geübt
+fixed = [corrupt(items[i], .05) for i in sorted(chosen)]
 
 
 def per(pairs):
@@ -441,9 +475,9 @@ ctx = mp.get_context('fork')  # die Kinder rechnen nur mit numpy, nie auf der Gr
 
 
 def sample():
-    if real and random.random() < .35:
+    if real and random.random() < LEARNERS:
         w, l = random.choice(real); return phone(w) if random.random() < .5 else w, l
-    it = random.choice(items)
+    it = random.choice(practice)
     w, l = corrupt(it, random.choice([0, .03, .06, .12])) if random.random() < .75 else (it[1], [ID[c] for c, n, _ in it[2] for _ in range(n)])
     return phone(w), l
 
@@ -457,15 +491,28 @@ queue = ctx.Queue(48)
 def feeder(seed):
     random.seed(seed); np.random.seed(seed); torch.set_num_threads(1)
     while True:
-        pool = [x for x in (sample() for _ in range(B * 4)) if ready(x)]; pool.sort(key=lambda x: len(x[0]))
+        pool = [x for x in (sample() for _ in range(B * 4)) if ready(x)]
+        if len(pool) >= B: pool = pool[:len(pool) // B * B]  # sonst fiele immer der Stapel mit den längsten weg
+        pool.sort(key=lambda x: len(x[0]))
         for b in range(0, len(pool) - B + 1, B): queue.put(pool[b:b + B])
         if len(pool) < B: queue.put(pool)
 
 
-for k in range(1 if KLEIN else 4): ctx.Process(target=feeder, args=(100 + k,), daemon=True).start()
+feeders = [ctx.Process(target=feeder, args=(SEED + 100 + k,), daemon=True) for k in range(1 if KLEIN else 4)]
+for f in feeders: f.start()
+
+
+def next_batch():
+    while True:
+        try: return queue.get(timeout=60)
+        except Exception:
+            alive = sum(f.is_alive() for f in feeders); log('warte auf Übungen, Zulieferer:', alive)
+            if not alive: raise RuntimeError('kein Zulieferer lebt mehr')
+
+
 best, total = None, 0.
 for step in range(1, steps + 1):
-    batch = queue.get(); model.train()
+    batch = next_batch(); model.train()
     opt.zero_grad(set_to_none=True); total += backward(batch, scaler); scaler.unscale_(opt); torch.nn.utils.clip_grad_norm_(body + heads, 1.)
     scaler.step(opt); scaler.update(); sched.step()
     if step % (3 if KLEIN else 250) == 0: log(f'Schritt {step}/{steps} Verlust {total / (3 if KLEIN else 250):.4f}'); total = 0.
