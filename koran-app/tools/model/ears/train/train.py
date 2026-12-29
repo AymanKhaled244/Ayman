@@ -290,17 +290,12 @@ for k in range(1 if KLEIN else 3):
         with ThreadPoolExecutor(8) as ex: waves = list(ex.map(lambda x: decode(x['audio']['bytes']), rows))
         for x, w in zip(rows, waves):
             at = where.get(norm(x['Aya'] or ''))
-            if at is None or not RATE * .8 < len(w) < RATE * 20 or np.abs(w).max() < .01: continue
+            # Ohne erkannten Vers hilft nur der Lehrer, der schreibt ohne Vorlage mit.
+            if (at is None and x['final_label'] == 'correct') or x['final_label'] == 'not_related_quran' or not RATE * .8 < len(w) < RATE * 20 or np.abs(w).max() < .01: continue
             # wie in fit-weights.py: ungerade Hälfte der Sprecher bleibt Prüfstimmen
             (learners if zlib.crc32(str(x['reciter_id'] or '').encode()) % 2 == 0 else held).append((at, x['final_label'], w))
     os.remove(p)
 log('Lernende', len(learners), 'zurückgehalten', len(held))
-
-
-def fits(w, s, v):
-    """Passt der Vers überhaupt zum Ton? Sonst wurde etwas anderes gelesen."""
-    lp = logprobs([w])[0]
-    return viterbi(lp, [ID[c] for c, _ in reference(s, v)]) is not None
 
 
 def transcribe(w):
@@ -322,8 +317,8 @@ def edit(a, b):
 # Lehrer: großes Modell schreibt mit, was Lernende wirklich sagen. Nur wo er sich mit dem kleinen halbwegs einig ist.
 real = []
 if learners:
-    for (s, v), label, w in learners:
-        if label == 'correct': real.append((w, [ID[c] for c, _ in reference(s, v)]))
+    for at, label, w in learners:
+        if label == 'correct': real.append((w, [ID[c] for c, _ in reference(*at)]))
     log('richtig bewertete Lernende', len(real))
     try:
         subprocess.run([sys.executable, '-m', 'pip', '-q', 'install', '--no-deps', 'quran-muaalem==0.4.7'], check=True)
@@ -332,9 +327,9 @@ if learners:
         T = 'obadx/muaalem-model-v3_2'
         fe = AutoFeatureExtractor.from_pretrained(T); teacher = Wav2Vec2BertForMultilevelCTC.from_pretrained(T, torch_dtype=torch.float16).to(DEV).eval()
         vocab = json.loads(fetch(f'{HF}{T}/resolve/main/vocab.json'))['phonemes']; back = {i: c for c, i in vocab.items()}
-        rest = sorted([(w, at) for at, label, w in learners if label != 'correct'], key=lambda x: len(x[0])); kept = 0
+        rest = sorted([w for _, label, w in learners if label != 'correct'], key=len); kept = 0
         for b in range(0, len(rest), 16):
-            ws = [w for w, _ in rest[b:b + 16]]
+            ws = rest[b:b + 16]
             f = fe(ws, sampling_rate=RATE, return_tensors='pt', padding=True)
             with torch.no_grad(): lg = teacher(f['input_features'].half().to(DEV), attention_mask=f['attention_mask'].to(DEV), return_dict=False)[0]
             lg = (lg['phonemes'] if isinstance(lg, dict) else lg).float().argmax(-1).cpu().numpy()
