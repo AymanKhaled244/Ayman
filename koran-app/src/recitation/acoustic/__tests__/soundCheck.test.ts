@@ -182,7 +182,7 @@ describe('scoreChanges', () => {
   const words = getRefWords(1, 3, 3).map((w) => w.display);
   const said = (first: string): Float32Array => speak([...modelOutputs(first), 0, ...modelOutputs(words[1])]);
   const score = (p: Float32Array, change: string): number =>
-    scoreChanges(p, { from: 0, to: p.length / CTC_VOCAB_SIZE }, words, 0, [{ kind: 'ending', word: change }])?.[0] ?? NaN;
+    scoreChanges(p, { from: 0, to: p.length / CTC_VOCAB_SIZE }, words, 0, [{ kind: 'ending', word: change, letter: 0, sound: null }])?.[0] ?? NaN;
   const rahmanu = words[0].replace(/\u0650$/, '\u064f');
 
   it('über 0, wenn die Abweichung gesagt wurde, sonst darunter', () => {

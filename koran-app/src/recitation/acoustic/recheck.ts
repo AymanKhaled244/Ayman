@@ -16,6 +16,7 @@ import { breathe } from './pace';
 import { freeSound } from './readings';
 import { checkWord, nearestSpace, ownVowel, withVowel, type WordCheck, type WordIssue } from './wordCheck';
 import { lookAtSounds, type HearChain } from './soundLook';
+import type { Ears } from './verdict';
 import { SAMPLES_PER_FRAME, wordClasses } from './vocab';
 
 /** Ein Stück der Aufnahme: was das Modell gehört hat und wie lang der Ton NACH `cutSilence` war. */
@@ -36,6 +37,7 @@ export { SAMPLES_PER_FRAME };
 export interface SoundOptions {
   pcm: Int16Array;
   hear: HearChain;
+  ears?: Ears;
 }
 
 /**
@@ -357,7 +359,7 @@ export async function alignStrict(
   if (sounds) {
     const green = spans.map((s, i) => (words[i].status === 'correct' && !isMuqattaat(words[i].display) ? s : null));
     const findings = await lookAtSounds({ ...sounds, reference, spans: green, logProbs, frames: audio.frames, sampleAt });
-    for (const [i, finding] of findings) words[i] = { ...words[i], status: finding.sure ? 'wrong' : 'vowel', heard: finding.change.word };
+    for (const [i, finding] of findings) words[i] = { ...words[i], status: finding.sure ? 'wrong' : 'vowel', heard: finding.heard };
   }
   // Die Buchstaben am Suren-Anfang schlucken im Abgleich oft die Basmala davor: nur das Ende davon gehört zu ihnen.
   spans.forEach((span, i) => {

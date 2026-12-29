@@ -53,14 +53,23 @@ function sec(v) {
 
 const L = window.KoranLogic;
 
-/** Buchstaben-Modell in fester Version. `?modellquelle=lokal` nur für Tests am Rechner (serve.mjs). */
-const MODEL = {
+/**
+ * Buchstaben-Modell und zwei Aussprache-Modelle in fester Version. `?modellquelle=lokal` nur für Tests am Rechner
+ * (serve.mjs). Die Adresse des großen Modells bleibt, damit es niemand noch einmal laden muss.
+ */
+const MODELS = [
+  { name: 'letters', version: '537f5e54d2245744ee5560738a46eb136e6b77c8', file: 'quran-letters-int8-v1.onnx', size: 173847393 },
+  { name: 'tilawa', version: '05348da576adfb45e6697bbb6b5941bdedc4fdb2', file: 'ears-tilawa-int8-v1.onnx', size: 25519657 },
+  { name: 'tajweed', version: '05348da576adfb45e6697bbb6b5941bdedc4fdb2', file: 'ears-tajweed-int8-v1.onnx', size: 26173031 },
+].map(({ name, version, file, size }) => ({
+  name,
+  size,
   url:
     new URLSearchParams(location.search).get('modellquelle') === 'lokal'
-      ? new URL('models/model_int8.onnx', location.href).href
-      : 'https://huggingface.co/KoranApp/koran-app-models/resolve/537f5e54d2245744ee5560738a46eb136e6b77c8/quran-letters-int8-v1.onnx',
-  size: 173847393,
-};
+      ? new URL(`models/${file}`, location.href).href
+      : `https://huggingface.co/KoranApp/koran-app-models/resolve/${version}/${file}`,
+}));
+const MODELS_SIZE = MODELS.reduce((n, m) => n + m.size, 0);
 
 /**
  * Rechenkerne: zwei, wenn der Browser sie freigibt (Kopfzeilen des Space, siehe space-card.md; im
@@ -136,7 +145,8 @@ function mb(bytes) {
 async function isCached() {
   try {
     const cache = await caches.open('koran-models-v1');
-    return !!(await cache.match(MODEL.url));
+    for (const { url } of MODELS) if (!(await cache.match(url))) return false;
+    return true;
   } catch {
     return false;
   }
@@ -168,7 +178,7 @@ async function loadModel() {
   await startEngine(engine.careful ? 1 : threadCount());
 }
 
-/** `bytes`: das schon geladene Modell, falls der Start mit mehreren Kernen gescheitert ist. */
+/** `bytes`: die schon geladenen Modelle, falls der Start mit mehreren Kernen gescheitert ist. */
 async function startEngine(threads, bytes) {
   engine.worker?.terminate();
   engine.worker = null;
@@ -209,16 +219,28 @@ async function startEngine(threads, bytes) {
     engine.pending.clear();
     setEngine('error', message);
   };
-  worker.postMessage({ type: 'load', model: MODEL, wasmBinary, threads, bytes }, bytes ? [wasmBinary, bytes.buffer] : [wasmBinary]);
+  worker.postMessage({ type: 'load', models: MODELS, wasmBinary, threads, bytes }, [wasmBinary, ...Object.values(bytes ?? {}).map((b) => b.buffer)]);
 }
 
 /** Buchstaben-Wahrscheinlichkeiten für Ton ohne Stille (Int16, 16 kHz). */
-function letters(pcm) {
+const letters = (pcm) => compute({ type: 'letters', pcm });
+
+/** Aussprache-Modelle für die Auswertung (`ears` in recognizeRecitation). */
+const ears = Object.fromEntries(['tilawa', 'tajweed'].map((name) => [
+    name,
+    (pcm) =>
+      compute({ type: 'ear', name, pcm }).catch((e) => {
+        e.fromModel = true;
+        throw e;
+      }),
+  ]));
+
+function compute(job) {
   return new Promise((resolve, reject) => {
     const id = engine.nextId++;
     engine.pending.set(id, { resolve, reject });
     crash.computing(engine.threads > 1);
-    engine.worker.postMessage({ type: 'letters', id, pcm });
+    engine.worker.postMessage({ ...job, id });
   });
 }
 
@@ -277,14 +299,14 @@ function renderModelStatus() {
   bar.hidden = true;
   btn.hidden = engine.status === 'loading' || engine.status === 'ready';
   if (engine.status === 'ready') {
-    box.append(el('span', { class: 'dot' }), `Bereit · ${mb(MODEL.size)}`);
+    box.append(el('span', { class: 'dot' }), `Bereit · ${mb(MODELS_SIZE)}`);
   } else if (engine.status === 'loading') {
     const p = engine.progress;
     box.append(el('span', { class: 'dot wait' }));
     if (p?.phase === 'download') {
-      box.append(`Lade Modell … ${mb(p.loaded)} von ${mb(MODEL.size)}`);
+      box.append(`Lade Modelle … ${mb(p.loaded)} von ${mb(MODELS_SIZE)}`);
       bar.hidden = false;
-      bar.firstElementChild.style.width = `${Math.min(100, Math.round((p.loaded / MODEL.size) * 100))}%`;
+      bar.firstElementChild.style.width = `${Math.min(100, Math.round((p.loaded / MODELS_SIZE) * 100))}%`;
     } else if (p?.phase === 'init') {
       box.append('Modell wird gestartet … (einige Sekunden)');
     } else {
@@ -294,7 +316,7 @@ function renderModelStatus() {
     box.append(el('span', { class: 'dot err' }), engine.error || 'Modell konnte nicht geladen werden.');
     btn.textContent = 'Nochmal';
   } else {
-    box.append(el('span', { class: 'dot wait' }), `Einmalig laden: ${mb(MODEL.size)} (am besten im WLAN, danach gespeichert)`);
+    box.append(el('span', { class: 'dot wait' }), `Einmalig laden: ${mb(MODELS_SIZE)} (am besten im WLAN, danach gespeichert)`);
     btn.textContent = 'Laden';
   }
 }
@@ -535,7 +557,7 @@ function renderTech(job) {
   list.textContent = '';
   const add = (k, v, cls) => list.append(el('dt', { text: k }), el('dd', { class: cls, text: v }));
   const d = job.debug;
-  add('Modell', 'quran-fastconformer-ctc-ar, int8');
+  add('Modell', 'quran-fastconformer-ctc-ar, Tilawa v6, Tajweed v2 (int8)');
   const { threads } = engine;
   add('Kerne', `${threads} von ${navigator.hardwareConcurrency || '?'}${window.crossOriginIsolated ? '' : ' (mehr gibt der Browser hier nicht frei)'}`);
   add('Rechenzeit', `${sec(job.recognitionSeconds)} für ${sec(d.audioSeconds)} Ton`);
@@ -832,6 +854,7 @@ async function recognize(take) {
       samples,
       surah: job.surah,
       startVerse: job.verse,
+      ears,
       letters: async (pcm) => {
         const heard = await ear.letters(pcm);
         const text = greedyText(heard.logProbs, heard.frames);

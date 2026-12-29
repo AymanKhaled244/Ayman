@@ -17,4 +17,5 @@ export { cutSilence } from '@/recitation/acoustic/silence';
 export { frameLevels } from '@/recitation/acoustic/soundLook';
 export { CTC_BLANK, CTC_CHARS, CTC_VOCAB_SIZE, SAMPLES_PER_FRAME } from '@/recitation/acoustic/vocab';
 export { alignStrict } from '@/recitation/acoustic/recheck';
+export { createEars } from '@/recitation/acoustic/earModels';
 export { decodeFrames, encodeFrames } from '@/recitation/acoustic/fixtureCodec';

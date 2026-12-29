@@ -15,6 +15,9 @@ export interface SoundChange {
   kind: SoundKind;
   /** das Soll-Wort mit dem anderen Laut (Schreibweise des Koran-Texts), zum Vergleichen und Anzeigen */
   word: string;
+  /** welcher Buchstabe (0 = erster) und welcher Laut dort: Vokalzeichen, Buchstabe, '' = verschluckt, `null` = Tanwin statt Vokal oder umgekehrt */
+  letter: number;
+  sound: string | null;
 }
 
 const FATHA = '\u064e';
@@ -22,6 +25,8 @@ const DAMMA = '\u064f';
 const KASRA = '\u0650';
 const VOWELS = [FATHA, DAMMA, KASRA];
 const TANWINS = ['\u064b', '\u064c', '\u064d'];
+/** Tanwin → Kurzvokal */
+const shortOf = (sign: string): string => VOWELS[TANWINS.indexOf(sign)] ?? sign;
 const SHADDA = '\u0651';
 const SUKUN = '\u0652';
 const ALIF = '\u0627';
@@ -122,8 +127,9 @@ function otherEndings(display: string, tanwin: boolean, next: string | null): re
 export function soundChanges(display: string, { stopped, next, free }: SoundContext): SoundChange[] {
   const parts = split(display.replace(PAUSE_SIGN, ''));
   const out: SoundChange[] = [];
-  const add = (kind: SoundKind, i: number, own: Part, dropAfter = false): void => {
-    out.push({ kind, word: join([...parts.slice(0, i), own, ...parts.slice(dropAfter ? i + 2 : i + 1)]) });
+  const letterAt = (i: number): number => parts.slice(0, i).filter((p) => p.letter !== TATWEEL).length;
+  const add = (kind: SoundKind, i: number, own: Part, sound: string | null, dropAfter = false): void => {
+    out.push({ kind, letter: letterAt(i), sound, word: join([...parts.slice(0, i), own, ...parts.slice(dropAfter ? i + 2 : i + 1)]) });
   };
   parts.forEach((part, i) => {
     const { letter, marks } = part;
@@ -138,21 +144,21 @@ export function soundChanges(display: string, { stopped, next, free }: SoundCont
       if (last) {
         // Tanwin vor Hamzat al-Wasl bekommt einen Hilfsvokal (ahaduni llah): nicht prüfen.
         if (!stopped && !(tanwin && next?.startsWith(ALIF_WASL))) {
-          for (const other of otherEndings(display, tanwin, next)) if (other !== mark) add('ending', i, replaced(other), silentAlif);
+          for (const other of otherEndings(display, tanwin, next)) if (other !== mark) add('ending', i, replaced(other), TANWINS.includes(other) === tanwin ? shortOf(other) : null, silentAlif);
         }
       } else if (!isLong(mark, part, following) && !(free?.kind === 'vowel' && free.at === i)) {
-        for (const other of VOWELS) if (other !== mark) add('vowel', i, replaced(other));
+        for (const other of VOWELS) if (other !== mark) add('vowel', i, replaced(other), other);
         // Verschluckter Vokal (kufwan statt kufuwan); beim ersten Buchstaben und nach Schadda nicht sprechbar.
         // In „-iya“ am Ende verschmelzen i und y (yadiya): Das i ist kaum einzeln zu hören.
         const iya = mark === KASRA && i === parts.length - 2 && (following.letter === ALIF_MAQSURA || following.letter === YA);
-        if (i > 0 && !marks.includes(SHADDA) && !iya) add('vowel', i, replaced(SUKUN));
+        if (i > 0 && !marks.includes(SHADDA) && !iya) add('vowel', i, replaced(SUKUN), '');
       }
     }
     // Ohne Zeichen geht der Buchstabe im nächsten auf, auch über die Wortgrenze (qat tabayyana) oder ist stumm.
     if (marks === '' || (free?.kind === 'letter' && free.at === i)) return;
     // Nach ع rutscht ه von selbst Richtung ح (yasmaʿha).
     const slurred = letter === '\u0647' && parts[i - 1]?.letter === '\u0639';
-    for (const other of slurred ? [] : (OTHERS.get(letter) ?? [])) add('letter', i, { letter: other, marks });
+    for (const other of slurred ? [] : (OTHERS.get(letter) ?? [])) add('letter', i, { letter: other, marks }, other);
   });
   return out;
 }

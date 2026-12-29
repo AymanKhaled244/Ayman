@@ -9,16 +9,17 @@ const INCOMPLETE = 'Das Modell wurde nicht vollständig geladen. Prüfe deine In
  * Der Cache ist nur ein Extra: Geladen wird direkt in den Arbeitsspeicher. Safari legt große Blobs und
  * Cache-Einträge auf der Platte ab und konnte sie auf einem iPhone nicht mehr lesen („The I/O read operation failed“).
  */
-export async function modelBytes(model, post) {
-  const cache = await openCache(model);
+export async function modelBytes(model, keep, post) {
+  const cache = await openCache(keep);
   return (cache && (await readCached(cache, model))) ?? (await download(cache, model, post));
 }
 
-async function openCache(model) {
+/** `keep`: Adressen aller Modelle, die gebraucht werden. */
+async function openCache(keep) {
   try {
     const cache = await caches.open(CACHE_NAME);
     // Frühere Modelle dieser Seite (bis 840 MB) wieder freigeben.
-    for (const old of await cache.keys()) if (old.url !== model.url) await cache.delete(old);
+    for (const old of await cache.keys()) if (!keep.includes(old.url)) await cache.delete(old);
     return cache;
   } catch {
     return null;

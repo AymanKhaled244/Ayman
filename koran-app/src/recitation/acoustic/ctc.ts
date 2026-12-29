@@ -6,6 +6,12 @@ export interface Heard {
   logProbs: Float32Array;
 }
 
+/** Was ein Aussprache-Modell gehört hat; Rahmen t beginnt bei startMs + t * frameMs. */
+export interface EarHeard extends Heard {
+  frameMs: number;
+  startMs: number;
+}
+
 /** Ein einzelner Aussetzer soll nicht alles entscheiden. */
 const FLOOR = -11.5;
 const NEVER = -1e30;

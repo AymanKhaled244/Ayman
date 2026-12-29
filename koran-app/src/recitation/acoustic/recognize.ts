@@ -15,6 +15,7 @@ import { breathe } from './pace';
 import { alignStrict, type HeardPart } from './recheck';
 import { fillGaps, rehearCrumbled } from './repair';
 import { cutSilenceKeeping } from './silence';
+import type { Ears } from './verdict';
 
 /** Lauter als das (Int16-RMS je 20 ms) wird es nie → „nichts verstanden“. Sprache liegt meist über 1000. */
 export const TOO_QUIET_RMS = 300;
@@ -45,6 +46,8 @@ export interface RecognizeInput {
   surah: number;
   startVerse: number;
   letters: Letters;
+  /** Aussprache-Modelle; fehlen sie noch, prüft das Buchstaben-Modell allein. */
+  ears?: Ears;
   /** Liefert das `true`, endet die Auswertung beim nächsten Schritt mit `cancelled`. */
   cancelled?: () => boolean;
   onProgress?: (progress: RecognizeProgress) => void;
@@ -67,7 +70,7 @@ export async function recognizeRecitation(input: RecognizeInput): Promise<Recogn
   }
 }
 
-async function run({ samples, surah, startVerse, letters, cancelled, onProgress }: RecognizeInput): Promise<RecognizeOutcome> {
+async function run({ samples, surah, startVerse, letters, ears, cancelled, onProgress }: RecognizeInput): Promise<RecognizeOutcome> {
   const check = (): void => {
     if (cancelled?.()) throw new Cancelled();
   };
@@ -117,7 +120,12 @@ async function run({ samples, surah, startVerse, letters, cancelled, onProgress 
     onProgress?.({ step: 'recheck', look: ++look });
     return letters(pcm);
   };
-  const result = await alignStrict(getRefWords(surah, startVerse, toVerse), parts, listen, { pcm: whole, hear: hearChain });
+  const listening = (ear: Ears['tilawa']): Ears['tilawa'] => async (pcm) => {
+    check();
+    onProgress?.({ step: 'recheck', look: ++look });
+    return ear(pcm);
+  };
+  const result = await alignStrict(getRefWords(surah, startVerse, toVerse), parts, listen, { pcm: whole, hear: hearChain, ears: ears && { tilawa: listening(ears.tilawa), tajweed: listening(ears.tajweed) } });
   check();
   // Ein Wort mit falschem Vokal ist trotzdem das erwartete Wort: Dann gibt es ein Ergebnis.
   const matched = result.words.some((w) => w.status === 'correct' || w.status === 'vowel');
