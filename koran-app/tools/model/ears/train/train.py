@@ -15,6 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 KLEIN = os.environ.get('KLEIN') == '1'
 OUT = os.environ.get('AUSGABE', '/kaggle/working')
+os.environ.setdefault('PYTORCH_CUDA_ALLOC_CONF', 'expandable_segments:True')
 if not KLEIN:
     subprocess.run([sys.executable, '-m', 'pip', '-q', 'install', 'quran-transcript==0.13.0', 'safetensors', 'onnx', 'onnxscript', 'onnxruntime'], check=True)
 
@@ -64,7 +65,7 @@ from modeling import HifzStudent, PHONEMES
 
 ID = {c: i + 1 for i, c in enumerate(PHONEMES)}
 cfg = WhisperConfig(d_model=512, encoder_layers=6, encoder_attention_heads=8, encoder_ffn_dim=2048, num_mel_bins=80, max_source_positions=1500)
-cfg._attn_implementation = 'eager'
+cfg._attn_implementation = 'sdpa'  # rechnet dasselbe wie 'eager', braucht aber viel weniger Grafikspeicher
 model = HifzStudent(WhisperEncoder(cfg))
 state = load_file(f'{WORK}/model.safetensors')
 missing, unexpected = model.load_state_dict(state, strict=False)
@@ -92,6 +93,32 @@ def features(waves):
     peak = torch.where(keep, m, torch.full_like(m, -20)).amax((1, 2), keepdim=True)
     return (torch.maximum(m, peak - 8) + 4) / 4, frames
 
+
+BUDGET = 240  # Sekunden Ton (mit Auffüllung) je Durchgang; ein Stapel wird aufgeteilt, das Ergebnis bleibt gleich
+
+
+def backward(batch, scaler):
+    """Verlust eines Stapels [(Welle, Laute)], Ableitungen sind danach aufsummiert"""
+    batch = sorted(batch, key=lambda x: len(x[0])); parts = [[]]; total = 0.
+    for x in batch:
+        if parts[-1] and (len(parts[-1]) + 1) * (len(x[0]) + 2 * PAD) > BUDGET * RATE: parts.append([])
+        parts[-1].append(x)
+    for part in parts:
+        x, n = features([w for w, _ in part]); lab = torch.tensor([i for _, l in part for i in l], device=DEV); ln = torch.tensor([len(l) for _, l in part])
+        with torch.autocast('cuda', torch.float16, enabled=DEV == 'cuda'): out = model(x, n)['phonemes']
+        loss = F.ctc_loss(out.float().log_softmax(-1).transpose(0, 1), lab, (n // 2).cpu(), ln, blank=0, zero_infinity=True) * len(part) / len(batch)
+        scaler.scale(loss).backward(); total += loss.item()
+    return total
+
+
+# Der größte Fall gleich am Anfang: Reicht der Speicher nicht, fällt es jetzt auf und nicht erst nach der Vorbereitung.
+model.train(); t0 = time.time()
+size = (2, 3) if KLEIN else (32, 25)
+probe = backward([(np.random.randn(RATE * size[1]).astype(np.float32) * .1, [1 + i % 30 for i in range(12 * size[1])]) for _ in range(size[0])], torch.amp.GradScaler('cuda', enabled=DEV == 'cuda'))
+assert math.isfinite(probe), probe
+model.zero_grad(set_to_none=True); model.eval()
+log('größter Stapel passt', f'{time.time() - t0:.1f} s', f'{torch.cuda.max_memory_allocated() / 2 ** 30:.1f} GB' if DEV == 'cuda' else '')
+if DEV == 'cuda': torch.cuda.empty_cache()
 
 # ---------------------------------------------------------------- Lautschrift
 import quran_transcript as qt
@@ -391,8 +418,16 @@ for p in model.parameters(): p.requires_grad_(True)
 model.enc.embed_positions.weight.requires_grad_(False)
 heads = [p for n, p in model.named_parameters() if n.startswith('heads.phonemes')]
 body = [p for n, p in model.named_parameters() if p.requires_grad and n.startswith('enc.')]
+begin = time.time()
+
+
+def progress(t):
+    """0…1, nach Schritten oder Zeit, je nachdem was zuerst zu Ende geht: So läuft die Lernrate immer ganz aus"""
+    return min(1, max(t / steps, (time.time() - begin) / max(1, MAX_SECONDS - (begin - START))))
+
+
 opt = torch.optim.AdamW([{'params': body, 'lr': 5e-5}, {'params': heads, 'lr': 3e-4}], weight_decay=.01)
-sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda t: min(1, (t + 1) / 300) * (.5 + .5 * math.cos(math.pi * min(1, t / steps))) + .01)
+sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda t: min(1, (t + 1) / 300) * (.5 + .5 * math.cos(math.pi * progress(t))) + .01)
 scaler = torch.amp.GradScaler('cuda', enabled=DEV == 'cuda')
 import multiprocessing as mp
 ctx = mp.get_context('fork')  # die Kinder rechnen nur mit numpy, nie auf der Grafikkarte
@@ -424,11 +459,8 @@ for k in range(1 if KLEIN else 4): ctx.Process(target=feeder, args=(100 + k,), d
 best, total = None, 0.
 for step in range(1, steps + 1):
     batch = queue.get(); model.train()
-    x, n = features([w for w, _ in batch]); lab = torch.tensor([i for _, l in batch for i in l], device=DEV); ln = torch.tensor([len(l) for _, l in batch])
-    with torch.autocast('cuda', torch.float16, enabled=DEV == 'cuda'): out = model(x, n)['phonemes']
-    loss = F.ctc_loss(out.float().log_softmax(-1).transpose(0, 1), lab, (n // 2).cpu(), ln, blank=0, zero_infinity=True)
-    opt.zero_grad(set_to_none=True); scaler.scale(loss).backward(); scaler.unscale_(opt); torch.nn.utils.clip_grad_norm_(body + heads, 1.)
-    scaler.step(opt); scaler.update(); sched.step(); total += loss.item()
+    opt.zero_grad(set_to_none=True); total += backward(batch, scaler); scaler.unscale_(opt); torch.nn.utils.clip_grad_norm_(body + heads, 1.)
+    scaler.step(opt); scaler.update(); sched.step()
     if step % (3 if KLEIN else 250) == 0: log(f'Schritt {step}/{steps} Verlust {total / (3 if KLEIN else 250):.4f}'); total = 0.
     late = time.time() - START > MAX_SECONDS
     if step % (3 if KLEIN else 1500) == 0 or step == steps or late:
