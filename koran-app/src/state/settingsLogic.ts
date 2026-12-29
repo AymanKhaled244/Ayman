@@ -17,6 +17,7 @@ export const DEFAULT_SETTINGS: Settings = {
   mistakeSound: 1,
   saveRecordings: true,
   reciterId: DEFAULT_RECITER_ID,
+  noticeSeen: false,
 };
 
 export const MISTAKE_SOUNDS: readonly MistakeSound[] = [1, 2, 3];
@@ -61,6 +62,7 @@ export function parseSettings(raw: string | null | undefined): Settings {
       saveRecordings: bool(obj.saveRecordings, DEFAULT_SETTINGS.saveRecordings),
       // Ältere Einstellungen ohne Rezitator (oder ein entfernter Rezitator) → Standard.
       reciterId: isReciterId(obj.reciterId) ? obj.reciterId : DEFAULT_SETTINGS.reciterId,
+      noticeSeen: bool(obj.noticeSeen, DEFAULT_SETTINGS.noticeSeen),
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -78,6 +80,7 @@ export function mergeSettings(current: Settings, patch: Partial<Settings>): Sett
   if (isMistakeSound(patch.mistakeSound)) next.mistakeSound = patch.mistakeSound;
   if (typeof patch.saveRecordings === 'boolean') next.saveRecordings = patch.saveRecordings;
   if (isReciterId(patch.reciterId)) next.reciterId = patch.reciterId;
+  if (typeof patch.noticeSeen === 'boolean') next.noticeSeen = patch.noticeSeen;
   return next;
 }
 
@@ -91,7 +94,8 @@ export function sameSettings(a: Settings, b: Settings): boolean {
     a.haptics === b.haptics &&
     a.mistakeSound === b.mistakeSound &&
     a.saveRecordings === b.saveRecordings &&
-    a.reciterId === b.reciterId
+    a.reciterId === b.reciterId &&
+    a.noticeSeen === b.noticeSeen
   );
 }
 
@@ -105,5 +109,6 @@ export function serializeSettings(settings: Settings): string {
     mistakeSound: settings.mistakeSound,
     saveRecordings: settings.saveRecordings,
     reciterId: settings.reciterId,
+    noticeSeen: settings.noticeSeen,
   });
 }

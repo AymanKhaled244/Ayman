@@ -17,6 +17,6 @@ export function reciterCredits(): string {
 export const AUDIO_PRIVACY_NOTE =
   'Wenn du eine Rezitation oder ein Wort anhörst, lädt die App die Aufnahme direkt von ' +
   'download.quranicaudio.com bzw. audio.qurancdn.com und die Zeitmarken für das Mitlesen von ' +
-  'api.qurancdn.com (Quran Foundation). Diese Server sehen dabei nur deine IP-Adresse und welche ' +
-  'Sure du hörst – keine Aufnahme deiner Stimme, kein Konto. Zeitmarken bleiben höchstens 7 Tage ' +
+  'api.qurancdn.com (Quran Foundation). Diese Server sehen dabei deine IP-Adresse, übliche Geräte-Angaben und ' +
+  'was du abspielst – keine Aufnahme deiner Stimme, kein Konto. Zeitmarken bleiben höchstens 7 Tage ' +
   'auf deinem Handy gespeichert.';

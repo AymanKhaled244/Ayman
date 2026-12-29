@@ -1,5 +1,8 @@
 # Fehler-Test: Werden echte Fehler bemerkt, ohne richtige Wörter rot zu machen?
 
+> **Nicht mehr benutzen (seit 29.12.2026):** Der Test braucht Aufnahmen von quran.com. Die Bedingungen der Quran Foundation (Stand 28.12.2026, 3.1)
+> verbieten, damit KI-Modelle zu trainieren oder zu messen, ohne Ausnahme. `prepare.sh` ist gesperrt, die Zahlen unten sind alt.
+
 Aus echten Rezitationen (Alafasy, Husary, Minshawi) werden 155 Clips geschnitten: 42 richtige und
 113 mit genau einem Fehler – Wort ausgelassen (`omit`), durch ein ganz anderes ersetzt (`diff`)
 oder durch ein ähnliches (`near`, z. B. يعلم statt نعلم).

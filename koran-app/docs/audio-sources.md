@@ -31,7 +31,7 @@ Alle mit Wort-Zeitmarken für jede Sure, alle 114 Dateien auf dem CDN vorhanden 
 liefern 404. Weitere mit Zeitmarken wären möglich: Abu Bakr Ash-Shatri (4), Hani Ar-Rifai (5),
 Yasser Ad-Dussary (97), Khalifa At-Tunaiji (161).
 
-## Nutzungsbedingungen (Quran Foundation, „Developer Terms“, Stand 20.11.2026)
+## Nutzungsbedingungen (Quran Foundation, „Developer Terms“, Stand 28.12.2026)
 
 Quelle: <https://api-docs.quran.foundation/legal/developer-terms/>
 
@@ -46,7 +46,9 @@ Quelle: <https://api-docs.quran.foundation/legal/developer-terms/>
   redistribution“). → Wir legen weder Audio noch Zeitmarken ins Repo. Im Repo liegt nur
   `src/audio/data/wordMapExceptions.json`: 4 Verse mit Wortzahlen und Index-Zuordnung
   (abgeleitete Fakten, kein Text, keine Zeiten). Risiko gering.
-- Nicht für KI-Training verwenden (machen wir nicht).
+- **Nicht zum Trainieren, Nachtrainieren oder Messen von KI-Modellen** (3.1 Nr. 4, seit 28.12.2026 ausdrücklich, ohne Ausnahmen; gilt für alles von
+  quranicaudio.com, download.quranicaudio.com, verses.quran.com, verses.quran.foundation und audio.qurancdn.com). Trainiert haben wir damit nie. Gemessen haben wir
+  damit früher (mindestens `tools/model/error-test`, eine Prüfung einzelner Wort-Töne); das ist seit 29.12.2026 gesperrt.
 
 ## Wichtigstes Risiko: Die schlüsselfreie API ist „deprecated“
 
@@ -72,8 +74,9 @@ Quelle: <https://api-docs.quran.foundation/legal/developer-terms/>
   Herunterladen, aber nur mit Konto, und die geprüfte Ressource (Sudais) steht unter
   „Copyright, personal use“. → Nicht zum Einbauen in eine öffentliche App geeignet.
 - **everyayah.com** (`https://everyayah.com/data/Alafasy_128kbps/001001.mp3`): Vers-für-Vers-Dateien,
-  erreichbar, aber **keine Wort-Zeitmarken** und keine klare Lizenz. Möglicher Notnagel für
-  Vers-Hervorhebung, aktuell nicht benutzt.
+  erreichbar, aber **keine Wort-Zeitmarken** und auf der Seite **keine Lizenz** (29.12.2026 nachgesehen; auch die Karte von `tarteel-ai/everyayah` nennt
+  die Rechte an den Aufnahmen „not documented“). Nicht in der App. `tools/model/ears/train/train.py` übt damit: **Ein damit trainiertes Modell erst veröffentlichen,
+  wenn Ayman das Risiko kennt und zustimmt.**
 - **alquran.cloud / cdn.islamic.network**: erreichbar, Vers-Audio, keine Wort-Zeitmarken.
 
 ## Erreichbarkeit aus dem Container (22.12.2026)

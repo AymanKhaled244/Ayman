@@ -91,4 +91,6 @@ export interface Settings {
   saveRecordings: boolean;
   /** Gewählter Rezitator für ganze Suren (ID aus src/audio/reciters.ts, Standard: 'alafasy'). */
   reciterId: string;
+  /** Pflicht-Hinweis beim ersten Start gelesen */
+  noticeSeen: boolean;
 }

@@ -60,6 +60,7 @@ describe('parseSettings', () => {
       mistakeSound: 1,
       saveRecordings: true,
       reciterId: 'alafasy',
+      noticeSeen: false,
     });
   });
 
@@ -74,6 +75,7 @@ describe('parseSettings', () => {
       mistakeSound: 2,
       saveRecordings: true,
       reciterId: 'alafasy',
+      noticeSeen: false,
     });
     expect(parseSettings('{"reciterId":"minshawi"}').reciterId).toBe('minshawi');
     expect(parseSettings('{"reciterId":"gibt-es-nicht"}').reciterId).toBe('alafasy');
@@ -105,6 +107,7 @@ describe('parseSettings', () => {
       mistakeSound: 2 as const,
       saveRecordings: false,
       reciterId: 'husary-muallim',
+      noticeSeen: true,
     };
     expect(parseSettings(serializeSettings(s))).toEqual(s);
   });

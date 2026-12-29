@@ -31,7 +31,9 @@
 - ⚠️ **An echten Lernenden findet die App bisher nur etwa jeden zweiten Fehler** (159 Lernende, von Fachleuten geprüft: 14 von 22), 3 % der richtigen Wörter werden falsch markiert. Nächster Schritt: Nachtraining auf Kaggle (`tools/model/ears/train/train.py`). Die ersten Läufe (29.12.) waren unbrauchbar: zu wenig Grafikspeicher, dann falsch beschriftete Übungsfehler. Beides ist behoben. Seit 29.12. 21:56 UTC warten zwei korrigierte Aufträge: `koran-ohr-training-3` und `koran-ohr-training-2` (mehr echte Lernende). Höchstens 3,5 Stunden je Auftrag, ein Ergebnis gibt es noch nicht
 - ✅ Erste Fassung mit drei Sprachmodellen (226 MB, 29.12. mittags): 235 statt 170 von 288 eingesetzten Fehlern bei unbekannten Stimmen gefunden, gleich wenige Fehlalarme. Dafür darf die App nie Werbung zeigen
 - ✅ Viertes Modell (kleines Muaalem, zusammen 352 MB) online seit 29.12. abends: an 807 sauber getrennten Aufnahmen weniger Fehlalarme bei fachlich geprüften Lernenden (36 statt 53 von 1.226), falsche lange Vokale 60 statt 34 von 82 gefunden, sonst etwa gleichauf. Zahlen: `tools/model/ears/README.md`
-- ✅ 495 automatische Tests grün, darunter Aymans Aufnahmen (ohne Ton)
+- ✅ Fahrplan bis zum Store, Entwürfe für Datenschutz, Impressum und Store-Texte: `docs/veroeffentlichung/` (keine Rechtsberatung). Pflicht-Hinweis zur KI kommt beim ersten Start; Testseite fragt keine Google-Server mehr
+- ⚠️ quran.com-Aufnahmen dürfen seit 28.12. ausdrücklich nicht zum Messen oder Trainieren von KI benutzt werden (nur Abspielen); alter Test gesperrt. Training nutzt everyayah.com, dort fehlt eine Lizenz: **Aymans Entscheidung nötig, bevor ein trainiertes Modell online geht**
+- ✅ 496 automatische Tests grün, darunter Aymans Aufnahmen (ohne Ton)
 - 📄 Für einen neuen Chat: `HANDOVER.md`
 
 ## Entscheidungen von Ayman

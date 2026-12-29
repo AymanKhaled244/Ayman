@@ -48,7 +48,7 @@ export default function AboutScreen() {
 
       <Section title="Kostenlos">
         <Text style={body}>
-          Die App ist kostenlos und bleibt es. Alle Funktionen sind frei nutzbar. In dieser Version gibt es keine Werbung.
+          Die App ist kostenlos und bleibt es. Alle Funktionen sind frei nutzbar. Werbung gibt es nicht und wird es nie geben.
         </Text>
       </Section>
 
@@ -56,8 +56,8 @@ export default function AboutScreen() {
         <View style={{ gap: t.space.sm }}>
           <Point icon="privacy" text="Deine Stimme verlässt dein Handy nie. Deine Aufnahmen werden direkt auf dem Gerät ausgewertet. Behalten werden sie nur dort, und das kannst du in den Einstellungen abschalten." />
           <Point icon="book" text="Dein Lernfortschritt und deine Einstellungen bleiben auf diesem Gerät. Es gibt kein Konto, kein Tracking und keine Analyse." />
-          <Point icon="download" text="Die Spracherkennung wird einmalig aus dem Internet geladen (Hugging Face). Der Server sieht dabei nur deine IP-Adresse, keine Aufnahmen." />
-          <Point icon="ear" text="Wenn du zuhörst, kommen Rezitationen, Wort-Aussprache und Zeitmarken zum Mitlesen direkt von den Servern der Quran Foundation. Es wird nichts Persönliches gesendet – die Server sehen nur deine IP-Adresse und welche Sure du hörst. Zeitmarken bleiben höchstens 7 Tage auf dem Gerät." />
+          <Point icon="download" text="Die Spracherkennung wird einmalig aus dem Internet geladen (Hugging Face). Der Server sieht dabei deine IP-Adresse und übliche Angaben zu deinem Gerät, aber keine Aufnahmen." />
+          <Point icon="ear" text="Wenn du zuhörst, kommen Rezitationen, Wort-Aussprache und Zeitmarken zum Mitlesen direkt von den Servern der Quran Foundation. Die Server sehen dabei deine IP-Adresse, übliche Angaben zu deinem Gerät und welche Sure, welchen Rezitator oder welches Wort du abspielst. Zeitmarken bleiben höchstens 7 Tage auf dem Gerät." />
         </View>
       </Section>
 

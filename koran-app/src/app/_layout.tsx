@@ -14,6 +14,7 @@ import { useEffect, useMemo } from 'react';
 import { Appearance, Platform, View } from 'react-native';
 
 import { defaultTimingDeps, pruneTimingCache } from '@/audio';
+import { FirstNotice } from '@/components/FirstNotice';
 import { HeaderButton } from '@/components/HeaderButton';
 import { deleteStrayRecordings } from '@/speech';
 import { ProgressProvider, useProgress } from '@/state/progress';
@@ -63,7 +64,7 @@ function CloseHeaderButton() {
 
 function AppShell({ fontsReady }: { fontsReady: boolean }) {
   const t = useTheme();
-  const { settings, loaded: settingsLoaded } = useSettings();
+  const { settings, update, loaded: settingsLoaded } = useSettings();
   const { loaded: progressLoaded } = useProgress();
   const ready = fontsReady && settingsLoaded && progressLoaded;
 
@@ -105,6 +106,16 @@ function AppShell({ fontsReady }: { fontsReady: boolean }) {
 
   if (!ready) {
     return <View style={{ flex: 1, backgroundColor: t.colors.bg }} />;
+  }
+
+  // Die Lizenz der Aussprache-Modelle verlangt den Hinweis vor der ersten Nutzung der ganzen App, nicht erst vor dem Rezitieren.
+  if (!settings.noticeSeen) {
+    return (
+      <>
+        <StatusBar style={t.scheme === 'dark' ? 'light' : 'dark'} />
+        <FirstNotice onDone={() => update({ noticeSeen: true })} />
+      </>
+    );
   }
 
   return (

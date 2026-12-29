@@ -88,7 +88,17 @@ const inlineJs = (js) => {
   return safe;
 };
 swap('href="icon.svg"', `href="data:image/svg+xml;base64,${fs.readFileSync(pub('icon.svg')).toString('base64')}"`);
-swap('<link rel="stylesheet" href="style.css">', `<style>\n${fs.readFileSync(pub('style.css'), 'utf8')}\n</style>`);
+// Schriften aus den Paketen der App (SIL Open Font License): So fragt die Seite keinen Google-Server.
+const FONTS = [
+  ['Amiri Quran', 'amiri-quran', 400, 'Regular'], ['Noto Kufi Arabic', 'noto-kufi-arabic', 600, 'SemiBold'],
+  ['Bricolage Grotesque', 'bricolage-grotesque', 600, 'SemiBold'], ['Bricolage Grotesque', 'bricolage-grotesque', 700, 'Bold'],
+  ['Figtree', 'figtree', 400, 'Regular'], ['Figtree', 'figtree', 500, 'Medium'], ['Figtree', 'figtree', 600, 'SemiBold'], ['Figtree', 'figtree', 700, 'Bold'],
+];
+const fontFaces = FONTS.map(([family, folder, weight, name]) => {
+  const file = path.join(appRoot, 'node_modules/@expo-google-fonts', folder, `${weight}${name}`, `${family.replace(/ /g, '')}_${weight}${name}.ttf`);
+  return `@font-face{font-family:'${family}';font-weight:${weight};font-display:swap;src:url(data:font/ttf;base64,${fs.readFileSync(file).toString('base64')}) format('truetype')}`;
+}).join('\n');
+swap('<link rel="stylesheet" href="style.css">', `<style>\n${fontFaces}\n${fs.readFileSync(pub('style.css'), 'utf8')}\n</style>`);
 swap(
   '</body>',
   [
