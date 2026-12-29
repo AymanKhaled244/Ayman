@@ -50,9 +50,9 @@ describe('isModelPublished', () => {
     expect(model.url.endsWith(`/${model.fileName}`)).toBe(true);
   });
 
-  it('drei Modelle, zusammen etwa 226 MB, das Buchstaben-Modell unter seinem alten Namen (sonst laden alle neu)', () => {
-    expect(new Set(MODELS.map((m) => m.fileName)).size).toBe(3);
-    expect(Math.round(totalBytes(MODELS) / 1_000_000)).toBe(226);
+  it('vier Modelle, zusammen etwa 352 MB, das Buchstaben-Modell unter seinem alten Namen (sonst laden alle neu)', () => {
+    expect(new Set(MODELS.map((m) => m.fileName)).size).toBe(4);
+    expect(Math.round(totalBytes(MODELS) / 1_000_000)).toBe(352);
     expect(MODEL.fileName).toBe('quran-letters-int8-v1.onnx');
   });
 

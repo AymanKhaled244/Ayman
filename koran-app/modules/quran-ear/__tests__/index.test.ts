@@ -16,6 +16,7 @@ test('ohne natives Modul: nichts stürzt ab, Laden und Aufnehmen melden einen Fe
   expect(ear.isAvailable()).toBe(false);
   expect(ear.recordingState()).toEqual({ recording: false, durationMs: 0, meteringDb: -160 });
   await ear.releaseModel();
+  await ear.releaseEars();
   await ear.stopRecording();
   await expect(ear.loadModel('/x')).rejects.toThrow('nicht verfügbar');
   await expect(ear.letters(new Int16Array(1))).rejects.toThrow('nicht verfügbar');
@@ -58,15 +59,20 @@ test('runEar: Form, Ein- und Ausgang je Modell; Rahmen und Klassen stehen vor de
   // Nur der Ausschnitt wird übergeben, nicht der ganze Puffer dahinter.
   const features = new Float32Array(3 * 80).fill(1).subarray(80);
   expect(await ear.runEar('tilawa', features, 2)).toEqual({ frames: 2, classes: 3, logProbs: Float32Array.of(-1, -2, -3, -4, -5, -6) });
-  expect(runEar.mock.calls[0].slice(2)).toEqual([[2, 80], 'fbank_all', 'log_probs', null]);
+  expect(runEar.mock.calls[0].slice(2)).toEqual([[2, 80], 'fbank_all', 'log_probs', null, 0]);
   expect(runEar.mock.calls[0][1]).toHaveLength(2 * 80 * 4);
 
   await ear.runEar('tajweed', features, 2);
-  expect(runEar.mock.calls[1].slice(2)).toEqual([[1, 80, 2], 'mel', 'logprobs', 'riwaya']);
+  expect(runEar.mock.calls[1].slice(2)).toEqual([[1, 80, 2], 'mel', 'logprobs', 'riwaya', 0]);
+
+  // Muaalem will die Länge wissen.
+  await ear.runEar('muaalem', features, 2);
+  expect(runEar.mock.calls[2].slice(2)).toEqual([[1, 80, 2], 'features', 'log_probs', 'lengths', 2]);
 });
 
 test('ältere installierte Version ohne Aussprache-Modelle: verständlicher Fehler statt Absturz', async () => {
   const ear = load({});
+  await ear.releaseEars();
   await expect(ear.loadEar('tilawa', '/x')).rejects.toThrow('noch nicht');
   await expect(ear.runEar('tilawa', new Float32Array(80), 1)).rejects.toThrow('noch nicht');
 });

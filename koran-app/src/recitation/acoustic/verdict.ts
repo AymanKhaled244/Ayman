@@ -1,14 +1,14 @@
 /**
- * Drei Modelle, ein Urteil: Das Buchstaben-Modell weiß, wo welches Wort steht, Tilawa und Tajweed-v2 hören, welcher Laut
- * wirklich kam. Je möglichem Fehler werden die drei Meinungen gewichtet addiert. Gewichte und Grenze sind an eingesetzten
- * Fehlern und richtig gelesenen Laien-Aufnahmen bestimmt: tools/model/ears/README.md.
+ * Vier Modelle, ein Urteil: Das Buchstaben-Modell weiß, wo welches Wort steht; Muaalem, Tajweed-v2 und Tilawa hören,
+ * welcher Laut wirklich kam. Je möglichem Fehler werden ihre Meinungen gewichtet addiert. Gewichte und Grenze sind an
+ * echten Lernenden und an eingesetzten Fehlern bestimmt: tools/model/ears/README.md.
  */
 import { getSounds, type WordSounds } from '@/quran/phonemes';
 import type { RefWord } from '@/types';
 
 import type { FrameSpan } from './alignAcoustic';
 import type { EarHeard } from './ctc';
-import { scoreSlips, type EarName, type SoundSlip } from './ears';
+import { EAR_NAMES, scoreSlips, type EarName, type SlipKind, type SoundSlip } from './ears';
 import { freeSound } from './readings';
 import { ALIF_WASL } from './soundCheck';
 
@@ -16,29 +16,25 @@ import { ALIF_WASL } from './soundCheck';
 export type Ears = Record<EarName, (pcm: Int16Array) => Promise<EarHeard>>;
 
 /** Meinungen zu einem möglichen Fehler (log, über 0 = der falsche Laut passt besser), `null` = keine Meinung */
-export interface Opinions {
-  letters: number | null;
-  tilawa: number | null;
-  tajweed: number | null;
-}
+export type Opinions = Record<EarName, number | null>;
 
 export interface Judged {
   slip: SoundSlip;
   opinions: Opinions;
 }
 
-/** Was das Buchstaben-Modell zu einem Laut sagt: im einzelnen Wort (`alone`) und im ganzen Vers (`whole`). */
-export interface LetterOpinion {
-  letter: number;
-  sound: string | null;
-  alone: number | null;
-  whole: number;
-}
-
 /** So lang (Rahmen des Buchstaben-Modells, 20 s) werden Wörter höchstens am Stück zugeordnet. */
 const MAX_PIECE_FRAMES = 500;
-/** Ton davor und danach, den das Zuordnen überspringen darf. */
-const MARGIN_FRAMES = 5;
+/** Ab dieser Länge (10 s) beginnt mit dem nächsten Vers ein neues Stück. */
+const LONG_PIECE_FRAMES = 250;
+/** So viel Ton kommt davor dazu; das Zuordnen darf ihn überspringen. */
+const LEAD_FRAMES = 5;
+/**
+ * Danach mehr (1 s), höchstens bis kurz in das nächste Stück: Muaalem meldet einen Laut etwas später als das
+ * Buchstaben-Modell. Ohne diesen Ton „fehlte“ der letzte Buchstabe (ghuyūb).
+ */
+const TAIL_FRAMES = 25;
+const INTO_NEXT_FRAMES = 8;
 
 const FATHA = '\u064e';
 const VOWEL = /[\u064e-\u0650]/;
@@ -71,7 +67,7 @@ interface Piece {
   to: number;
 }
 
-/** Wörter, die im Ton direkt aufeinander folgen, in Stücken an Versgrenzen. */
+/** Wörter, die im Ton direkt aufeinander folgen, lange Stellen an Versgrenzen geteilt. */
 function piecesOf(reference: readonly RefWord[], spans: readonly (FrameSpan | null)[]): Piece[] {
   const pieces: Piece[] = [];
   let cur: Piece | null = null;
@@ -82,7 +78,8 @@ function piecesOf(reference: readonly RefWord[], spans: readonly (FrameSpan | nu
     }
     const left = spans[i - 1];
     const newVerse = reference[i - 1]?.verse !== reference[i].verse;
-    if (!cur || !left || left.to > span.from || newVerse || span.to - cur.from > MAX_PIECE_FRAMES) {
+    const length = cur ? span.to - cur.from : 0;
+    if (!cur || !left || left.to > span.from || (newVerse && length > LONG_PIECE_FRAMES) || length > MAX_PIECE_FRAMES) {
       cur = { words: [], from: span.from, to: span.to };
       pieces.push(cur);
     }
@@ -101,12 +98,11 @@ export interface EvidenceInput {
   frames: number;
   /** wird nach diesem Wort angehalten? */
   stopped: (word: number) => boolean;
-  letters: ReadonlyMap<number, readonly LetterOpinion[]>;
   ears: Ears;
 }
 
-/** Alle möglichen Lautfehler je Wort mit den drei Meinungen. */
-export async function gatherOpinions({ reference, spans, pcm, sampleAt, frames, stopped, letters, ears }: EvidenceInput): Promise<Map<number, Judged[]>> {
+/** Alle möglichen Lautfehler je Wort mit den Meinungen der drei Aussprache-Modelle. */
+export async function gatherOpinions({ reference, spans, pcm, sampleAt, frames, stopped, ears }: EvidenceInput): Promise<Map<number, Judged[]>> {
   const pieces = piecesOf(reference, spans);
   const sounds = reference.map((w, i) => {
     const own = getSounds(w.surah, w.verse)[w.wordIndex];
@@ -116,21 +112,24 @@ export async function gatherOpinions({ reference, spans, pcm, sampleAt, frames, 
   const at = (word: number, slip: SoundSlip): Judged => {
     const forWord = found.get(word) ?? new Map<string, Judged>();
     found.set(word, forWord);
-    const key = `${slip.letter} ${slip.from} ${slip.to}`;
-    const judged = forWord.get(key) ?? { slip: { ...slip, word }, opinions: { letters: null, tilawa: null, tajweed: null } };
+    const key = `${slip.letter} ${slip.kind} ${slip.from}`;
+    const judged = forWord.get(key) ?? { slip: { ...slip, word }, opinions: { muaalem: null, tajweed: null, tilawa: null } };
     forWord.set(key, judged);
     return judged;
   };
-  for (const ear of ['tilawa', 'tajweed'] as const) {
+  // Muaalem zuerst: Es hört am genauesten, deshalb zählt sein Laut für „Gehört: …“.
+  for (const ear of EAR_NAMES) {
     const heard = await ears[ear](pcm);
     const frameOf = (letterFrame: number): number => {
       const ms = sampleAt(Math.max(0, Math.min(frames, letterFrame))) / 16;
       return Math.max(0, Math.min(heard.frames, Math.round((ms - heard.startMs) / heard.frameMs)));
     };
-    for (const piece of pieces) {
+    for (const [k, piece] of pieces.entries()) {
       const words = piece.words.map((i) => sounds[i]);
       if (words.some((w) => !w)) continue;
-      const slips = await scoreSlips(ear, heard, words, frameOf(piece.from - MARGIN_FRAMES), frameOf(piece.to + MARGIN_FRAMES));
+      const next = pieces.slice(k + 1).find((p) => p.from >= piece.to)?.from ?? frames;
+      const end = Math.min(piece.to + TAIL_FRAMES, next + INTO_NEXT_FRAMES);
+      const slips = await scoreSlips(ear, heard, words, frameOf(piece.from - LEAD_FRAMES), piece.to + TAIL_FRAMES >= frames ? heard.frames : frameOf(end));
       for (const { slip, score } of slips) {
         const { opinions } = at(piece.words[slip.word], slip);
         opinions[ear] = Math.max(score, opinions[ear] ?? -Infinity);
@@ -139,57 +138,42 @@ export async function gatherOpinions({ reference, spans, pcm, sampleAt, frames, 
   }
   const out = new Map<number, Judged[]>();
   for (const [word, slips] of found) {
-    const own = letters.get(word) ?? [];
-    const free = freeSound(reference[word]);
-    // Hamzat al-Wasl am Versanfang: Wer durchliest, spricht sie nicht (ahadu-llahu).
-    const silentStart = reference[word].display.startsWith(ALIF_WASL);
     const { display } = reference[word];
-    // Ein Fehler, der sich nicht anders schreibt, ist keiner: z. B. -an, beim Anhalten richtig als langes a gelesen (kufuwa).
-    const list = [...slips.values()].filter(({ slip }) => spellSlip(display, slip) !== display && !(silentStart && slip.letter === 0) && !(free && free.at === slip.letter && (free.kind === 'letter') === (slip.kind === 'letter')));
-    for (const { slip, opinions } of list) {
-      const same = own.find((x) => x.letter === slip.letter && x.sound === slip.to);
-      if (same) opinions.letters = letterValue(same);
-    }
-    out.set(word, list);
+    const free = freeSound(reference[word]);
+    const isFree = ({ letter, kind }: SoundSlip): boolean => free?.at === letter && (free.kind === 'letter') === (kind === 'letter' || kind === 'gone');
+    // Hamzat al-Wasl am Versanfang: Wer durchliest, spricht sie nicht (ahadu-llahu).
+    const silentStart = display.startsWith(ALIF_WASL);
+    out.set(
+      word,
+      // Ein Fehler, der sich nicht anders schreibt, ist keiner: z. B. -an, beim Anhalten richtig als langes a gelesen (kufuwa).
+      [...slips.values()].filter(({ slip }) => spellSlip(display, slip) !== display && !(silentStart && slip.letter === 0) && !isFree(slip)),
+    );
   }
   return out;
 }
 
-/** Nicht einzeln gehört = im ganzen Vers war die Abweichung aussichtslos. */
-const NOT_HEARD_ALONE = -8;
-const WHOLE_SHARE = 0.2;
-export const letterValue = ({ alone, whole }: LetterOpinion): number => (alone ?? NOT_HEARD_ALONE) + WHOLE_SHARE * Math.max(-20, Math.min(20, whole));
+/** Gewicht je Meinung, je Art ein Grundwert (gelernt: tools/model/ears/learn-weights.py). */
+const WEIGHTS: Record<EarName, number> & { best: number; least: number } = { muaalem: 0.88, tajweed: 1.24, tilawa: 0.89, best: -0.15, least: -0.04 };
+const BASE = -2.59;
+const KIND: Record<SlipKind, number> = { letter: -0.2, gone: -2.17, vowel: 2.14, lost: -0.86, long: 0.22, short: -0.69 };
+/** Ab hier gibt es einen Hinweis. */
+export const LIMIT = -1;
+/** Ab hier ist ein falscher oder fehlender Buchstabe ein Fehler und nicht nur ein Hinweis. */
+export const SURE = 3;
+const CLAMP = 10;
 
-/** Gewichte für [Buchstaben-Modell, Tilawa, Tajweed-v2] und Grundwert, je Art; Summe über `LIMIT` = Hinweis. */
-type Weighed = Exclude<SoundSlip['kind'], 'short' | 'long'>;
-
-export const WEIGHTS: Record<Weighed, { weights: readonly [number, number, number]; base: number }> = {
-  vowel: { weights: [0.11, 1.03, 1.18], base: 0.97 },
-  letter: { weights: [1.49, 0.9, 0.69], base: -0.52 },
-  // Dafür gab es keine eingesetzten Fehler: Es zählt nur, wo beide Aussprache-Modelle deutlich dafür sind.
-  lost: { weights: [0, 1.03, 1.18], base: -2 },
-};
-export const LIMIT = -0.5;
 /**
- * Widerspricht eines der beiden Aussprache-Modelle so deutlich oder hat es keine Meinung, gibt es keinen Hinweis. Am Rand einer
- * Aufnahme kippt ein einzelnes Modell manchmal (qul wie qal).
+ * Über `LIMIT` = wahrscheinlich falsch gesagt. Muaalem und mindestens eines der anderen beiden müssen den falschen Laut
+ * besser finden als den richtigen: Ein einzelnes Modell kippt manchmal (qul wie qal).
  */
-const AGAINST = -4;
-/** Vokallänge: Beide Aussprache-Modelle müssen so deutlich dafür sein (bestimmt an echten Lernenden, README). */
-const LENGTH_SURE = 1;
-const CLAMP = 12;
-/** Wert ohne Meinung */
-const NO_OPINION = -2;
-const scaled = (x: number | null): number => (x === null ? NO_OPINION : Math.max(-CLAMP, Math.min(CLAMP, x)) / 5);
-
 export function judge({ slip, opinions }: Judged): number {
-  if (Math.min(opinions.tilawa ?? -Infinity, opinions.tajweed ?? -Infinity) <= AGAINST) return -Infinity;
-  if (slip.kind === 'short' || slip.kind === 'long') {
-    const least = Math.min(opinions.tilawa ?? -Infinity, opinions.tajweed ?? -Infinity);
-    return least > LENGTH_SURE ? least - LENGTH_SURE : -Infinity;
-  }
-  const { weights, base } = WEIGHTS[slip.kind];
-  return base + weights[0] * scaled(opinions.letters) + weights[1] * scaled(opinions.tilawa) + weights[2] * scaled(opinions.tajweed);
+  const { muaalem, tajweed, tilawa } = opinions;
+  if (muaalem === null || muaalem <= 0 || Math.max(tajweed ?? -1, tilawa ?? -1) <= 0) return -Infinity;
+  const scaled = (x: number): number => Math.max(-CLAMP, Math.min(CLAMP, x)) / 5;
+  const m = scaled(muaalem);
+  const a = scaled(tajweed ?? tilawa ?? 0);
+  const b = scaled(tilawa ?? tajweed ?? 0);
+  return BASE + KIND[slip.kind] + WEIGHTS.muaalem * m + WEIGHTS.tajweed * a + WEIGHTS.tilawa * b + WEIGHTS.best * Math.min(m, Math.max(a, b)) + WEIGHTS.least * Math.min(m, a, b);
 }
 
 const LETTER = /[\u0621-\u063a\u0641-\u064a\u0671]/;
@@ -203,11 +187,11 @@ export function spellSlip(display: string, slip: SoundSlip): string {
   let at = -1;
   return [...display]
     .map((ch) => {
-      if (LETTER.test(ch) && ch !== TATWEEL) {
-        at++;
-        return at === letter && kind === 'letter' ? to : ch;
-      }
-      if (at !== letter || kind === 'letter') return ch;
+      if (LETTER.test(ch) && ch !== TATWEEL) at++;
+      if (at !== letter) return ch;
+      if (kind === 'gone') return '';
+      if (LETTER.test(ch)) return kind === 'letter' ? to : ch;
+      if (kind === 'letter') return ch;
       if (VOWEL.test(ch)) return kind === 'lost' ? '\u0652' : to;
       if (TANWIN.test(ch)) return kind === 'lost' ? '\u0652' : TANWIN_OF[to];
       return ch;

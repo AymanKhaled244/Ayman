@@ -125,7 +125,7 @@ async function run({ samples, surah, startVerse, letters, ears, cancelled, onPro
     onProgress?.({ step: 'recheck', look: ++look });
     return ear(pcm);
   };
-  const result = await alignStrict(getRefWords(surah, startVerse, toVerse), parts, listen, { pcm: whole, hear: hearChain, ears: ears && { tilawa: listening(ears.tilawa), tajweed: listening(ears.tajweed) } });
+  const result = await alignStrict(getRefWords(surah, startVerse, toVerse), parts, listen, { pcm: whole, hear: hearChain, ears: ears && { muaalem: listening(ears.muaalem), tajweed: listening(ears.tajweed), tilawa: listening(ears.tilawa) } });
   check();
   // Ein Wort mit falschem Vokal ist trotzdem das erwartete Wort: Dann gibt es ein Ergebnis.
   const matched = result.words.some((w) => w.status === 'correct' || w.status === 'vowel');

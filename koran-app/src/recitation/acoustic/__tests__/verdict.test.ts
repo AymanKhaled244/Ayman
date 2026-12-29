@@ -3,8 +3,8 @@ import { getSounds } from '@/quran/phonemes';
 
 import type { EarHeard } from '../ctc';
 import { placeSounds, sequenceLog } from '../ctc';
-import { scoreSlips } from '../ears';
-import { gatherOpinions, judge, pausal, spellSlip } from '../verdict';
+import { scoreSlips, type SlipKind } from '../ears';
+import { gatherOpinions, judge, LIMIT, pausal, spellSlip } from '../verdict';
 
 const TAJWEED = '\u0621\u0628\u062a\u062b\u062c\u062d\u062e\u062f\u0630\u0631\u0632\u0633\u0634\u0635\u0636\u0637\u0638\u0639\u063a\u0641\u0642\u0643\u0644\u0645\u0646\u0647\u0648\u064a\u0627\u06e6\u06e5\u064e\u064f\u0650\u06ea\u0640\u0672\u0687\u06ba\u06fe\u06dc\u0619';
 const A = '\u064e';
@@ -61,87 +61,76 @@ describe('CTC', () => {
 describe('scoreSlips', () => {
   const best = async (said: string) => {
     const slips = await scoreSlips('tajweed', hearing(said), verse3);
-    return slips.filter((s) => s.score > 1).map(({ slip }) => `${slip.word}:${slip.letter} ${slip.from}>${slip.to}`);
+    const top = slips.filter((s) => s.score > 1).sort((a, b) => b.score - a.score)[0]?.slip;
+    return top ? `${top.word}:${top.letter} ${top.kind} ${top.from}>${top.to}` : 'nichts';
   };
 
   it('richtig gelesen: nichts passt besser als der Soll-Text', async () => {
-    expect(await best(text)).toEqual([]);
+    expect(await best(text)).toBe('nichts');
   });
 
-  it('yulid statt yalid', async () => {
-    expect(await best(text.replace(`\u064a${A}\u0644`, `\u064a${U}\u0644`))).toEqual([`1:0 ${A}>${U}`]);
-  });
-
-  it('yulad statt yūlad: langer Vokal zu kurz', async () => {
-    expect(await best(text.replace('\u06e5\u06e5', ''))).toEqual([`3:0 ${U}>${U}`]);
-  });
-
-  it('yālid statt yalid: kurzer Vokal zu lang', async () => {
-    expect(await best(text.replace(`\u064a${A}\u0644`, `\u064a${A}\u0627\u0627\u0644`))).toEqual([`1:0 ${A}>\u0627`]);
-  });
-
-  it('zeigt eine falsche Vokallänge im Wort', () => {
-    const [, , , yulad] = getRefWords(112, 3, 3).map((w) => w.display);
-    expect(spellSlip(yulad, { word: 3, letter: 0, kind: 'short', from: U, to: U })).toBe('\u064a\u064f\u0644\u064e\u062f\u0652');
-    expect(spellSlip('\u0639\u0650\u0644\u0652\u0645\u064e', { word: 0, letter: 2, kind: 'long', from: A, to: '\u0627' })).toBe('\u0639\u0650\u0644\u0652\u0645\u064e\u0627');
+  it.each([
+    ['yulid statt yalid', text.replace(`\u064a${A}\u0644`, `\u064a${U}\u0644`), `1:0 vowel ${A}>${U}`],
+    ['yaldid statt yalid: Vokal verschluckt', text.replace(`\u0644${I}\u062f`, '\u0644\u062f'), `1:1 lost ${I}>`],
+    ['yulad statt yūlad', text.replace('\u06e5\u06e5', ''), `3:0 short ${U}>${U}`],
+    ['yālid statt yalid', text.replace(`\u064a${A}\u0644`, `\u064a${A}\u0627\u0627\u0644`), `1:0 long ${A}>\u0627`],
+    ['yarid statt yalid: ganz anderer Buchstabe', text.replace(`${A}\u0644${I}`, `${A}\u0631${I}`), '1:1 letter \u0644>\u0631'],
+    ['yaid statt yalid: Buchstabe fehlt', text.replace(`${A}\u0644${I}`, `${A}${I}`), '1:1 gone \u0644>'],
+  ])('%s', async (_name, said, expected) => {
+    expect(await best(said)).toBe(expected);
   });
 
   it('zeigt das Wort, wie es gehört wurde', () => {
-    const yalid = getRefWords(112, 3, 3)[1].display;
-    expect(spellSlip(yalid, { word: 1, letter: 1, kind: 'vowel', from: I, to: A })).toBe('\u064a\u064e\u0644\u064e\u062f\u0652');
-    expect(spellSlip(yalid, { word: 1, letter: 2, kind: 'letter', from: '\u062f', to: '\u062a' })).toBe('\u064a\u064e\u0644\u0650\u062a\u0652');
-    expect(spellSlip(yalid, { word: 1, letter: 1, kind: 'lost', from: I, to: '' })).toBe('\u064a\u064e\u0644\u0652\u062f\u0652');
+    const [, yalid, , yulad] = getRefWords(112, 3, 3).map((w) => w.display);
+    const shown = (word: string, letter: number, kind: SlipKind, from: string, to: string) => spellSlip(word, { word: 0, letter, kind, from, to });
+    expect(shown(yalid, 1, 'vowel', I, A)).toBe('\u064a\u064e\u0644\u064e\u062f\u0652');
+    expect(shown(yalid, 2, 'letter', '\u062f', '\u062a')).toBe('\u064a\u064e\u0644\u0650\u062a\u0652');
+    expect(shown(yalid, 1, 'lost', I, '')).toBe('\u064a\u064e\u0644\u0652\u062f\u0652');
+    expect(shown(yalid, 1, 'gone', '\u0644', '')).toBe('\u064a\u064e\u062f\u0652');
+    expect(shown(yulad, 0, 'short', U, U)).toBe('\u064a\u064f\u0644\u064e\u062f\u0652');
+    expect(shown('\u0639\u0650\u0644\u0652\u0645\u064e', 2, 'long', A, '\u0627')).toBe('\u0639\u0650\u0644\u0652\u0645\u064e\u0627');
   });
 });
 
 describe('Urteil', () => {
   const slip = { word: 0, letter: 0, kind: 'vowel', from: A, to: U } as const;
 
-  it('beide Aussprache-Modelle sicher: Hinweis, auch wenn das Buchstaben-Modell den bekannten Text hört', () => {
-    expect(judge({ slip, opinions: { letters: -8, tilawa: 5, tajweed: 8 } })).toBeGreaterThan(0);
-    expect(judge({ slip, opinions: { letters: -3, tilawa: -6, tajweed: -6 } })).toBeLessThan(0);
+  it('alle Aussprache-Modelle dafür: Hinweis, alle dagegen: keiner', () => {
+    expect(judge({ slip, opinions: { muaalem: 6, tajweed: 5, tilawa: 4 } })).toBeGreaterThan(LIMIT);
+    expect(judge({ slip, opinions: { muaalem: -6, tajweed: -5, tilawa: -4 } })).toBeLessThan(LIMIT);
   });
 
-  it('widerspricht ein Aussprache-Modell klar, gibt es keinen Hinweis (qul wie qal)', () => {
-    expect(judge({ slip, opinions: { letters: 5, tilawa: 7, tajweed: -5.5 } })).toBe(-Infinity);
-    expect(judge({ slip, opinions: { letters: 5, tilawa: 7, tajweed: null } })).toBe(-Infinity);
+  it('ein Modell allein reicht nicht (qul wie qal)', () => {
+    expect(judge({ slip, opinions: { muaalem: -1, tajweed: 9, tilawa: 9 } })).toBe(-Infinity);
+    expect(judge({ slip, opinions: { muaalem: 9, tajweed: -1, tilawa: -1 } })).toBe(-Infinity);
   });
 
-  it('verschluckter Vokal: Ein Modell allein reicht nicht', () => {
-    const lost = { ...slip, kind: 'lost', to: '' } as const;
-    expect(judge({ slip: lost, opinions: { letters: null, tilawa: -4, tajweed: 9 } })).toBeLessThan(0);
-    expect(judge({ slip: lost, opinions: { letters: null, tilawa: 4, tajweed: 9 } })).toBeGreaterThan(0);
+  it('ohne Muaalem oder nur mit Muaalem gibt es kein Urteil', () => {
+    expect(judge({ slip, opinions: { muaalem: null, tajweed: 9, tilawa: 9 } })).toBe(-Infinity);
+    expect(judge({ slip, opinions: { muaalem: 9, tajweed: null, tilawa: null } })).toBe(-Infinity);
   });
+
+  const gather = (surah: number, verse: number, heard: EarHeard, missing: number | null = null) => {
+    const reference = getRefWords(surah, verse, verse);
+    const frames = Math.ceil(heard.frames / 2);
+    const at = (i: number): number => Math.round((i * frames) / reference.length);
+    const spans = reference.map((_, i) => (i === missing ? null : { from: at(i), to: at(i + 1) }));
+    const none = async (): Promise<EarHeard> => ({ ...heard, frames: 0 });
+    return { reference, found: gatherOpinions({ reference, spans, pcm: new Int16Array(frames * 640), sampleAt: (f) => f * 640, frames, stopped: () => false, ears: { muaalem: none, tajweed: async () => heard, tilawa: none } }) };
+  };
 
   it('-an als langes a (kufuwa beim Anhalten) ist kein Fehler', async () => {
-    const reference = getRefWords(112, 4, 4);
     const said = getSounds(112, 4).map((w) => w.sounds).join('').replace(`\u0648${A}\u0646`, `\u0648${A}\u0627\u0627`);
-    const heard = hearing(said);
-    const frames = Math.ceil(heard.frames / 2);
-    const ears = { tilawa: async () => heard, tajweed: async () => heard };
-    const spans = reference.map((_, i) => ({ from: Math.round((i * frames) / 5), to: Math.round(((i + 1) * frames) / 5) }));
-    const found = await gatherOpinions({ reference, spans, pcm: new Int16Array(frames * 640), sampleAt: (f) => f * 640, frames, stopped: () => false, letters: new Map(), ears });
-    const kufuwan = found.get(3) ?? [];
+    const { reference, found } = gather(112, 4, hearing(said));
+    const kufuwan = (await found).get(3) ?? [];
     expect(kufuwan.length).toBeGreaterThan(0);
     expect(kufuwan.every(({ slip: s }) => spellSlip(reference[3].display, s) !== reference[3].display)).toBe(true);
     expect(kufuwan.some(({ slip: s }) => s.kind === 'long' && s.letter === 2)).toBe(false);
   });
 
-  it('Vokallänge: Beide Aussprache-Modelle müssen dafür sein', () => {
-    const short = { ...slip, kind: 'short', to: A } as const;
-    expect(judge({ slip: short, opinions: { letters: null, tilawa: 3, tajweed: 2 } })).toBeGreaterThan(0);
-    expect(judge({ slip: short, opinions: { letters: null, tilawa: 9, tajweed: 0.5 } })).toBe(-Infinity);
-  });
-
-  it('prüft nur gefundene Wörter und ordnet die Rahmen der drei Modelle einander zu', async () => {
-    const reference = getRefWords(112, 3, 3);
-    const heard = hearing(text.replace(`\u064a${A}\u0644`, `\u064a${U}\u0644`));
-    const frames = Math.ceil(heard.frames / 2);
-    const ears = { tilawa: async () => ({ ...heard, frames: 0 }), tajweed: async () => heard };
-    const share = frames / 4;
-    const spans = reference.map((_, i) => (i === 3 ? null : { from: Math.round(i * share), to: Math.round((i + 1) * share) }));
-    const found = await gatherOpinions({ reference, spans, pcm: new Int16Array(frames * 640), sampleAt: (f) => f * 640, frames, stopped: () => false, letters: new Map(), ears });
-    expect(found.has(3)).toBe(false);
+  it('prüft nur gefundene Wörter', async () => {
+    const found = await gather(112, 3, hearing(text), 3).found;
+    expect(found.size).toBeGreaterThan(0);
     expect([...found.keys()].every((k) => k < 3)).toBe(true);
   });
 });

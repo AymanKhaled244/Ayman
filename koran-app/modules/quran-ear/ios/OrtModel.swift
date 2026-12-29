@@ -20,6 +20,8 @@ final class OrtModel {
     self.env = env
     let options = try ORTSessionOptions()
     try options.setIntraOpNumThreads(threads)
+    // Sonst behält jedes Modell den Arbeitsspeicher seines längsten Laufs (PC, alle vier Modelle: 2 GB statt 0,5 GB).
+    try options.addConfigEntry(withKey: "session.enable_cpu_mem_arena", value: "0")
     session = try ORTSession(env: env, modelPath: newPath, sessionOptions: options)
     path = newPath
   }

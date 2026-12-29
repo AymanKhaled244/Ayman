@@ -19,7 +19,7 @@ export interface MelFeatures {
   length: number;
 }
 
-const hann = Float64Array.from({ length: WIN }, (_, n) => 0.5 - 0.5 * Math.cos((2 * Math.PI * n) / (WIN - 1)));
+export const hann = Float64Array.from({ length: WIN }, (_, n) => 0.5 - 0.5 * Math.cos((2 * Math.PI * n) / (WIN - 1)));
 const cos = Float64Array.from({ length: N_FFT / 2 }, (_, i) => Math.cos((2 * Math.PI * i) / N_FFT));
 const sin = Float64Array.from({ length: N_FFT / 2 }, (_, i) => -Math.sin((2 * Math.PI * i) / N_FFT));
 const reversed = Uint16Array.from({ length: N_FFT }, (_, i) => {
@@ -28,7 +28,7 @@ const reversed = Uint16Array.from({ length: N_FFT }, (_, i) => {
   return r;
 });
 
-function fft(re: Float64Array, im: Float64Array): void {
+export function fft(re: Float64Array, im: Float64Array): void {
   for (let i = 0; i < N_FFT; i++) {
     const j = reversed[i];
     if (j > i) {

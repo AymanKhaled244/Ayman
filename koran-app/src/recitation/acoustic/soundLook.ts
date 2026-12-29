@@ -15,7 +15,7 @@ import { breathe } from './pace';
 import { freeSound } from './readings';
 import { ALIF_WASL, scoreChanges, soundChanges, type SoundChange } from './soundCheck';
 import { alignOutputs, modelOutputs } from './soundScore';
-import { gatherOpinions, judge, LIMIT, spellSlip, type Ears, type LetterOpinion } from './verdict';
+import { gatherOpinions, judge, LIMIT, spellSlip, SURE, type Ears } from './verdict';
 import { SAMPLES_PER_FRAME } from './vocab';
 import { SPACE } from './wordCheck';
 
@@ -85,7 +85,7 @@ export interface SoundInput {
   pcm: Int16Array;
   sampleAt: (frame: number) => number;
   hear: HearChain;
-  /** Aussprache-Modelle, falls geladen: Dann entscheiden alle drei zusammen (`verdict.ts`). */
+  /** Aussprache-Modelle, falls geladen: Dann entscheiden sie (`verdict.ts`). */
   ears?: Ears;
 }
 
@@ -129,7 +129,7 @@ function quietest(levels: Float32Array, from: number, to: number): number {
 }
 
 /** Findet jedes Wort auf das Zeichen genau und sammelt seine möglichen Abweichungen. */
-async function findPlaces({ reference, spans, logProbs, frames, pcm, sampleAt }: SoundInput): Promise<{ places: Place[]; holds: FrameSpan[]; ends: Map<number, number>; stopped: Set<number>; opinions: Map<number, LetterOpinion[]> }> {
+async function findPlaces({ reference, spans, logProbs, frames, pcm, sampleAt }: SoundInput): Promise<{ places: Place[]; holds: FrameSpan[]; ends: Map<number, number>; stopped: Set<number> }> {
   const levels = frameLevels(pcm, frames, sampleAt);
   const pauseLevel = Math.max(PAUSE_LEVEL, Math.min(MAX_NOISE_LEVEL, ABOVE_NOISE * quietest(levels, 0, frames - 1)));
   /** Wird zwischen dem letzten Zeichen (bis `to`) und dem nächsten Wort angehalten? */
@@ -141,7 +141,6 @@ async function findPlaces({ reference, spans, logProbs, frames, pcm, sampleAt }:
   const holds: FrameSpan[] = [];
   const ends = new Map<number, number>(); // Ende jedes Wortes mit etwas Ton danach
   const pausesAfter = new Set<number>();
-  const opinions = new Map<number, LetterOpinion[]>();
   for (let i = 0; i < reference.length; i++) {
     const span = spans[i];
     if (!span) continue;
@@ -177,12 +176,11 @@ async function findPlaces({ reference, spans, logProbs, frames, pcm, sampleAt }:
     const first = joined
       ? scoreChanges(logProbs, { from: Math.max(0, from - 1), to: right.to }, [words[at], words[at + 1]], 0, changes, FAINT)
       : scoreChanges(logProbs, { from: Math.max(0, from - 1), to: next }, [words[at]], 0, changes, FAINT);
-    if (first) opinions.set(i, changes.map(({ letter, sound }, k) => ({ letter, sound, alone: null, whole: first[k] })));
     const suspicion = Math.max(...(first ?? [0]));
     if (suspicion < CLEARLY_RIGHT) continue;
     places.push({ index: i, changes, whole: first ?? [], suspicion, from, to, before: hasLeft ? signs[start - 2].to : Math.max(0, from - REACH_FRAMES), next, joined });
   }
-  return { places, holds: holds.sort((a, b) => a.from - b.from), ends, stopped: pausesAfter, opinions };
+  return { places, holds: holds.sort((a, b) => a.from - b.from), ends, stopped: pausesAfter };
 }
 
 /** Ton der Rahmen [from, to) ohne die Mitte langer Dehnungen. */
@@ -307,10 +305,27 @@ function combine(sort: Sort, alone: number, pair: number | undefined): number {
   return Math.min(clamp(alone), (clamp(alone) + clamp(pair)) / 2 + PAIR_BONUS);
 }
 
+/** Mit den Aussprache-Modellen: Sie hören die Aufnahme einmal am Stück, einzelne Wörter braucht es dann nicht. */
+async function lookWithEars({ reference, spans, pcm, sampleAt, frames }: SoundInput, ears: Ears, stopped: ReadonlySet<number>): Promise<Map<number, SoundFinding>> {
+  const judged = await gatherOpinions({ reference, spans, pcm, sampleAt, frames, stopped: (i) => stopped.has(i), ears });
+  const findings = new Map<number, SoundFinding>();
+  for (const [word, slips] of judged) {
+    let best = LIMIT;
+    for (const s of slips) {
+      const value = judge(s);
+      if (value <= best) continue;
+      best = value;
+      findings.set(word, { heard: spellSlip(reference[word].display, s.slip), sure: (s.slip.kind === 'letter' || s.slip.kind === 'gone') && value >= SURE });
+    }
+  }
+  return findings;
+}
+
 /** Sucht in allen richtig gefundenen Wörtern nach falschen Lauten. Schlüssel: Stelle in `reference`. */
 export async function lookAtSounds(input: SoundInput): Promise<Map<number, SoundFinding>> {
   const { reference, spans, pcm, sampleAt, hear } = input;
-  const { places, holds, ends, stopped, opinions } = await findPlaces(input);
+  const { places, holds, ends, stopped } = await findPlaces(input);
+  if (input.ears) return lookWithEars(input, input.ears, stopped);
   const cut = (p: Place, to: number): Int16Array => cutOut(pcm, sampleAt, holds, Math.max(0, p.before - 1, p.from - LEAD_FRAMES), to);
   const pairEnd = (p: Place): number => ends.get(p.index + 1) ?? (spans[p.index + 1] as FrameSpan).to;
   const clips = new Map(places.map((p) => [p.index, cut(p, Math.min(p.next - BEFORE_NEXT_FRAMES, p.to + TAIL_FRAMES))]));
@@ -327,22 +342,6 @@ export async function lookAtSounds(input: SoundInput): Promise<Map<number, Sound
       const scores = scoreChanges(heard.logProbs, heard.spans[j], [reference[p.index].display], 0, p.changes);
       if (scores) alone.set(p.index, scores);
     });
-  }
-
-  if (input.ears) {
-    for (const [word, scores] of alone) opinions.get(word)?.forEach((o, k) => (o.alone = scores[k]));
-    const judged = await gatherOpinions({ reference, spans, pcm, sampleAt, frames: input.frames, stopped: (i) => stopped.has(i), letters: opinions, ears: input.ears });
-    const findings = new Map<number, SoundFinding>();
-    for (const [word, slips] of judged) {
-      let best = LIMIT;
-      for (const s of slips) {
-        const value = judge(s);
-        if (value <= best) continue;
-        best = value;
-        findings.set(word, { heard: spellSlip(reference[word].display, s.slip), sure: s.slip.kind === 'letter' && (s.opinions.letters ?? 0) >= SURE_LETTER });
-      }
-    }
-    return findings;
   }
 
   const sorts = new Map(chosen.map((p) => [p.index, p.changes.map((c) => sortOf(reference[p.index].display, c))]));

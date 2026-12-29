@@ -1,10 +1,14 @@
 /**
- * Spracherkennung auf dem Gerät: Buchstaben-Modell und zwei Aussprache-Modelle im eigenen Modul `quran-ear`.
- * Live hört nur das Buchstaben-Modell; die Aussprache-Modelle kommen erst bei der Auswertung dazu.
+ * Spracherkennung auf dem Gerät: Buchstaben-Modell und drei Aussprache-Modelle im eigenen Modul `quran-ear`.
+ * Live hört nur das Buchstaben-Modell; die Aussprache-Modelle kommen erst bei der Auswertung dazu und gehen wieder,
+ * wenn die App in den Hintergrund kommt.
  * Die Aufnahme verlässt nie das Gerät.
  */
+import { AppState } from 'react-native';
+
 import type { LiveFrames } from '@/recitation/liveAligner';
-import { createEars } from '@/recitation/acoustic/earModels';
+import { createEars, type RunEar } from '@/recitation/acoustic/earModels';
+import { EAR_NAMES, type EarName } from '@/recitation/acoustic/ears';
 import { hear, recognizeRecitation, type RecognizeInput, type RecognizeOutcome } from '@/recitation/acoustic/recognize';
 
 import * as quranEar from '../../modules/quran-ear';
@@ -47,12 +51,29 @@ async function letters(pcm: Int16Array): Promise<quranEar.Letters> {
 }
 
 type Ears = ReturnType<typeof createEars>;
-const EAR_NAMES = ['tilawa', 'tajweed'] as const;
 
 /** Ein Aussprache-Modell ist ausgefallen; die Auswertung geht auch ohne. */
 class EarFailed extends Error {}
 
-/** Beide Aussprache-Modelle, oder `undefined`, wenn eines nicht lädt (z. B. zu wenig Speicher). */
+const forEachEar = <T>(make: (name: EarName) => T): Record<EarName, T> => ({
+  muaalem: make('muaalem'),
+  tajweed: make('tajweed'),
+  tilawa: make('tilawa'),
+});
+
+let evaluating = 0;
+let watchingAppState = false;
+
+/**
+ * Im Hintergrund beendet Android zuerst Apps mit viel Speicher. Die Aussprache-Modelle sind nach ein paar Sekunden
+ * wieder geladen; das Buchstaben-Modell bleibt, weil eine Aufnahme gleich darauf wartet. Eine laufende Auswertung behält alle.
+ */
+function releaseEarsInBackground(): void {
+  if (evaluating > 0 || AppState.currentState !== 'background') return;
+  void enqueue(() => quranEar.releaseEars()).catch(() => undefined);
+}
+
+/** Alle Aussprache-Modelle, oder `undefined`, wenn eines nicht lädt (z. B. zu wenig Speicher). */
 async function loadEars(modelPath: string): Promise<Ears | undefined> {
   // Alle Modelle liegen im selben Ordner.
   const folder = modelPath.slice(0, modelPath.lastIndexOf('/') + 1);
@@ -62,25 +83,36 @@ async function loadEars(modelPath: string): Promise<Ears | undefined> {
     if (__DEV__) console.warn('[speech] Aussprache-Modell laden fehlgeschlagen, es geht ohne weiter', error);
     return undefined;
   }
-  const run = (name: quranEar.EarName) => (features: { data: Float32Array; frames: number }) =>
-    enqueue(() => quranEar.runEar(name, features.data, features.frames));
-  const ears = createEars({ tilawa: run('tilawa'), tajweed: run('tajweed') });
-  const guarded = (name: quranEar.EarName): Ears['tilawa'] => async (pcm) => {
+  const ears = createEars(
+    forEachEar((name): RunEar => ({ data, frames }) => enqueue(() => quranEar.runEar(name, data, frames))),
+  );
+  return forEachEar((name): Ears[EarName] => async (pcm) => {
     try {
       return await ears[name](pcm);
     } catch (error) {
       throw new EarFailed(`${name}: ${(error as Error).message}`);
     }
-  };
-  return { tilawa: guarded('tilawa'), tajweed: guarded('tajweed') };
+  });
 }
 
+type EvaluationOptions = Pick<RecognizeInput, 'surah' | 'startVerse' | 'cancelled' | 'onProgress'>;
+
 /** Wertet eine fertige WAV-Aufnahme aus (16 kHz, mono, 16 bit). Wirft Fehler mit deutscher Meldung. */
-export async function recognizeRecording(
-  wavUri: string,
-  modelPath: string,
-  options: Pick<RecognizeInput, 'surah' | 'startVerse' | 'cancelled' | 'onProgress'>,
-): Promise<RecognizeOutcome> {
+export async function recognizeRecording(wavUri: string, modelPath: string, options: EvaluationOptions): Promise<RecognizeOutcome> {
+  if (!watchingAppState) {
+    watchingAppState = true;
+    AppState.addEventListener('change', releaseEarsInBackground);
+  }
+  evaluating++;
+  try {
+    return await evaluate(wavUri, modelPath, options);
+  } finally {
+    evaluating--;
+    releaseEarsInBackground();
+  }
+}
+
+async function evaluate(wavUri: string, modelPath: string, options: EvaluationOptions): Promise<RecognizeOutcome> {
   await enqueue(() => load(modelPath));
   let samples: Int16Array;
   const reader = createGrowingWavReader(wavUri);

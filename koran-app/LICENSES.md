@@ -19,7 +19,7 @@ Diese App nutzt Inhalte und Werkzeuge anderer. Danke an alle, die sie frei zur V
 
 ## Spracherkennung
 
-Die App lädt drei Modelle beim ersten Einrichten einmalig herunter, alle aus der eigenen Kopie
+Die App lädt vier Modelle beim ersten Einrichten einmalig herunter, alle aus der eigenen Kopie
 <https://huggingface.co/KoranApp/koran-app-models>.
 
 **Buchstaben-Modell** (`quran-letters-int8-v1.onnx`): die verkleinerte (int8-)Fassung von mrmuminov, unverändert.
@@ -37,6 +37,9 @@ CC BY 4.0: <https://creativecommons.org/licenses/by/4.0/>
 
 **Aussprache-Modelle** (für diese App geändert; Lizenztexte liegen bei den Modellen):
 
+- **Muaalem FastConformer base v1** von obadx – <https://huggingface.co/obadx/muaalem-fastconformer-base-v1>
+  - Lizenz: [Quran Muaalem License 1.1](https://huggingface.co/obadx/muaalem-fastconformer-base-v1/blob/main/LICENSE)
+  - Datei `ears-muaalem-int8-v1.onnx`; geändert: nach ONNX umgewandelt (nur Laut-Ausgabe, ganze Aufnahme auf einmal) und auf int8 gerundet
 - **Tilawa v6** von yazinsai – <https://github.com/yazinsai/tilawa>
   - Lizenz: MIT
   - Datei `ears-tilawa-int8-v1.onnx`; geändert: hört die ganze Aufnahme in einem Aufruf

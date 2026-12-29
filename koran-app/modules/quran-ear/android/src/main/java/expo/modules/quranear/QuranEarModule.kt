@@ -41,8 +41,12 @@ class QuranEarModule : Module() {
       ears.load(name, path)
     }.runOnQueue(modelQueue)
 
-    AsyncFunction("runEar") { name: String, features: ByteArray, shape: IntArray, input: String, output: String, zeroInput: String? ->
-      ArrayBuffer(ears.run(name, features, shape, input, output, zeroInput))
+    AsyncFunction("runEar") { name: String, features: ByteArray, shape: IntArray, input: String, output: String, intInput: String?, intValue: Int ->
+      ArrayBuffer(ears.run(name, features, shape, input, output, intInput, intValue.toLong()))
+    }.runOnQueue(modelQueue)
+
+    AsyncFunction("releaseEars") {
+      ears.release()
     }.runOnQueue(modelQueue)
 
     AsyncFunction("startRecording") { path: String ->

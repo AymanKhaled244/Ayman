@@ -54,11 +54,12 @@ function sec(v) {
 const L = window.KoranLogic;
 
 /**
- * Buchstaben-Modell und zwei Aussprache-Modelle in fester Version. `?modellquelle=lokal` nur für Tests am Rechner
+ * Buchstaben-Modell und drei Aussprache-Modelle in fester Version. `?modellquelle=lokal` nur für Tests am Rechner
  * (serve.mjs). Die Adresse des großen Modells bleibt, damit es niemand noch einmal laden muss.
  */
 const MODELS = [
   { name: 'letters', version: '537f5e54d2245744ee5560738a46eb136e6b77c8', file: 'quran-letters-int8-v1.onnx', size: 173847393 },
+  { name: 'muaalem', version: '9e80f3e7637520b95cd2889ef96e020c153ce857', file: 'ears-muaalem-int8-v1.onnx', size: 126090013 },
   { name: 'tilawa', version: '05348da576adfb45e6697bbb6b5941bdedc4fdb2', file: 'ears-tilawa-int8-v1.onnx', size: 25519657 },
   { name: 'tajweed', version: '05348da576adfb45e6697bbb6b5941bdedc4fdb2', file: 'ears-tajweed-int8-v1.onnx', size: 26173031 },
 ].map(({ name, version, file, size }) => ({
@@ -69,7 +70,6 @@ const MODELS = [
       ? new URL(`models/${file}`, location.href).href
       : `https://huggingface.co/KoranApp/koran-app-models/resolve/${version}/${file}`,
 }));
-const MODELS_SIZE = MODELS.reduce((n, m) => n + m.size, 0);
 
 /**
  * Rechenkerne: zwei, wenn der Browser sie freigibt (Kopfzeilen des Space, siehe space-card.md; im
@@ -86,8 +86,8 @@ function threadCount() {
 
 /**
  * Beendet iOS die Seite beim Rechnen (zu wenig Speicher), lädt sie sich ohne Fehlermeldung neu und würde es wieder
- * mit zwei Kernen versuchen. Darum steht beim Rechnen ein Zeichen im Speicher. Ist es beim nächsten Start noch da,
- * war das ein Absturz: eine Woche lang nur ein Kern. Verlässt man die Seite selbst, wird es vorher gelöscht.
+ * genauso versuchen. Darum steht beim Laden und Rechnen ein Zeichen im Speicher. Ist es beim nächsten Start noch da,
+ * war das ein Absturz: eine Woche lang nur ein Kern und nur das Buchstaben-Modell. Verlässt man die Seite selbst, wird es vorher gelöscht.
  */
 const crash = (() => {
   const BUSY = 'koran.computing';
@@ -115,7 +115,7 @@ const crash = (() => {
   document.addEventListener('visibilitychange', mark);
   window.addEventListener('pagehide', () => write(BUSY, null));
   return {
-    /** Es wird mit mehreren Kernen gerechnet (`true`) oder nicht mehr. */
+    /** Es wird geladen oder gerechnet (`true`) oder nicht mehr. */
     computing(on) {
       busy = on;
       mark();
@@ -123,6 +123,11 @@ const crash = (() => {
     recent: () => Date.now() - Number(read(CRASHED) ?? 0) < WEEK_MS,
   };
 })();
+
+/** Nach einem Absturz ohne Aussprache-Modelle: lieber ungenauer als gar nicht. */
+const light = crash.recent();
+const USED = light ? MODELS.slice(0, 1) : MODELS;
+const USED_SIZE = USED.reduce((n, m) => n + m.size, 0);
 
 const engine = {
   worker: null,
@@ -145,7 +150,7 @@ function mb(bytes) {
 async function isCached() {
   try {
     const cache = await caches.open('koran-models-v1');
-    for (const { url } of MODELS) if (!(await cache.match(url))) return false;
+    for (const { url } of USED) if (!(await cache.match(url))) return false;
     return true;
   } catch {
     return false;
@@ -193,7 +198,7 @@ async function startEngine(threads, bytes) {
   }
   const { worker, wasmBinary } = created;
   engine.worker = worker;
-  crash.computing(threads > 1);
+  crash.computing(true);
   worker.onmessage = ({ data: m }) => {
     if (m.type === 'progress') {
       engine.progress = m;
@@ -219,14 +224,14 @@ async function startEngine(threads, bytes) {
     engine.pending.clear();
     setEngine('error', message);
   };
-  worker.postMessage({ type: 'load', models: MODELS, wasmBinary, threads, bytes }, [wasmBinary, ...Object.values(bytes ?? {}).map((b) => b.buffer)]);
+  worker.postMessage({ type: 'load', models: USED, keep: MODELS.map((m) => m.url), wasmBinary, threads, bytes }, [wasmBinary, ...Object.values(bytes ?? {}).map((b) => b.buffer)]);
 }
 
 /** Buchstaben-Wahrscheinlichkeiten für Ton ohne Stille (Int16, 16 kHz). */
 const letters = (pcm) => compute({ type: 'letters', pcm });
 
 /** Aussprache-Modelle für die Auswertung (`ears` in recognizeRecitation). */
-const ears = Object.fromEntries(['tilawa', 'tajweed'].map((name) => [
+const ears = Object.fromEntries(['muaalem', 'tajweed', 'tilawa'].map((name) => [
     name,
     (pcm) =>
       compute({ type: 'ear', name, pcm }).catch((e) => {
@@ -239,7 +244,7 @@ function compute(job) {
   return new Promise((resolve, reject) => {
     const id = engine.nextId++;
     engine.pending.set(id, { resolve, reject });
-    crash.computing(engine.threads > 1);
+    crash.computing(true);
     engine.worker.postMessage({ ...job, id });
   });
 }
@@ -299,14 +304,14 @@ function renderModelStatus() {
   bar.hidden = true;
   btn.hidden = engine.status === 'loading' || engine.status === 'ready';
   if (engine.status === 'ready') {
-    box.append(el('span', { class: 'dot' }), `Bereit · ${mb(MODELS_SIZE)}`);
+    box.append(el('span', { class: 'dot' }), `Bereit · ${mb(USED_SIZE)}${light ? ' · Sparmodus: Dein Gerät hatte zu wenig Speicher, die Aussprache wird ungenauer geprüft.' : ''}`);
   } else if (engine.status === 'loading') {
     const p = engine.progress;
     box.append(el('span', { class: 'dot wait' }));
     if (p?.phase === 'download') {
-      box.append(`Lade Modelle … ${mb(p.loaded)} von ${mb(MODELS_SIZE)}`);
+      box.append(`Lade Modelle … ${mb(p.loaded)} von ${mb(USED_SIZE)}`);
       bar.hidden = false;
-      bar.firstElementChild.style.width = `${Math.min(100, Math.round((p.loaded / MODELS_SIZE) * 100))}%`;
+      bar.firstElementChild.style.width = `${Math.min(100, Math.round((p.loaded / USED_SIZE) * 100))}%`;
     } else if (p?.phase === 'init') {
       box.append('Modell wird gestartet … (einige Sekunden)');
     } else {
@@ -316,7 +321,7 @@ function renderModelStatus() {
     box.append(el('span', { class: 'dot err' }), engine.error || 'Modell konnte nicht geladen werden.');
     btn.textContent = 'Nochmal';
   } else {
-    box.append(el('span', { class: 'dot wait' }), `Einmalig laden: ${mb(MODELS_SIZE)} (am besten im WLAN, danach gespeichert)`);
+    box.append(el('span', { class: 'dot wait' }), `Einmalig laden: ${mb(USED_SIZE)} (am besten im WLAN, danach gespeichert)`);
     btn.textContent = 'Laden';
   }
 }
@@ -557,7 +562,7 @@ function renderTech(job) {
   list.textContent = '';
   const add = (k, v, cls) => list.append(el('dt', { text: k }), el('dd', { class: cls, text: v }));
   const d = job.debug;
-  add('Modell', 'quran-fastconformer-ctc-ar, Tilawa v6, Tajweed v2 (int8)');
+  add('Modell', 'quran-fastconformer-ctc-ar, Muaalem, Tajweed v2, Tilawa v6 (int8)');
   const { threads } = engine;
   add('Kerne', `${threads} von ${navigator.hardwareConcurrency || '?'}${window.crossOriginIsolated ? '' : ' (mehr gibt der Browser hier nicht frei)'}`);
   add('Rechenzeit', `${sec(job.recognitionSeconds)} für ${sec(d.audioSeconds)} Ton`);
@@ -854,7 +859,7 @@ async function recognize(take) {
       samples,
       surah: job.surah,
       startVerse: job.verse,
-      ears,
+      ears: light ? undefined : ears,
       letters: async (pcm) => {
         const heard = await ear.letters(pcm);
         const text = greedyText(heard.logProbs, heard.frames);

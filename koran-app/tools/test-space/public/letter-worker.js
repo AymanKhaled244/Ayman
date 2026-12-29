@@ -1,4 +1,4 @@
-/* Web Worker: Buchstaben-Modell (FastConformer-CTC) und zwei Aussprache-Modelle mit ONNX Runtime (WebAssembly).
+/* Web Worker: Buchstaben-Modell (FastConformer-CTC) und drei Aussprache-Modelle mit ONNX Runtime (WebAssembly).
  * Mehrere Kerne gehen nur, wenn die Seite „cross-origin isolated“ ist (custom_headers in space-card.md).
  * build.mjs bündelt die Datei und bettet sie samt WebAssembly in index.html ein.
  * Liefert je 40 ms Ton die Log-Wahrscheinlichkeit jedes Buchstabens. Die Aufnahme verlässt das Gerät nicht. */
@@ -10,38 +10,41 @@ import { MEL_BANDS, melFeatures } from '@/recitation/acoustic/features';
 import { modelBytes } from './model-bytes.js';
 
 const post = (msg, transfer) => self.postMessage(msg, transfer || []);
-/** letters, tilawa, tajweed → InferenceSession */
+/** letters, muaalem, tajweed, tilawa → InferenceSession */
 let sessions = null;
+
+/** Speicher nach jedem Lauf zurückgeben: Vier Modelle hielten sonst je ihren größten Lauf fest (zusammen etwa 2 GB). */
+const SESSION = { executionProviders: ['wasm'], enableCpuMemArena: false, enableMemPattern: false };
 
 /** So lange dürfen die Hilfs-Worker zum Starten brauchen. Ohne Grenze hinge die Seite, wenn einer nie antwortet. */
 const THREADS_TIMEOUT_MS = 15000;
 
-async function load({ models, wasmBinary, threads, bytes }) {
+/** `keep`: Adressen, die im Browser-Speicher bleiben sollen, auch wenn sie gerade nicht gebraucht werden. */
+async function load({ models, keep, wasmBinary, threads, bytes }) {
   ort.env.wasm.numThreads = threads;
   ort.env.wasm.wasmBinary = wasmBinary;
   if (threads > 1) ort.env.wasm.initTimeout = THREADS_TIMEOUT_MS;
-  if (!bytes) {
-    bytes = {};
-    let before = 0;
-    for (const model of models) {
-      const start = before;
-      const report = (m) => post({ ...m, loaded: start + m.loaded });
-      bytes[model.name] = await modelBytes(model, models.map((m) => m.url), report);
-      before += model.size;
+  const opened = {};
+  let before = 0;
+  for (const model of models) {
+    const { name } = model;
+    const start = before;
+    // Eins nach dem anderen laden, starten, Datei freigeben: Alles zugleich wäre auf dem Handy zu viel Speicher.
+    let file = bytes?.[name] ?? (await modelBytes(model, keep, (m) => post({ ...m, loaded: start + (m.loaded ?? 0) })));
+    before += model.size;
+    post({ type: 'progress', phase: 'init', loaded: before });
+    try {
+      opened[name] = await ort.InferenceSession.create(file, SESSION);
+    } catch (e) {
+      if (threads === 1) throw e;
+      // Die Seite startet mit einem Kern neu und bekommt die Datei zurück, damit nichts doppelt geladen wird.
+      post({ type: 'threads-failed', bytes: { [name]: file } }, [file.buffer]);
+      return;
     }
+    file = null;
+    if (bytes) delete bytes[name];
   }
-  post({ type: 'progress', phase: 'init' });
-  try {
-    const opened = {};
-    // Einzeln und danach freigeben: Alle Dateien und alle Modelle zugleich wären zu viel Speicher.
-    for (const { name } of models) opened[name] = await ort.InferenceSession.create(bytes[name], { executionProviders: ['wasm'] });
-    sessions = opened;
-  } catch (e) {
-    if (threads === 1) throw e;
-    // Die Seite startet mit einem Kern neu und bekommt das Modell zurück, damit nichts doppelt geladen wird.
-    post({ type: 'threads-failed', bytes }, Object.values(bytes).map((b) => b.buffer));
-    return;
-  }
+  sessions = opened;
   post({ type: 'ready', threads: ort.env.wasm.numThreads });
 }
 
@@ -66,6 +69,10 @@ async function letters({ id, pcm }) {
 
 const unpack = (t) => ({ frames: t.dims[1], classes: t.dims[2], logProbs: t.data });
 const ears = createEars({
+  muaalem: async ({ data, frames }) => {
+    const feeds = { features: new ort.Tensor('float32', data, [1, MEL_BANDS, frames]), lengths: new ort.Tensor('int64', BigInt64Array.of(BigInt(frames)), [1]) };
+    return unpack((await sessions.muaalem.run(feeds, ['log_probs'])).log_probs);
+  },
   tilawa: async ({ data, frames }) => unpack((await sessions.tilawa.run({ fbank_all: new ort.Tensor('float32', data, [frames, MEL_BANDS]) })).log_probs),
   tajweed: async ({ data, frames }) => {
     const feeds = { mel: new ort.Tensor('float32', data, [1, MEL_BANDS, frames]), riwaya: new ort.Tensor('int64', BigInt64Array.of(0n), [1]) };

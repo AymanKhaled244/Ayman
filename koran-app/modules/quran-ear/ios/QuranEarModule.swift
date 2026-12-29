@@ -29,8 +29,14 @@ public class QuranEarModule: Module {
     }.runOnQueue(queue)
 
     AsyncFunction("runEar") {
-      (name: String, features: ArrayBuffer, shape: [Int], input: String, output: String, zeroInput: String?) -> ArrayBuffer in
-      return try self.ears.run(name, features: features, shape: shape, input: input, output: output, zeroInput: zeroInput)
+      (name: String, features: ArrayBuffer, shape: [Int], input: String, output: String, intInput: String?, intValue: Int)
+        -> ArrayBuffer in
+      return try self.ears.run(
+        name, features: features, shape: shape, input: input, output: output, intInput: intInput, intValue: Int64(intValue))
+    }.runOnQueue(queue)
+
+    AsyncFunction("releaseEars") {
+      self.ears.release()
     }.runOnQueue(queue)
 
     // Hinten anstellen: Ein laufender Modell-Lauf endet, bevor das Modell freigegeben wird.

@@ -1,7 +1,8 @@
 /**
- * Merkmale für die beiden Aussprache-Modelle (`ears.ts`): Kaldi-Fbank für Tilawa v6 (nach dessen fbank.js, MIT) und
- * Whisper-Log-Mel für Tajweed-v2. Geprüft gegen die Originale: größte Abweichung 0,002 bzw. 1e-7.
+ * Merkmale für die Aussprache-Modelle (`ears.ts`): Kaldi-Fbank für Tilawa v6 (nach dessen fbank.js, MIT),
+ * Whisper-Log-Mel für Tajweed-v2 und Log-Mel für Muaalem. Geprüft gegen die Originale.
  */
+import { fft, hann as symmetricHann, melFilterbank } from './features';
 import { breathe } from './pace';
 
 /** So viele Rahmen am Stück, dann darf die Oberfläche wieder reagieren. */
@@ -215,3 +216,44 @@ export async function whisperMel(pcm: Int16Array, from: number, to: number, pad:
   return { data, frames };
 }
 
+// ---------- Muaalem: Log-Mel wie features.ts, aber ohne Normierung je Band; das Modell setzt 120 Nullen vor den Ton ----------
+const FRONT_PAD = 120;
+const LOG_GUARD = 2 ** -24;
+let muaalemBank: Band[] | null = null;
+
+/** [80][frames]; `tail` = Samples Stille danach, damit der letzte Laut noch Zusammenhang hat */
+export async function muaalemMel(pcm: Int16Array, from: number, to: number, tail: number): Promise<Features> {
+  if (!muaalemBank) {
+    const dense = melFilterbank();
+    const bins = dense.length / MELS;
+    muaalemBank = bank(bins, (m, k) => dense[m * bins + k]);
+  }
+  const total = to - from;
+  const frames = Math.max(0, Math.floor((total + tail - (WIN / 2 - FRONT_PAD)) / HOP) + 1);
+  const data = new Float32Array(MELS * frames);
+  const re = new Float64Array(NFFT);
+  const im = new Float64Array(NFFT);
+  const pad = (NFFT - WIN) / 2;
+  for (let t = 0; t < frames; t++) {
+    if (t % FRAMES_PER_BREATH === 0) await breathe();
+    re.fill(0);
+    im.fill(0);
+    const first = t * HOP - FRONT_PAD - WIN / 2;
+    for (let n = 0; n < WIN; n++) {
+      // Rahmen 0 ragt vor den Anfang: gespiegelt.
+      const i = first + n < -FRONT_PAD ? -2 * FRONT_PAD - first - n : first + n;
+      // i === total: Die Vorbetonung sieht noch das letzte Sample.
+      if (i < 0 || i > total) continue;
+      const x = (i < total ? pcm[from + i] : 0) - (i > 0 ? 0.97 * pcm[from + i - 1] : 0);
+      re[pad + n] = (x / 32768) * symmetricHann[n];
+    }
+    fft(re, im);
+    for (let m = 0; m < MELS; m++) {
+      const { start, w } = muaalemBank[m];
+      let e = 0;
+      for (let i = 0, k = start; i < w.length; i++, k++) e += w[i] * (re[k] * re[k] + im[k] * im[k]);
+      data[m * frames + t] = Math.log(e + LOG_GUARD);
+    }
+  }
+  return { data, frames };
+}

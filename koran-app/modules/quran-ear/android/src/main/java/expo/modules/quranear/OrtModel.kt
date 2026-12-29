@@ -19,6 +19,8 @@ internal class OrtModel {
     if (!File(newPath).isFile) throw IllegalStateException("Die Modell-Datei fehlt.")
     session = OrtSession.SessionOptions().use { options ->
       options.setIntraOpNumThreads(THREADS)
+      // Sonst behält jedes Modell den Arbeitsspeicher seines längsten Laufs (PC, alle vier Modelle: 2 GB statt 0,5 GB).
+      options.setCPUArenaAllocator(false)
       env.createSession(newPath, options)
     }
     path = newPath

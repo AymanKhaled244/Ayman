@@ -20,20 +20,20 @@ final class EarModels {
 
   /// - Parameters:
   ///   - features: float32, Anordnung wie `shape`
-  ///   - zeroInput: weiterer int64-Eingang [1], der immer 0 bekommt
+  ///   - intInput: weiterer int64-Eingang [1], bekommt `intValue`
   /// - Returns: int32 Rahmen, int32 Klassen, danach je Rahmen die Log-Wahrscheinlichkeiten als float32
   func run(
-    _ name: String, features: ArrayBuffer, shape: [Int], input: String, output: String, zeroInput: String?
+    _ name: String, features: ArrayBuffer, shape: [Int], input: String, output: String, intInput: String?, intValue: Int64
   ) throws -> ArrayBuffer {
     guard let session = try models[name]?.loaded() else {
       throw Exception(name: "ModelNotLoaded", description: "Das Modell ist nicht geladen.")
     }
     let data = features.withUnsafeBytes { NSMutableData(bytes: $0.baseAddress, length: $0.count) }
     var inputs = [input: try ORTValue(tensorData: data, elementType: .float, shape: shape.map { NSNumber(value: $0) })]
-    if let zeroInput {
-      var zero = Int64(0)
-      inputs[zeroInput] = try ORTValue(
-        tensorData: NSMutableData(bytes: &zero, length: MemoryLayout<Int64>.size), elementType: .int64, shape: [1])
+    if let intInput {
+      var value = intValue
+      inputs[intInput] = try ORTValue(
+        tensorData: NSMutableData(bytes: &value, length: MemoryLayout<Int64>.size), elementType: .int64, shape: [1])
     }
     let out = try session.run(withInputs: inputs, outputNames: [output], runOptions: nil)
     guard let logProbs = out[output] else {

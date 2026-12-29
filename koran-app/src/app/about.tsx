@@ -85,10 +85,11 @@ export default function AboutScreen() {
           />
           <Source
             title="Aussprache-Prüfung"
-            text={`${EAR_MODELS.tilawa.credit}. ${EAR_MODELS.tajweed.credit}. Lautschrift des Korans: quran-transcript von obadx (MIT).`}
+            text={`${EAR_MODELS.muaalem.credit}. ${EAR_MODELS.tajweed.credit}. ${EAR_MODELS.tilawa.credit}. Lautschrift des Korans: quran-transcript von obadx (MIT).`}
             links={[
-              ['Tilawa öffnen', EAR_MODELS.tilawa.sourceUrl],
+              ['Muaalem FastConformer öffnen', EAR_MODELS.muaalem.sourceUrl],
               ['Tajweed v2 öffnen', EAR_MODELS.tajweed.sourceUrl],
+              ['Tilawa öffnen', EAR_MODELS.tilawa.sourceUrl],
               ['Muaalem v3.2 öffnen', 'https://huggingface.co/obadx/muaalem-model-v3_2'],
               ['Quran Muaalem License 1.1 öffnen', 'https://huggingface.co/obadx/muaalem-model-v3_2/blob/main/LICENSE'],
               ['Apache License 2.0 öffnen', 'https://www.apache.org/licenses/LICENSE-2.0'],

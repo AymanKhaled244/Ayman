@@ -18,16 +18,24 @@ internal class EarModels {
 
   /**
    * @param features float32 in Geräte-Bytefolge, Anordnung wie `shape`
-   * @param zeroInput weiterer int64-Eingang [1], der immer 0 bekommt
+   * @param intInput weiterer int64-Eingang [1], bekommt `intValue`
    * @return int32 Rahmen, int32 Klassen, danach je Rahmen die Log-Wahrscheinlichkeiten als float32
    */
-  fun run(name: String, features: ByteArray, shape: IntArray, input: String, output: String, zeroInput: String?): ByteBuffer {
+  fun run(
+    name: String,
+    features: ByteArray,
+    shape: IntArray,
+    input: String,
+    output: String,
+    intInput: String?,
+    intValue: Long
+  ): ByteBuffer {
     val model = models[name] ?: throw IllegalStateException("Das Modell ist nicht geladen.")
     val session = model.loaded()
     val floats = ByteBuffer.wrap(features).order(ByteOrder.nativeOrder()).asFloatBuffer()
     OnnxTensor.createTensor(model.env, floats, LongArray(shape.size) { shape[it].toLong() }).use { data ->
-      OnnxTensor.createTensor(model.env, LongBuffer.wrap(longArrayOf(0)), longArrayOf(1)).use { zero ->
-        val inputs = if (zeroInput == null) mapOf(input to data) else mapOf(input to data, zeroInput to zero)
+      OnnxTensor.createTensor(model.env, LongBuffer.wrap(longArrayOf(intValue)), longArrayOf(1)).use { int ->
+        val inputs = if (intInput == null) mapOf(input to data) else mapOf(input to data, intInput to int)
         session.run(inputs, setOf(output)).use { out ->
           val logProbs = out[0] as OnnxTensor
           val (_, frames, classes) = logProbs.info.shape
