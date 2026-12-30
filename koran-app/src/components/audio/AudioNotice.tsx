@@ -12,7 +12,7 @@ interface AudioNoticeProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** Kleiner, ruhiger Hinweis als schwebende Pille (z. B. „Keine Internetverbindung“) – blendet sich selbst aus. */
+/** Kleiner Hinweis über der Leiste (z. B. „Keine Internetverbindung“) – blendet sich selbst aus. */
 export function AudioNotice({ message, onDismiss, autoHideMs = 3500, style }: AudioNoticeProps) {
   const t = useTheme();
   useEffect(() => {
@@ -31,16 +31,14 @@ export function AudioNotice({ message, onDismiss, autoHideMs = 3500, style }: Au
       style={[
         styles.wrap,
         {
-          backgroundColor: t.colors.surface,
-          borderColor: t.scheme === 'dark' ? t.colors.hairline : 'transparent',
-          borderRadius: t.radius.pill,
+          backgroundColor: t.colors.ink,
+          borderRadius: t.radius.md,
           paddingHorizontal: t.space.md,
           paddingVertical: t.space.xs + 2,
-          boxShadow: t.elevation.raised,
         },
         style,
       ]}>
-      <Text style={[t.type.subhead, { color: t.colors.ink, textAlign: 'center' }]} maxFontSizeMultiplier={1.5}>
+      <Text style={[t.type.subhead, { color: t.colors.bg, textAlign: 'center' }]} maxFontSizeMultiplier={1.5}>
         {message}
       </Text>
     </Pressable>
@@ -53,6 +51,5 @@ const styles = StyleSheet.create({
     maxWidth: 360,
     minHeight: 40,
     justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
   },
 });

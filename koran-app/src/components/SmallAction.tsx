@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { useTheme } from '@/theme';
 import { Icon, type IconName } from './Icon';
@@ -11,7 +11,7 @@ interface SmallActionProps {
   accessibilityHint?: string;
 }
 
-/** Weicher Neben-Knopf mit Beschriftung darunter (z. B. „Tipp“ neben dem Aufnahmeknopf). */
+/** Kleine Nebenaktion, z. B. „Tipp“ unter der Aufnahme. */
 export function SmallAction({ icon, label, onPress, disabled, accessibilityHint }: SmallActionProps) {
   const t = useTheme();
   return (
@@ -22,11 +22,9 @@ export function SmallAction({ icon, label, onPress, disabled, accessibilityHint 
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !!disabled }}
-      style={({ pressed }) => [styles.wrap, { opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}>
-      <View style={[styles.circle, { backgroundColor: t.colors.sunken }]}>
-        <Icon name={icon} size={24} color={t.colors.ink} />
-      </View>
-      <Text style={[t.type.footnote, { color: t.colors.inkMuted, fontFamily: t.fonts.semibold }]} maxFontSizeMultiplier={1.4}>
+      style={({ pressed }) => [styles.wrap, { opacity: disabled ? 0.4 : pressed ? 0.6 : 1 }]}>
+      <Icon name={icon} size={22} color={t.colors.accent} />
+      <Text style={[t.type.headline, { color: t.colors.accent }]} maxFontSizeMultiplier={1.4}>
         {label}
       </Text>
     </Pressable>
@@ -35,16 +33,9 @@ export function SmallAction({ icon, label, onPress, disabled, accessibilityHint 
 
 const styles = StyleSheet.create({
   wrap: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    minWidth: 64,
+    gap: 8,
     minHeight: 48,
-  },
-  circle: {
-    width: 52,
-    height: 52,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

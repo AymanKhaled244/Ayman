@@ -20,7 +20,7 @@ interface RecitationPlayerBarProps {
 }
 
 /**
- * Ruhige Abspiel-Leiste (Morgenlicht): runder Smaragd-Knopf, Scheich und Vers, daneben
+ * Abspiel-Leiste: Safran-Knopf, Scheich und Vers, daneben
  * leise Pillen für „Vers wiederholen“, Tempo und Schließen. Ohne eigene Karte – sie sitzt
  * im unteren Blatt der Sure. Nur Theme-Farben und -Schriften, alles ≥ 44 pt antippbar.
  */
@@ -56,8 +56,7 @@ export function RecitationPlayerBar({ player, verseCount, startVerse, disabled, 
             {
               backgroundColor: c.accent,
               opacity: pressed ? 0.85 : 1,
-              borderRadius: t.radius.pill,
-              boxShadow: t.elevation.button,
+              borderRadius: t.radius.md,
             },
           ]}>
           {loading ? (
@@ -76,7 +75,7 @@ export function RecitationPlayerBar({ player, verseCount, startVerse, disabled, 
             {active ? reciterShortLabel(player.reciter) : reciterLabel(player.reciter)}
           </Text>
           <Text
-            style={[t.type.subhead, { color: playing ? c.accent : c.inkMuted, fontFamily: playing ? t.fonts.medium : t.fonts.regular }]}
+            style={[t.type.subhead, { color: playing ? c.accent : c.inkMuted, fontFamily: playing ? t.fonts.bold : t.fonts.regular }]}
             numberOfLines={1}
             maxFontSizeMultiplier={1.4}>
             {status}
@@ -95,12 +94,12 @@ export function RecitationPlayerBar({ player, verseCount, startVerse, disabled, 
               style={({ pressed }) => [
                 styles.smallButton,
                 {
-                  backgroundColor: repeating ? c.accentSoft : c.sunken,
-                  borderRadius: t.radius.pill,
+                  backgroundColor: repeating ? c.accentSoft : 'transparent',
+                  borderRadius: t.radius.md,
                   opacity: pressed ? 0.7 : 1,
                 },
               ]}>
-              <AudioIcon name="repeat" size={20} color={repeating ? c.accent : c.inkMuted} />
+              <AudioIcon name="repeat" size={20} color={repeating ? c.accent : c.ink} />
             </Pressable>
             <Pressable
               onPress={player.cycleRate}
@@ -112,13 +111,13 @@ export function RecitationPlayerBar({ player, verseCount, startVerse, disabled, 
               style={({ pressed }) => [
                 styles.smallButton,
                 {
-                  backgroundColor: player.rate === 1 ? c.sunken : c.accentSoft,
-                  borderRadius: t.radius.pill,
+                  backgroundColor: player.rate === 1 ? 'transparent' : c.accentSoft,
+                  borderRadius: t.radius.md,
                   opacity: pressed ? 0.7 : 1,
                 },
               ]}>
               <Text
-                style={[t.type.caption, { color: player.rate === 1 ? c.inkMuted : c.accent, fontVariant: ['tabular-nums'] }]}
+                style={[t.type.caption, { color: player.rate === 1 ? c.ink : c.accent, fontVariant: ['tabular-nums'] }]}
                 maxFontSizeMultiplier={1.3}>
                 {formatRate(player.rate)}
               </Text>

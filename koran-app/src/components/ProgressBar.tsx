@@ -22,14 +22,13 @@ export function ProgressBar({ value, height = 8, accessibilityLabel, style }: Pr
       accessibilityValue={{ min: 0, max: 100, now: Math.round(clamped * 100) }}
       style={[
         styles.track,
-        { height, borderRadius: height / 2, backgroundColor: t.colors.sunken },
+        { height, backgroundColor: t.colors.sunken },
         style,
       ]}>
       <View
         style={{
           width: `${clamped * 100}%`,
           height,
-          borderRadius: height / 2,
           backgroundColor: t.colors.accent,
         }}
       />

@@ -34,7 +34,7 @@ Eine App zum Koran-Lernen: Man rezitiert, die App hört zu und zeigt Wort für W
 
 - Erkennung läuft **auf dem Handy**, gratis für alle. Lernen zuerst, Geld später. **Nie Werbung** (Lizenz seit 29.12.2026); erlaubt sind Spenden und Bezahlfunktionen mit kostenlosem Weg für alle, die nicht zahlen können.
 - **Genauigkeit vor Geschwindigkeit.** Neue iPhones haben Vorrang, iPhone 11–13 nur „halbwegs benutzbar“.
-- Design **B „Morgenlicht“**, **hell ist Standard**, dunkel wählbar. Ayman findet es „echt gelungen“, also nicht umbauen.
+- Design **„Rote Punkte“** seit 30.12.2026 (Ayman wollte „Morgenlicht“ komplett ersetzt haben, ohne KI-Look). Regeln in `DESIGN.md`, Zielgruppe in `PRODUCT.md`. **Hell ist Standard**, dunkel wählbar. Sein Urteil steht noch aus.
 - Fehler sind **rot**, dazu Ton **1 (Holz-Tok)**, sanft und nicht demotivierend.
 - Wort antippen → Aussprache hören. Rezitationen großer Scheichs mit Mitlesen Wort für Wort.
 - **Kein Geld ausgeben, bevor bewiesen ist, dass die Erkennung funktioniert.** Das Apple-Konto (99 €/Jahr) kommt erst danach.
@@ -45,7 +45,7 @@ Eine App zum Koran-Lernen: Man rezitiert, die App hört zu und zeigt Wort für W
 | Bereich | Stand |
 |---|---|
 | Suren-Liste, Lesen, Üben, Auswendig, Einstellungen, Über die App | fertig |
-| Design Morgenlicht hell und dunkel, Symbol, Startbild | fertig |
+| Design „Rote Punkte“ hell und dunkel, Symbol, Startbild (`tools/icon/build.mjs`) | fertig, im Browser geprüft, auf Handys noch nicht |
 | Aufnahme, Modell-Download, Erkennung, Live-Rückmeldung mit Ton und Vibration | programmiert, **nie auf einem echten Handy als App gelaufen** |
 | Wort-Audio, 7 Rezitatoren, Mitlesen | fertig, im Browser mit echtem Ton getestet |
 | Sprachmodell | online: huggingface.co/KoranApp/koran-app-models |

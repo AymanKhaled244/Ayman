@@ -8,7 +8,7 @@ import { NOTICE_AR, NOTICE_DE } from '../TeacherNotice';
 jest.mock('@/theme', () => {
   const tokens = jest.requireActual<typeof import('@/theme/tokens')>('@/theme/tokens');
   const any = new Proxy({}, { get: () => '#000' });
-  return { useTheme: () => ({ ...tokens, colors: any, shadow: any, scheme: 'light' }) };
+  return { useTheme: () => ({ ...tokens, quran: { fontFamily: tokens.QURAN_FONT }, colors: any, shadow: any, scheme: 'light' }) };
 });
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'SafeAreaView' }));
 jest.mock('../Button', () => ({ Button: 'Button' }));

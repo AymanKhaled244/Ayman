@@ -8,8 +8,8 @@ import { type as textSizes } from '@/theme/tokens';
 import { NOTICE_AR, NOTICE_DE, TeacherNotice } from '../TeacherNotice';
 
 jest.mock('@/theme', () => {
-  const { fonts, type } = jest.requireActual<typeof import('@/theme/tokens')>('@/theme/tokens');
-  return { useTheme: () => ({ type, fonts, colors: { ink: '#000' }, space: { sm: 12 } }) };
+  const { fonts, QURAN_FONT, type } = jest.requireActual<typeof import('@/theme/tokens')>('@/theme/tokens');
+  return { useTheme: () => ({ type, fonts, quran: { fontFamily: QURAN_FONT }, colors: { ink: '#000' }, space: { sm: 12 } }) };
 });
 
 test('beide Sprachen ganz, in normaler Textgröße, Arabisch von rechts nach links und vorlesbar', async () => {
@@ -20,7 +20,7 @@ test('beide Sprachen ganz, in normaler Textgröße, Arabisch von rechts nach lin
   expect(arabic.children).toEqual([NOTICE_AR]);
   expect(arabic.props.accessibilityLabel).toBe(NOTICE_AR);
   for (const { props } of [german, arabic]) {
-    expect(StyleSheet.flatten(props.style).fontSize).toBe(textSizes.body.fontSize);
+    expect(StyleSheet.flatten(props.style).fontSize).toBeGreaterThanOrEqual(textSizes.body.fontSize);
     expect(props.maxFontSizeMultiplier).toBeUndefined();
   }
   expect(StyleSheet.flatten(arabic.props.style).writingDirection).toBe('rtl');

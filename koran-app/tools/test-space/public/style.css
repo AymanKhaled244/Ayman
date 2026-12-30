@@ -69,7 +69,7 @@ h1, h2, p { margin: 0; }
 .model.ready { background: var(--page); color: var(--muted); padding: 14px 0 0; }
 .model.ready:not(.sparing) { display: none; }
 .progress { height: 6px; background: #3A342C; }
-.progress span { display: block; height: 100%; width: 0; background: var(--saffron); transition: width 0.25s; }
+.progress span { display: block; height: 100%; width: 0; background: var(--saffron); }
 
 /* Verse */
 .verses-card { padding-top: 6px; padding-bottom: 28px; }

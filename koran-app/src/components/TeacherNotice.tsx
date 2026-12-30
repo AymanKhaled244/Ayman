@@ -17,7 +17,7 @@ export function TeacherNotice() {
     <View style={{ gap: t.space.sm }}>
       <Text style={[t.type.body, { color: t.colors.ink }]}>{NOTICE_DE}</Text>
       <Text
-        style={[t.type.body, styles.arabic, { color: t.colors.ink, fontFamily: t.fonts.arabic }]}
+        style={[t.type.body, styles.arabic, { color: t.colors.ink, fontFamily: t.quran.fontFamily }]}
         accessibilityLabel={NOTICE_AR}
         accessibilityLanguage="ar">
         {NOTICE_AR}
@@ -27,6 +27,6 @@ export function TeacherNotice() {
 }
 
 const styles = StyleSheet.create({
-  // Mehr Zeilenhöhe als bei lateinischer Schrift, sonst stoßen die Vokalzeichen an.
-  arabic: { writingDirection: 'rtl', textAlign: 'right', lineHeight: 32 },
+  // Amiri braucht Größe und Zeilenhöhe, sonst stoßen die Vokalzeichen an.
+  arabic: { writingDirection: 'rtl', textAlign: 'right', fontSize: 20, lineHeight: 42 },
 });

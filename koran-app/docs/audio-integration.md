@@ -6,7 +6,7 @@
 > - Auswendig: Wörter gar nicht antippbar (Antippen deckt dort Verse auf bzw. wählt den Start).
 > - Mitscrollen: pausiert 5 s nach eigenem Scrollen; scrollt erst, wenn der aktive Vers unten
 >   ankommt oder gar nicht im Bild ist (`verseNeedsScroll`/`verseOutOfView` in `verseHighlight.ts`).
-> - Während der Rezitation liegt der gerade rezitierte Vers im Morgenlicht (`selected`).
+> - Während der Rezitation ist der gerade rezitierte Vers hinterlegt (`selected`).
 
 Die Logik liegt in `src/audio/**`, die Bausteine in `src/components/audio/**`. Ursprünglicher Plan:
 
@@ -63,7 +63,7 @@ children.push(
 
 - Verschachteltes `<Text onPress>` hat Vorrang vor dem `Pressable` der Vers-Zeile: Tippen auf ein
   Wort spielt das Wort, Tippen daneben wählt weiter den Vers.
-- Farbe der Hervorhebung bitte aus dem Morgenlicht-Theme wählen (Vorschlag `accentSoft` als
+- Farbe der Hervorhebung aus dem Theme wählen (`accentSoft` als
   Hintergrund; nicht `correct`, damit „gerade gesprochen“ nicht wie „richtig“ aussieht).
 - **Memo-Vergleich ergänzen:** `sameRange(a.activeWords, b.activeWords) && a.soundingWord === b.soundingWord && a.onWordPress === b.onWordPress`.
 - `VerseRow` reicht die drei Props einfach durch (ebenfalls im `memo`-Vergleich ergänzen).

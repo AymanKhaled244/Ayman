@@ -10,7 +10,7 @@ interface ReciterPickerProps {
   onChange: (reciterId: string) => void;
 }
 
-/** Auswahl des Scheichs für die Einstellungen – eine ruhige Liste, die Wahl mit Smaragd-Häkchen. */
+/** Auswahl des Scheichs für die Einstellungen – eine ruhige Liste, die Wahl mit Häkchen. */
 export function ReciterPicker({ value, onChange }: ReciterPickerProps) {
   const t = useTheme();
   const c = t.colors;

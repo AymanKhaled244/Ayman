@@ -7,26 +7,20 @@ import { Card } from './Card';
 interface SectionProps {
   title: string;
   children: ReactNode;
-  /** Kleiner Erklärtext unter der Karte. */
+  /** Kleiner Erklärtext darunter. */
   footer?: string;
 }
 
-/** Abschnitt: Überschrift in Figtree Bold, weiche Karte, optional Fußnote. */
 export function Section({ title, children, footer }: SectionProps) {
   const t = useTheme();
   return (
-    <View style={{ gap: t.space.xs + 2 }}>
-      <Text
-        accessibilityRole="header"
-        style={[t.type.headline, { color: t.colors.ink, fontFamily: t.fonts.bold, marginLeft: t.space.xxs }]}
-        maxFontSizeMultiplier={1.5}>
+    <View style={{ gap: t.space.sm }}>
+      <Text accessibilityRole="header" style={[t.type.title3, { color: t.colors.ink }]} maxFontSizeMultiplier={1.5}>
         {title}
       </Text>
       <Card>{children}</Card>
       {footer ? (
-        <Text
-          style={[t.type.footnote, { color: t.colors.inkMuted, marginHorizontal: t.space.xxs }]}
-          maxFontSizeMultiplier={1.5}>
+        <Text style={[t.type.footnote, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.5}>
           {footer}
         </Text>
       ) : null}

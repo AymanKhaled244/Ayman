@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { createContext, createElement, useContext, useMemo, type ReactNode } from 'react';
 import { PixelRatio, useColorScheme } from 'react-native';
 
 import { useSettings } from '@/state/settings';
@@ -8,17 +8,12 @@ import {
   QURAN_FONT,
   QURAN_LINE_HEIGHT,
   TOUCH,
-  darkElevation,
   darkPalette,
   fonts,
-  lightElevation,
   lightPalette,
   radius,
-  skyGradient,
   space,
-  sunGlow,
   type,
-  type Elevation,
   type Palette,
 } from './tokens';
 
@@ -29,10 +24,7 @@ export type Scheme = 'light' | 'dark';
 export interface Theme {
   scheme: Scheme;
   colors: Palette;
-  elevation: Elevation;
   fonts: typeof fonts;
-  /** CSS-Verläufe für `backgroundImage` (Himmel, Sonne). */
-  gradients: { sky: string; sun: string };
   space: typeof space;
   radius: typeof radius;
   type: typeof type;
@@ -65,20 +57,26 @@ export function quranOverhang(fontSize: number): number {
   return Math.ceil(fontSize * 0.56 * Math.min(PixelRatio.getFontScale(), 1.4));
 }
 
+const OnInk = createContext(false);
+
+/** Alles darin steht auf schwarzer Tinte, auch bei heller Darstellung: die Leiste unten. */
+export function InkTheme({ children }: { children: ReactNode }) {
+  return createElement(OnInk.Provider, { value: true }, children);
+}
+
 /** Aktuelles Farbschema (Einstellung oder System) plus Schriftmaße. */
 export function useTheme(): Theme {
   const { settings } = useSettings();
   const system = useColorScheme();
-  const scheme = resolveScheme(settings.theme, system);
+  const onInk = useContext(OnInk);
+  const scheme = onInk ? 'dark' : resolveScheme(settings.theme, system);
   const fontScale = settings.fontScale;
   return useMemo(() => {
     const colors = scheme === 'dark' ? darkPalette : lightPalette;
     return {
       scheme,
       colors,
-      elevation: scheme === 'dark' ? darkElevation : lightElevation,
       fonts,
-      gradients: { sky: skyGradient(colors), sun: sunGlow(colors, scheme) },
       space,
       radius,
       type,

@@ -4,7 +4,6 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '@/components/Icon';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { Section } from '@/components/Section';
-import { SunMark } from '@/components/Sky';
 import { TeacherNotice } from '@/components/TeacherNotice';
 import { AUDIO_ATTRIBUTION, reciterCredits } from '@/audio';
 import { TANZIL_ATTRIBUTION } from '@/quran';
@@ -19,12 +18,11 @@ export default function AboutScreen() {
 
   return (
     <ScreenContainer>
-      <View style={[styles.hero, { gap: t.space.xs, paddingTop: t.space.md, paddingBottom: t.space.xs }]}>
-        <SunMark size={64} />
-        <Text style={[t.type.title, { color: t.colors.ink, marginTop: t.space.sm }]} accessibilityRole="header">
+      <View>
+        <Text style={[t.type.title, { color: t.colors.ink }]} accessibilityRole="header">
           Koran-App
         </Text>
-        <Text style={[muted, styles.center]}>Lesen, rezitieren, auswendig lernen.</Text>
+        <Text style={muted}>Lesen, rezitieren, auswendig lernen.</Text>
       </View>
 
       <Section title="Wichtiger Hinweis">
@@ -71,7 +69,7 @@ export default function AboutScreen() {
           />
           <Source
             title="Schriften"
-            text="Amiri Quran von Khaled Hosny, Noto Kufi Arabic, Bricolage Grotesque und Figtree, alle SIL Open Font License 1.1. Symbole: Material Symbols von Google, Apache License 2.0."
+            text="Amiri Quran von Khaled Hosny, Reem Kufi (ebenfalls Khaled Hosny) und Atkinson Hyperlegible Next (Braille Institute), alle SIL Open Font License 1.1. Symbole: Material Symbols von Google, Apache License 2.0."
           />
           <Source
             title="Spracherkennung"
@@ -140,7 +138,6 @@ function Source({ title, text, links = [] }: { title: string; text: string; link
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  hero: { alignItems: 'center' },
   center: { textAlign: 'center' },
   point: { flexDirection: 'row', alignItems: 'flex-start' },
   pointIcon: { marginTop: 1 },

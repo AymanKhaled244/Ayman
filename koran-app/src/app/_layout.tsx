@@ -1,11 +1,7 @@
 import { AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
-import { BricolageGrotesque_600SemiBold } from '@expo-google-fonts/bricolage-grotesque/600SemiBold';
-import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque/700Bold';
-import { Figtree_400Regular } from '@expo-google-fonts/figtree/400Regular';
-import { Figtree_500Medium } from '@expo-google-fonts/figtree/500Medium';
-import { Figtree_600SemiBold } from '@expo-google-fonts/figtree/600SemiBold';
-import { Figtree_700Bold } from '@expo-google-fonts/figtree/700Bold';
-import { NotoKufiArabic_600SemiBold } from '@expo-google-fonts/noto-kufi-arabic/600SemiBold';
+import { AtkinsonHyperlegibleNext_400Regular } from '@expo-google-fonts/atkinson-hyperlegible-next/400Regular';
+import { AtkinsonHyperlegibleNext_700Bold } from '@expo-google-fonts/atkinson-hyperlegible-next/700Bold';
+import { ReemKufi_600SemiBold } from '@expo-google-fonts/reem-kufi/600SemiBold';
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider, useRouter, type Theme as NavTheme } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -29,13 +25,9 @@ export default function RootLayout() {
   // Nur die Stärken laden, die die App wirklich nutzt (Einzel-Importe statt ganzer Familien).
   const [fontsLoaded, fontError] = useFonts({
     AmiriQuran_400Regular,
-    BricolageGrotesque_600SemiBold,
-    BricolageGrotesque_700Bold,
-    Figtree_400Regular,
-    Figtree_500Medium,
-    Figtree_600SemiBold,
-    Figtree_700Bold,
-    NotoKufiArabic_600SemiBold,
+    AtkinsonHyperlegibleNext_400Regular,
+    AtkinsonHyperlegibleNext_700Bold,
+    ReemKufi_600SemiBold,
   });
   // Abgelaufene Zeitmarken fürs Mitlesen löschen (höchstens 7 Tage speichern – Quran-Foundation-Bedingungen).
   useEffect(() => {
@@ -96,7 +88,7 @@ function AppShell({ fontsReady }: { fontsReady: boolean }) {
         ...base.colors,
         primary: t.colors.accent,
         background: t.colors.bg,
-        card: t.colors.dawn,
+        card: t.colors.band,
         text: t.colors.ink,
         border: t.colors.hairline,
         notification: t.colors.wrong,
@@ -123,10 +115,9 @@ function AppShell({ fontsReady }: { fontsReady: boolean }) {
       <StatusBar style={t.scheme === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
-          // Kopfzeile in Morgenröte: der Himmel (<Sky />) im Inhalt setzt den Verlauf nahtlos fort.
-          headerStyle: { backgroundColor: t.colors.dawn },
-          headerTintColor: t.colors.ink,
-          headerTitleStyle: { color: t.colors.ink, fontFamily: t.fonts.semibold, fontSize: 17 },
+          headerStyle: { backgroundColor: t.colors.band },
+          headerTintColor: t.colors.onBand,
+          headerTitleStyle: { color: t.colors.onBand, fontFamily: t.fonts.bold, fontSize: 18 },
           headerBackButtonDisplayMode: 'minimal',
           headerShadowVisible: false,
           contentStyle: { backgroundColor: t.colors.bg },

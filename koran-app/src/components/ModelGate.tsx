@@ -105,13 +105,7 @@ export function GateMessage({ icon, title, text, tone = 'plain', children }: Gat
   return (
     <View style={{ gap: t.space.sm }}>
       <View style={[styles.head, { gap: t.space.sm }]} accessible accessibilityLabel={`${title}. ${text}`}>
-        <View
-          style={[
-            styles.badge,
-            { backgroundColor: tone === 'warning' ? t.colors.missingSoft : t.colors.accentSoft },
-          ]}>
-          <Icon name={icon} size={22} color={tone === 'warning' ? t.colors.missing : t.colors.accent} />
-        </View>
+        <Icon name={icon} size={26} color={tone === 'warning' ? t.colors.missing : t.colors.accent} />
         <View style={styles.flex}>
           <Text style={[t.type.title3, { color: t.colors.ink }]} maxFontSizeMultiplier={1.5}>
             {title}
@@ -130,13 +124,6 @@ const styles = StyleSheet.create({
   head: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-  },
-  badge: {
-    width: 44,
-    height: 44,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   flex: { flex: 1 },
 });

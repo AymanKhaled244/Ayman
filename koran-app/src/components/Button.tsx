@@ -18,7 +18,7 @@ interface ButtonProps {
   stretch?: boolean;
 }
 
-/** Großer, klarer Knopf in Pillenform (mind. 52 pt hoch). */
+/** Hauptknopf als volle Fläche, Text links, Symbol rechts. `plain` ist eine Zeile mit feiner Linie. Mindestens 52 pt hoch. */
 export function Button({
   label,
   onPress,
@@ -34,12 +34,13 @@ export function Button({
   const t = useTheme();
   const c = t.colors;
   const inactive = disabled || loading;
+  const line = variant === 'plain' || variant === 'danger';
 
   const palette = {
     primary: { bg: c.accent, fg: c.onAccent, border: 'transparent' },
-    secondary: { bg: c.accentSoft, fg: c.accent, border: 'transparent' },
-    plain: { bg: 'transparent', fg: c.accent, border: 'transparent' },
-    danger: { bg: c.wrongSoft, fg: c.wrong, border: 'transparent' },
+    secondary: { bg: c.accentSoft, fg: c.onAccentSoft, border: 'transparent' },
+    plain: { bg: 'transparent', fg: c.ink, border: c.hairline },
+    danger: { bg: 'transparent', fg: c.wrong, border: c.hairline },
   }[variant];
 
   return (
@@ -55,28 +56,20 @@ export function Button({
         styles.base,
         {
           backgroundColor: palette.bg,
-          borderColor: palette.border,
-          borderRadius: t.radius.pill,
-          opacity: inactive ? 0.45 : pressed ? 0.86 : 1,
-          transform: [{ scale: pressed && !inactive ? 0.98 : 1 }],
-          boxShadow: variant === 'primary' && !inactive ? t.elevation.button : undefined,
+          borderBottomColor: palette.border,
+          borderBottomWidth: line ? 1 : 0,
+          borderRadius: line ? 0 : t.radius.md,
+          opacity: inactive ? 0.4 : pressed ? 0.75 : 1,
           alignSelf: stretch ? 'stretch' : 'flex-start',
-          paddingHorizontal: variant === 'plain' ? t.space.xs : t.space.lg,
+          paddingHorizontal: line ? 0 : t.space.lg,
         },
         style,
       ]}>
       <View style={styles.row}>
-        {loading ? (
-          <ActivityIndicator color={palette.fg} />
-        ) : icon ? (
-          <Icon name={icon} size={20} color={palette.fg} />
-        ) : null}
-        <Text
-          style={[t.type.headline, styles.label, { color: palette.fg }]}
-          maxFontSizeMultiplier={1.6}
-          numberOfLines={2}>
+        <Text style={[t.type.headline, styles.label, { color: palette.fg, fontSize: 18 }]} maxFontSizeMultiplier={1.6} numberOfLines={2}>
           {label}
         </Text>
+        {loading ? <ActivityIndicator color={palette.fg} /> : icon ? <Icon name={icon} size={22} color={palette.fg} /> : null}
       </View>
     </Pressable>
   );
@@ -86,17 +79,15 @@ const styles = StyleSheet.create({
   base: {
     minHeight: 52,
     justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
   },
   label: {
-    textAlign: 'center',
     flexShrink: 1,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
+    justifyContent: 'space-between',
+    gap: 12,
     paddingVertical: 12,
   },
 });

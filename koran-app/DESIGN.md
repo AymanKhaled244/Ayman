@@ -40,3 +40,9 @@ Die Raute ist der Punkt der Rohrfeder. Im Ergebnis steht dieselbe Reihe noch ein
 - Hauptknopf schwarz, Text links, Symbol rechts. Weitere Aktionen als Zeile mit feiner Linie.
 - Keine Dachzeilen über Überschriften, keine Emojis, keine Zierornamente am Koran-Text.
 - Tippflächen mindestens 48. Bewegung nur, wenn sie etwas zeigt (Pegel, Rechnen).
+
+## In der App
+
+- Farben und Schriften nur aus `src/theme/tokens.ts`. Die Leiste unten steht immer auf schwarzer Tinte (`InkTheme`), auch bei heller Darstellung.
+- Zeichen am Wort: `WordDot`. In „Üben“ und „Auswendig“ steht jedes Wort für sich (`VerseText` mit `dots`), der Platz für den Punkt ist von Anfang an da, damit beim Rezitieren nichts springt. Verdeckte Wörter sind Linien wie im Lückentext.
+- App-Symbol: das ب, mit dem der Koran beginnt, sein Punkt in Rot. Neu erzeugen mit `node tools/icon/build.mjs`.

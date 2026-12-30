@@ -101,7 +101,7 @@ Grundlage: [Apples Erklärung](https://developer.apple.com/app-store/app-privacy
 
 ## 5. Bilder
 
-Die Bilder in `docs/screenshots/morgenlicht/` sind vom 22.12. Neue Bilder aus der fertigen App auf einem Handy machen, damit sie zum heutigen Stand passen.
+Die Bilder in `docs/screenshots/morgenlicht/` sind vom 22.12. und zeigen noch die alte Gestaltung. Neue Bilder aus der fertigen App auf einem Handy machen, damit sie zum heutigen Stand passen.
 
 | Nr. | Bildschirm | Text über dem Bild |
 |---|---|---|

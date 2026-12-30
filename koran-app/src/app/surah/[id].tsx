@@ -45,7 +45,7 @@ import {
   type MemorizeAttempt,
 } from '@/state/recitationSession';
 import { memorizeMarks, practiceMarks, type WordMark } from '@/state/wordMarks';
-import { useTheme } from '@/theme';
+import { InkTheme, useTheme } from '@/theme';
 import type { AlignmentResult } from '@/types';
 
 type Mode = 'read' | 'practice' | 'memorize';
@@ -57,8 +57,6 @@ const MODES: readonly SegmentOption<Mode>[] = [
 ];
 
 const EMPTY_SET: ReadonlySet<string> = new Set();
-/** Eckenradius des unteren Docks (Aufnahme, Ergebnis). */
-const DOCK_RADIUS = 30;
 const FLASH_MS = 1800;
 /** Leseposition: Vers gilt als sichtbar ab 40 %. */
 const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 40 };
@@ -527,7 +525,7 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
       let marks: WordMark[] | null = null;
       if (mode === 'practice' && statusMap) marks = practiceMarks(statusMap.get(v), count);
       else if (mode === 'memorize') marks = memorizeMarks(v, count, startVerse, revealed, flash);
-      // Lesen während der Rezitation: der gerade rezitierte Vers liegt im Morgenlicht.
+      // Lesen während der Rezitation: der gerade rezitierte Vers ist hinterlegt.
       const selected =
         mode === 'read'
           ? recitationActive && highlight
@@ -544,7 +542,7 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
             learned={isLearned(surah, v)}
             fontSize={t.quran.fontSize}
             lineHeight={t.quran.lineHeight}
-            tag={mode === 'read' ? undefined : 'Ab hier'}
+            dots={mode !== 'read'}
             onPress={onVersePress}
             accessibilityHint={verseHint}
             activeWords={mode === 'read' ? activeWordsFor(highlight, v) : null}
@@ -585,16 +583,14 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
 
   const footer = useMemo(() => {
     // Das weiße Blatt läuft bis zum unteren Rand (auch bei kurzen Suren).
-    // Das Dock überlappt das Blatt um seinen Eckenradius → so viel Luft zusätzlich lassen.
     if (mode !== 'read')
-      return <View style={[styles.flex, { minHeight: t.space.xl + DOCK_RADIUS, backgroundColor: t.colors.surface }]} />;
+      return <View style={[styles.flex, { minHeight: t.space.xl, backgroundColor: t.colors.surface }]} />;
     const next = surah < 114 ? getSurah(surah + 1) : null;
     return (
       <View
         style={[
           styles.flex,
-          // Das Abspiel-Dock überlappt das Blatt um seinen Eckenradius.
-          { padding: t.space.lg, paddingBottom: t.space.xl + DOCK_RADIUS, backgroundColor: t.colors.surface },
+          { padding: t.space.lg, paddingBottom: t.space.xl, backgroundColor: t.colors.surface },
         ]}>
         {next ? (
           <Button
@@ -633,7 +629,7 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
             onLive={onPracticeLive}
             onBusyChange={setBusy}
             idleHint={`Rezitiere ab Vers ${startVerse}. Tippe einen anderen Vers an, um dort zu beginnen.`}
-            recordingHint={`Ich höre zu … rezitiere ab Vers ${startVerse}.`}
+            recordingHint="Lies einfach los. Unter jedem Wort erscheint ein Punkt."
             renderResult={(result, from, again, recordingUri) => (
               <ResultSummary
                 summary={summarizeResult(result)}
@@ -708,7 +704,7 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
               onLive={onMemorizeLive}
               onBusyChange={setBusy}
               idleHint={`Sag ab Vers ${startVerse} auswendig auf.`}
-              recordingHint="Ich höre zu … richtige Wörter werden aufgedeckt."
+              recordingHint="Sag einfach auf. Richtige Wörter werden aufgedeckt."
               left={
                 <SmallAction
                   icon="hint"
@@ -766,10 +762,9 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
       <View
         style={{
           paddingHorizontal: t.space.lg,
-          paddingBottom: t.space.sm,
+          paddingBottom: t.space.xs,
           paddingTop: t.space.xxs,
-          // Morgenhimmel: setzt die Kopfzeile (Morgenröte) fort und geht im Sure-Kopf in den Grund über.
-          backgroundImage: `linear-gradient(180deg, ${t.colors.dawn} 0%, ${t.colors.dawnEnd} 100%)`,
+          backgroundColor: t.colors.band,
         }}>
         <SegmentedControl
           options={MODES}
@@ -777,7 +772,7 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
           onChange={changeMode}
           disabled={busy}
           accessibilityLabel="Modus wählen"
-          onSky
+          onBand
         />
       </View>
 
@@ -801,31 +796,34 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
       />
 
       {panel ? (
-        <View
-          style={[
-            styles.bottom,
-            {
-              backgroundColor: t.colors.surface,
-              // Hell trägt der weiche Schatten die Kante, nachts eine Haarlinie.
-              borderColor: t.scheme === 'dark' ? t.colors.hairline : 'transparent',
-              borderTopLeftRadius: DOCK_RADIUS,
-              borderTopRightRadius: DOCK_RADIUS,
-              marginTop: -DOCK_RADIUS,
-              paddingHorizontal: t.space.lg,
-              paddingTop: t.space.lg,
-              paddingBottom: Math.max(insets.bottom, t.space.sm) + t.space.xs,
-              boxShadow: t.elevation.dock,
-            },
-          ]}>
-          <View style={styles.notice}>
-            <AudioNotice
-              message={ownAudio.error ?? wordAudio.error}
-              onDismiss={ownAudio.error ? ownAudio.clearError : wordAudio.clearError}
-            />
-          </View>
-          {panel}
-        </View>
+        <InkTheme>
+          <Dock bottomInset={insets.bottom}>
+            <View style={styles.notice}>
+              <AudioNotice
+                message={ownAudio.error ?? wordAudio.error}
+                onDismiss={ownAudio.error ? ownAudio.clearError : wordAudio.clearError}
+              />
+            </View>
+            {panel}
+          </Dock>
+        </InkTheme>
       ) : null}
+    </View>
+  );
+}
+
+/** Die Leiste unten: schwarze Tinte, auch bei heller Darstellung. */
+function Dock({ children, bottomInset }: { children: ReactNode; bottomInset: number }) {
+  const t = useTheme();
+  return (
+    <View
+      style={{
+        backgroundColor: t.colors.band,
+        paddingHorizontal: t.space.lg,
+        paddingTop: t.space.md,
+        paddingBottom: Math.max(bottomInset, t.space.sm) + t.space.xs,
+      }}>
+      {children}
     </View>
   );
 }
@@ -845,10 +843,6 @@ function verseRange(tokens: readonly ListViewToken[]): readonly [number, number]
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   grow: { flexGrow: 1 },
-  bottom: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: 0,
-  },
   /** Schwebt über dem Dock, ohne dessen Höhe zu ändern. */
   notice: {
     position: 'absolute',

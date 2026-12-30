@@ -78,10 +78,7 @@ export default function SettingsScreen() {
             />
           </View>
           <View
-            style={[
-              styles.preview,
-              { backgroundColor: t.colors.bg, borderRadius: t.radius.md, paddingHorizontal: t.space.sm },
-            ]}
+            style={styles.preview}
             accessibilityLabel="Vorschau: Al-Faatiha, Vers 2">
             <VerseText
               words={previewWords}
@@ -185,19 +182,7 @@ export default function SettingsScreen() {
         accessibilityRole="button"
         accessibilityLabel="Über die App"
         accessibilityHint="Zweck, Datenschutz, Quellen und Lizenzen"
-        style={({ pressed }) => [
-          styles.link,
-          {
-            backgroundColor: pressed ? t.colors.sunken : t.colors.surface,
-            borderColor: t.scheme === 'dark' ? t.colors.hairline : 'transparent',
-            borderRadius: t.radius.xl - 2,
-            paddingHorizontal: t.space.md + 2,
-            boxShadow: t.elevation.card,
-          },
-        ]}>
-        <View style={[styles.linkIcon, { backgroundColor: t.colors.accentSoft }]}>
-          <Icon name="info" size={22} color={t.colors.accent} />
-        </View>
+        style={({ pressed }) => [styles.link, { borderTopColor: t.colors.ink, opacity: pressed ? 0.6 : 1 }]}>
         <View style={styles.flex}>
           <Text style={[t.type.headline, { color: t.colors.ink }]}>Über die App</Text>
           <Text style={[t.type.subhead, { color: t.colors.inkMuted }]}>Datenschutz, Quellen und Lizenzen</Text>
@@ -220,7 +205,7 @@ function StepButton({
   onPress: () => void;
 }) {
   const t = useTheme();
-  const bar = { backgroundColor: t.colors.accent, borderRadius: 1.5 };
+  const bar = { backgroundColor: t.colors.ink };
   return (
     <Pressable
       onPress={onPress}
@@ -231,7 +216,8 @@ function StepButton({
       style={({ pressed }) => [
         styles.step,
         {
-          backgroundColor: t.colors.accentSoft,
+          borderColor: t.colors.ink,
+          borderRadius: t.radius.md,
           opacity: disabled ? 0.35 : pressed ? 0.7 : 1,
         },
       ]}>
@@ -256,7 +242,7 @@ const styles = StyleSheet.create({
   step: {
     width: 56,
     height: 56,
-    borderRadius: 28,
+    borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -279,19 +265,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 8,
   },
-  linkIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   link: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     minHeight: 72,
     paddingVertical: 10,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 2,
   },
 });

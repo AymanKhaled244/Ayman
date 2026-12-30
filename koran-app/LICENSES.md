@@ -13,7 +13,7 @@ Diese App nutzt Inhalte und Werkzeuge anderer. Danke an alle, die sie frei zur V
 ## Schriften
 
 - **Amiri Quran** (Koran-Text) von Khaled Hosny – <https://github.com/aliftype/amiri>
-- **Noto Kufi Arabic**, **Bricolage Grotesque**, **Figtree** (Oberfläche) – über Google Fonts, <https://fonts.google.com>
+- **Reem Kufi**, **Atkinson Hyperlegible Next** (Oberfläche) – über Google Fonts, <https://fonts.google.com>
 - **Lizenz:** alle SIL Open Font License 1.1 (OFL-1.1)
 - **Material Symbols** (Symbole auf Android) von Google – <https://github.com/google/material-design-icons>, Apache License 2.0
 

@@ -121,31 +121,35 @@ export function RecitePanel({
       const omitted = state.phase === 'recording' ? omittedHint(state.live) : null;
       const hint =
         omitted ??
-        (        status === 'recording'
+        (status === 'recording'
           ? session.liveStatus === 'paused'
-            ? 'Ich höre zu … die Fehler zeige ich dir nach dem Stopp.'
+            ? 'Lies einfach weiter. Die Fehler siehst du nach dem Stopp.'
             : recordingHint
           : status === 'transcribing'
             ? 'Ich höre mir deine Rezitation an.'
             : idleHint);
       return (
-        <View style={{ gap: t.space.xs }}>
-          <Text
-            style={[omitted ? t.type.headline : t.type.subhead, styles.hint, { color: omitted ? t.colors.missing : t.colors.inkMuted }]}
-            maxFontSizeMultiplier={1.5}
-            accessibilityLiveRegion="polite">
-            {hint}
-          </Text>
-          <View style={styles.row}>
-            <View style={styles.side}>{status === 'idle' ? left : null}</View>
-            <RecordButton
-              status={status}
-              level={session.level}
-              durationMs={session.durationMs}
-              onPress={status === 'recording' || status === 'starting' ? stop : start}
-            />
-            <View style={styles.side}>{status === 'idle' ? right : null}</View>
-          </View>
+        <View style={{ gap: t.space.sm }}>
+          <RecordButton
+            status={status}
+            level={session.level}
+            durationMs={session.durationMs}
+            onPress={status === 'recording' || status === 'starting' ? stop : start}
+            hint={
+              <Text
+                style={[omitted ? t.type.headline : t.type.subhead, { color: omitted ? t.colors.missing : t.colors.inkMuted }]}
+                maxFontSizeMultiplier={1.5}
+                accessibilityLiveRegion="polite">
+                {hint}
+              </Text>
+            }
+          />
+          {status === 'idle' && (left || right) ? (
+            <View style={[styles.row, { gap: t.space.xl }]}>
+              {left}
+              {right}
+            </View>
+          ) : null}
         </View>
       );
     }
@@ -153,17 +157,7 @@ export function RecitePanel({
 }
 
 const styles = StyleSheet.create({
-  hint: {
-    textAlign: 'center',
-  },
   row: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-  },
-  side: {
-    flex: 1,
-    alignItems: 'center',
-    paddingTop: 22,
   },
 });

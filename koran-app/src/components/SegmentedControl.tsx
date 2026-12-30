@@ -15,11 +15,11 @@ interface SegmentedControlProps<T extends string> {
   disabled?: boolean;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
-  /** Liegt über dem Morgenhimmel → halbtransparente Schiene mit Haarlinie. */
-  onSky?: boolean;
+  /** Liegt auf der Farbfläche im Kopf. */
+  onBand?: boolean;
 }
 
-/** Umschalter in Pillenform mit großen Feldern (48 pt); das gewählte Feld ist Smaragd gefüllt. */
+/** Umschalter mit großen Feldern (48 pt); das gewählte ist eine volle Fläche. */
 export function SegmentedControl<T extends string>({
   options,
   value,
@@ -27,9 +27,11 @@ export function SegmentedControl<T extends string>({
   disabled,
   accessibilityLabel,
   style,
-  onSky,
+  onBand,
 }: SegmentedControlProps<T>) {
   const t = useTheme();
+  const ink = onBand ? t.colors.onBand : t.colors.ink;
+  const paper = onBand ? t.colors.band : t.colors.bg;
   return (
     <View
       accessibilityRole="tablist"
@@ -37,9 +39,8 @@ export function SegmentedControl<T extends string>({
       style={[
         styles.track,
         {
-          backgroundColor: onSky ? t.colors.glass : t.colors.sunken,
-          borderColor: onSky ? t.colors.hairline : 'transparent',
-          borderRadius: t.radius.pill,
+          borderColor: ink,
+          borderRadius: t.radius.md,
           opacity: disabled ? 0.5 : 1,
         },
         style,
@@ -59,9 +60,7 @@ export function SegmentedControl<T extends string>({
             accessibilityState={{ selected, disabled: !!disabled }}
             style={({ pressed }) => [
               styles.segment,
-              { borderRadius: t.radius.pill },
-              selected && { backgroundColor: t.colors.accent },
-              pressed && !selected && { backgroundColor: t.colors.sunken },
+              { borderRadius: t.radius.sm, backgroundColor: selected ? ink : 'transparent', opacity: pressed && !selected ? 0.6 : 1 },
             ]}>
             <Text
               numberOfLines={1}
@@ -70,7 +69,7 @@ export function SegmentedControl<T extends string>({
               minimumFontScale={0.8}
               style={[
                 t.type.headline,
-                { color: selected ? t.colors.onAccent : t.colors.inkMuted },
+                { color: selected ? paper : ink },
               ]}>
               {opt.label}
             </Text>
@@ -84,15 +83,13 @@ export function SegmentedControl<T extends string>({
 const styles = StyleSheet.create({
   track: {
     flexDirection: 'row',
-    padding: 4,
-    gap: 2,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 2,
   },
   segment: {
-    flex: 1,
+    flexGrow: 1,
     minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
+    paddingHorizontal: 8,
   },
 });

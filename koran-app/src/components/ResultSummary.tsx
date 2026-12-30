@@ -6,6 +6,7 @@ import { headline, RESULT_CAVEAT, unheardText, type ResultSummaryData } from '@/
 import { useTheme } from '@/theme';
 import type { TimeSpan, WordStatus } from '@/types';
 import { Button } from './Button';
+import { WordDot } from './WordDot';
 import { MistakeLine, MoreLines, type MarkedPlace } from './MistakeLine';
 
 const MAX_LISTED = 8;
@@ -124,7 +125,7 @@ export function ResultSummary({
         )}
       </View>
 
-      {statuses && statuses.length > 0 && summary.correct > 0 ? <WordBar statuses={statuses} /> : null}
+      {statuses && statuses.length > 0 && summary.correct > 0 ? <WordDots statuses={statuses} /> : null}
 
       {/* Die Fehler zuerst: Auf kleinen Handys ist nur der obere Teil ohne Scrollen zu sehen. */}
       {showList ? (
@@ -147,7 +148,7 @@ export function ResultSummary({
           {unheardText(unheard)}
         </Text>
       ) : null}
-      {showList ? <Legend vowel={summary.mistakes.some((m) => m.kind === 'vowel')} unsure={unsure.length > 0} /> : null}
+      {showList ? <Legend statuses={statuses ?? []} /> : null}
       {(showList || unsure.length > 0) && (canCompare || onPlayWord) ? (
         <Text style={[t.type.footnote, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.4}>
           {canCompare ? '„Du“ spielt deine Aufnahme an dieser Stelle, „Richtig“ die richtige Aussprache.' : '„Richtig“ spielt die richtige Aussprache.'}
@@ -157,77 +158,35 @@ export function ResultSummary({
   );
 }
 
-/**
- * Wort-Balken: ein Strich je rezitiertem Wort, in Reihenfolge – zeigt auf einen Blick,
- * wo es gehakt hat. Bei sehr vielen Wörtern werden gleiche Nachbarn zu Abschnitten zusammengefasst.
- */
-export function WordBar({ statuses }: { statuses: readonly WordStatus[] }) {
-  const t = useTheme();
-  const color = (s: WordStatus) => (s === 'wrong' ? t.colors.wrong : s === 'vowel' ? t.colors.vowel : s === 'missing' ? t.colors.missing : t.colors.correct);
-  const shown = statuses.filter((s) => s !== 'pending' && s !== 'unsure');
+/** Ein Punkt je rezitiertem Wort, in Leserichtung (von rechts): zeigt auf einen Blick, wo es gehakt hat. */
+export function WordDots({ statuses }: { statuses: readonly WordStatus[] }) {
+  const shown = statuses.filter((s) => s !== 'pending');
   if (shown.length === 0) return null;
-  let segments: { status: WordStatus; count: number }[];
-  if (shown.length <= 36) {
-    segments = shown.map((status) => ({ status, count: 1 }));
-  } else {
-    segments = [];
-    for (const s of shown) {
-      const last = segments[segments.length - 1];
-      if (last && last.status === s) last.count++;
-      else segments.push({ status: s, count: 1 });
-    }
-  }
   return (
-    <View style={styles.bar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {segments.map((seg, i) => (
-        <View
-          key={i}
-          style={{
-            flexGrow: seg.count,
-            flexBasis: 0,
-            minWidth: 4,
-            height: 8,
-            borderRadius: 4,
-            backgroundColor: color(seg.status),
-          }}
-        />
+    <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {shown.map((s, i) => (
+        <WordDot key={i} kind={s} size={11} />
       ))}
     </View>
   );
 }
 
-/** Kleine Legende: Farbe + Linie, damit niemand sich auf Farbe allein verlassen muss. */
-export function Legend({ vowel = false, unsure = false }: { vowel?: boolean; unsure?: boolean }) {
+/** Was die Punkte bedeuten; nur die, die gerade vorkommen. */
+export function Legend({ statuses }: { statuses: readonly WordStatus[] }) {
   const t = useTheme();
-  const item = (label: string, color: string, decoration?: 'solid' | 'dotted' | 'dashed') => (
-    <View style={styles.legendItem}>
-      <View style={[styles.dot, { backgroundColor: color }]} />
-      <Text
-        style={[
-          t.type.footnote,
-          {
-            color,
-            fontFamily: t.fonts.semibold,
-            textDecorationLine: decoration ? 'underline' : 'none',
-            textDecorationStyle: decoration,
-            textDecorationColor: color,
-          },
-        ]}
-        maxFontSizeMultiplier={1.4}>
-        {label}
-      </Text>
-    </View>
+  const items = ([['correct', 'richtig'], ['wrong', 'falsch'], ['vowel', 'Aussprache prüfen'], ['missing', 'ausgelassen'], ['unsure', 'nicht sicher']] as const).filter(
+    ([kind]) => statuses.includes(kind),
   );
   return (
-    <View
-      style={[styles.legend, { gap: t.space.md }]}
-      accessible
-      accessibilityLabel="Legende: Grün heißt richtig, rot unterstrichen heißt falsch, blau gestrichelt heißt Aussprache prüfen, gepunktet unterstrichen heißt ausgelassen, grau gestrichelt heißt nicht sicher erkannt.">
-      {item('richtig', t.colors.correct)}
-      {item('falsch', t.colors.wrong, 'solid')}
-      {vowel ? item('Aussprache prüfen', t.colors.vowel, 'dashed') : null}
-      {item('ausgelassen', t.colors.missing, 'dotted')}
-      {unsure ? item('nicht sicher', t.colors.inkMuted, 'dashed') : null}
+    <View style={styles.legend} accessible accessibilityLabel={`Legende: ${items.map(([, label]) => label).join(', ')}`}>
+      {items.map(([kind, label]) => (
+        <View key={kind} style={styles.legendItem}>
+          <WordDot kind={kind} size={11} />
+          <Text style={[t.type.footnote, { color: t.colors.ink }]} maxFontSizeMultiplier={1.4}>
+            {label}
+          </Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -270,7 +229,7 @@ export function MemorizeSummary({
   const helped = helpedVerses.length > 0;
   const title =
     learned.length > 0
-      ? `${versesText(learned)} – Mashallah!`
+      ? `${versesText(learned)}, Mashallah!`
       : helped
       ? 'Richtig gelesen'
       : newlyRevealed > 0
@@ -325,26 +284,26 @@ const styles = StyleSheet.create({
     flexGrow: 0,
     flexShrink: 1,
   },
+  dots: {
+    flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
+    columnGap: 4,
+    rowGap: 7,
+  },
   legend: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    columnGap: 16,
+    rowGap: 6,
   },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  dot: {
-    width: 9,
-    height: 9,
-    borderRadius: 4.5,
-  },
-  bar: {
-    flexDirection: 'row',
-    gap: 3,
-  },
   buttons: {
     flexDirection: 'row',
+    gap: 20,
   },
   flex: { flex: 1 },
 });
