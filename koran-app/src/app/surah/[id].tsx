@@ -9,6 +9,7 @@ import {
   shouldFollowVerse,
   soundingWordFor,
   verseNeedsScroll,
+  longVerseScroll,
   verseOutOfView,
 } from '@/audio';
 import { useOwnAudio } from '@/audio/useOwnAudio';
@@ -323,6 +324,10 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
   // ----- Live-Rückmeldung (beide Rezitier-Modi) -----------------------------------
   /** Vers, zu dem zuletzt automatisch gescrollt wurde (nur bei Wechsel erneut scrollen). */
   const liveScrolledVerse = useRef<number | null>(null);
+  /** Höhe jeder gezeichneten Zeile und der Liste, um auch mitten in langen Versen mitzulaufen. */
+  const rowHeights = useRef(new Map<number, number>());
+  const listHeight = useRef(0);
+  const liveStep = useRef(0);
   const followLiveVerse = useCallback(
     (update: LiveFeedbackUpdate | null, from: number) => {
       if (!update) {
@@ -330,10 +335,19 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
         return;
       }
       const v = update.currentVerse;
-      if (v === null || v === liveScrolledVerse.current) return;
-      liveScrolledVerse.current = v;
-      // Erst ab dem zweiten Vers mitscrollen – der Startvers ist schon im Bild.
-      if (v > from) scrollToVerse(v, true, 0.25);
+      if (v === null) return;
+      if (v !== liveScrolledVerse.current) {
+        liveScrolledVerse.current = v;
+        liveStep.current = 0;
+        // Erst ab dem zweiten Vers mitscrollen – der Startvers ist schon im Bild.
+        if (v > from) scrollToVerse(v, true, 0.25);
+      }
+      const words = update.display.words.filter((w) => w.verse === v);
+      const read = words.findLastIndex((w) => w.status === 'correct') + 1;
+      const { step, offset } = longVerseScroll(read / Math.max(1, words.length), rowHeights.current.get(v) ?? 0, listHeight.current);
+      if (step <= liveStep.current) return;
+      liveStep.current = step;
+      listRef.current?.scrollToIndex({ index: v - 1, animated: true, viewPosition: 0, viewOffset: -offset });
     },
     [scrollToVerse],
   );
@@ -521,21 +535,23 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
             : hasSelection && v === startVerse
           : v === startVerse;
       return (
-        <VerseRow
-          verse={v}
-          words={words[v - 1]}
-          marks={marks}
-          selected={selected}
-          learned={isLearned(surah, v)}
-          fontSize={t.quran.fontSize}
-          lineHeight={t.quran.lineHeight}
-          tag={mode === 'read' ? undefined : 'Ab hier'}
-          onPress={onVersePress}
-          accessibilityHint={verseHint}
-          activeWords={mode === 'read' ? activeWordsFor(highlight, v) : null}
-          soundingWord={soundingWordFor(playingKey, v)}
-          onWordPress={wordsTappable ? onWordPress : undefined}
-        />
+        <View onLayout={(e) => rowHeights.current.set(v, e.nativeEvent.layout.height)}>
+          <VerseRow
+            verse={v}
+            words={words[v - 1]}
+            marks={marks}
+            selected={selected}
+            learned={isLearned(surah, v)}
+            fontSize={t.quran.fontSize}
+            lineHeight={t.quran.lineHeight}
+            tag={mode === 'read' ? undefined : 'Ab hier'}
+            onPress={onVersePress}
+            accessibilityHint={verseHint}
+            activeWords={mode === 'read' ? activeWordsFor(highlight, v) : null}
+            soundingWord={soundingWordFor(playingKey, v)}
+            onWordPress={wordsTappable ? onWordPress : undefined}
+          />
+        </View>
       );
     },
     [
@@ -770,6 +786,7 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
         data={verseNumbers}
         keyExtractor={String}
         renderItem={renderItem}
+        onLayout={(e) => (listHeight.current = e.nativeEvent.layout.height)}
         ListHeaderComponent={header}
         ListFooterComponent={footer}
         onScrollToIndexFailed={onScrollToIndexFailed}

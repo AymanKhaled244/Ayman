@@ -52,6 +52,7 @@ export {
   shouldFollowVerse,
   soundingWordFor,
   verseNeedsScroll,
+  longVerseScroll,
   verseOutOfView,
   wordAudioKey,
   type WordRangeTuple,

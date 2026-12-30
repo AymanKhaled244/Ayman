@@ -6,6 +6,7 @@ import {
   shouldFollowVerse,
   soundingWordFor,
   verseNeedsScroll,
+  longVerseScroll,
   verseOutOfView,
   wordAudioKey,
 } from '../verseHighlight';
@@ -110,5 +111,27 @@ describe('verseOutOfView', () => {
     expect(verseOutOfView(7, [2, 6])).toBe(true);
     expect(verseOutOfView(1, [2, 6])).toBe(true);
     expect(verseOutOfView(1, null)).toBe(true);
+  });
+});
+
+describe('longVerseScroll (langer Vers, mitlaufen beim Rezitieren)', () => {
+  it('kurze Verse und unbekannte Höhen bleiben stehen', () => {
+    expect(longVerseScroll(1, 200, 600)).toEqual({ step: 0, offset: 0 });
+    expect(longVerseScroll(0.5, 2000, 0)).toEqual({ step: 0, offset: 0 });
+  });
+
+  it('das gelesene Wort bleibt immer in der oberen Hälfte der Liste', () => {
+    let shown = { step: 0, offset: 0 };
+    let moves = 0;
+    for (let read = 0; read <= 1; read += 0.01) {
+      const next = longVerseScroll(read, 2000, 600);
+      if (next.step > shown.step) {
+        shown = next;
+        moves++;
+      }
+      expect(read * 2000 - shown.offset).toBeGreaterThanOrEqual(0);
+      expect(read * 2000 - shown.offset).toBeLessThan(300);
+    }
+    expect(moves).toBeGreaterThan(5);
   });
 });

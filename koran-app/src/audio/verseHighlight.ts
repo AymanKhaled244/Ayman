@@ -66,3 +66,15 @@ export function verseOutOfView(verse: number, visible: readonly [number, number]
   if (!visible) return true;
   return verse < visible[0] || verse > visible[1];
 }
+
+/**
+ * Mitlaufen in einem langen Vers: Ist er höher als die halbe Liste, rückt er schrittweise nach oben, während man liest.
+ * `read` = Anteil der gelesenen Wörter. `step` zählt die Schritte (0 = noch nicht scrollen), `offset` = so weit soll der
+ * Anfang des Verses über dem oberen Rand der Liste liegen.
+ */
+export function longVerseScroll(read: number, rowHeight: number, listHeight: number): { step: number; offset: number } {
+  if (listHeight <= 0 || rowHeight <= listHeight / 2) return { step: 0, offset: 0 };
+  const line = read * rowHeight;
+  const step = Math.max(0, Math.floor((line - listHeight * 0.25) / (listHeight * 0.2)));
+  return { step, offset: step === 0 ? 0 : line - listHeight * 0.25 };
+}

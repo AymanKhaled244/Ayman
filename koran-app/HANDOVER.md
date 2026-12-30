@@ -60,7 +60,7 @@ Eine App zum Koran-Lernen: Man rezitiert, die App hört zu und zeigt Wort für W
 - Whisper („Genau“/„Schnell“) ist seit 22.12.2026 entfernt; alter Stand: Commit `617c429`.
 - Audio-Quellen und Pflicht-Nennung: `docs/audio-sources.md`. Zeitdaten höchstens 7 Tage speichern und nie ins Repo legen.
 
-**Prüfen** (in `koran-app/`): `npm install`, `npx tsc --noEmit -p .`, `npx jest --testTimeout=20000` (496 Tests), `npx eslint src modules tools` (0 Fehler; alte Ordner `tools/test-space/wasm` und `tools/model/work` ausnehmen, falls vorhanden), `npx expo-doctor`.
+**Prüfen** (in `koran-app/`): `npm install`, `npx tsc --noEmit -p .`, `npx jest --testTimeout=20000` (511 Tests), `npx eslint src modules tools` (0 Fehler; alte Ordner `tools/test-space/wasm` und `tools/model/work` ausnehmen, falls vorhanden), `npx expo-doctor`.
 
 **Zugänge und Stolpersteine:**
 - Hugging Face und Expo sind über die Umgebung „Ayman“ angemeldet; der Schlüssel wird unterwegs eingesetzt. Programme brauchen nur einen Platzhalter, z. B. `EXPO_TOKEN=proxy-injected`. Echte Schlüssel nie in Chat oder Repo (**das Repo ist öffentlich**).
@@ -129,6 +129,10 @@ In der Ausgabe steht `https://c-….on.expo.app`. Ayman bekommt denselben Link m
 - An-Nasr 21:59: fī (V. 2) und innahū (V. 3) wirklich ausgelassen und gefunden. jēʾa (Imala, Khalaf ʿan Hamza) statt jāʾa nicht gefunden: Lange Vokale wurden nur auf „zu kurz“ geprüft, 4-fache Dehnungen gar nicht. Neu in `ears.ts`: `other` (anderer langer Vokal, auch Imala). Zählt nur, wenn alle drei Aussprache-Modelle zustimmen. Online seit 373fee1, jēʾa wird in der Testaufnahme gefunden. Im Training (`corrupt`) fehlte dieser Fehler auch, ist ergänzt.
 - Quraisch 22:04: ausgelassenes min (V. 4) und fehlendes m in īlāfihim (V. 2) gefunden; li-īlāfi (V. 1) blau „li-ilāfi“, laut Ayman richtig gelesen.
 - „Du“ blieb am iPhone nach weiteren Aufnahmen stumm oder fehlte: vermutlich der alte Ton-Ausgang; jetzt nach jeder Aufnahme ein frischer. Am iPhone noch nicht bestätigt.
+
+**Rückmeldung 30.12.** (erstes echtes Android-Handy mit Browser, Al-Fatiha 29 von 29 richtig; Aufnahmen Fatiha und Ikhlas eines Testers per WhatsApp: 29/29 und 15/15, kein Fehlalarm):
+- „Aufnahme verschicken“ tat nichts: Fehler beim Teilen wurden verschluckt. Jetzt WAV auf Android, sonst Download mit Hinweis (a019552). Auf dem Gerät noch nicht bestätigt.
+- Seite lief beim Rezitieren nicht mit: scrollte nur beim Verswechsel, und nach zwei langsamen Schritten war Live bis zum Neuladen aus. Jetzt läuft sie mit dem gelesenen Wort mit (4e89fdd). In der App ebenso (`longVerseScroll`), dort noch nie auf einem Gerät gesehen.
 
 **yulid / yūlid in 112:3** (Aymans Aufnahme, 29.12.): yūlid blieb grün, obwohl das Modell es im ganzen Vers hingeschrieben hatte; gezählt wurde nur das einzeln gehörte, undeutliche Wort. Neue Regel in `soundLook.ts` (`WHOLE_SURE`): Steht der falsche Laut schon im ganzen Vers klar da, genügt es, dass das einzelne Wort nicht klar dagegen spricht. Unabhängige Kontrolle: 0 zusätzliche Hinweise in 896 richtigen Laien-Wörtern (höchster Wert dort 4,9, Grenze 6), eingebaute Fehler bei 8 Profis 44 statt 40 von 48. Ein falscher Hinweis auf dem Nachbarwort eines echten Fehlers. Die Aufnahme, an der die Regel entstand, ist kein unabhängiger Beleg; es fehlen weitere echte Fehler von Laien.
 Dazu behoben: Sehr kurze Aufnahmen, in denen jedes Wort nur einen Vokal-Hinweis hatte, endeten mit „nichts verstanden“.

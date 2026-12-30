@@ -16,7 +16,7 @@
   - Risiko: Schnittstelle für Mitlese-Zeiten ist „veraltet“ – fällt sie weg, laufen Audio + Wort antippen weiter, nur das Aufleuchten nicht
 - ✅ Sprachmodell nicht im iCloud-Backup (Apple-Regel 2.23)
 - ✅ Neue Erkennung in App und Testseite: bei Laien-Stimmen 1 % statt 12 % der richtigen Wörter zu Unrecht rot, 104 von 113 absichtlichen Fehlern erkannt – Details `tools/model/acoustic-test/README.md`
-- ✅ Testseite öffentlich, ohne Anmeldung: https://koranapp-koran-test.static.hf.space (am iPhone und auf Android-Handys von ersten Testern benutzt) Stand 30.12. nachts: Commit 87563c5 mit vier Modellen (352 MB), Wörter färben sich schon beim Rezitieren (am iPhone ungetestet), Ton sauber umgewandelt, Aufnahme-Anfang im Zweifel zweimal gehört
+- ✅ Testseite öffentlich, ohne Anmeldung: https://koranapp-koran-test.static.hf.space (am iPhone und auf Android-Handys von ersten Testern benutzt) Stand 30.12. abends: Commit 4e89fdd mit vier Modellen (352 MB), Wörter färben sich schon beim Rezitieren (am iPhone ungetestet), Ton sauber umgewandelt, Aufnahme-Anfang im Zweifel zweimal gehört
 - ✅ Android-App (APK, 102 MB, kostenlos ohne Store) gebaut; eine frühere Fassung lief im simulierten Handy ohne Absturz, die neueste wurde nur gebaut; **auf einem echten Handy noch nie gelaufen**. Anleitung: `docs/android-bauen.md`
 - ✅ Unabhängige Kontrolle der Erkennung abgeschlossen: kein schwerer Fehler offen, kleinere Punkte in `HANDOVER.md`
 - ✅ Kleine Fehler im Wort: falsche Konsonanten, Vorsilben und Endungen werden rot, falsche Kurzvokale „Aussprache prüfen“; الٓمٓ usw. nie mehr falsch; ausgelassener Vers als eine Zeile
@@ -34,7 +34,7 @@
 - ✅ Viertes Modell (kleines Muaalem, zusammen 352 MB) online seit 29.12. abends: an 807 sauber getrennten Aufnahmen weniger Fehlalarme bei fachlich geprüften Lernenden (36 statt 53 von 1.226), falsche lange Vokale 60 statt 34 von 82 gefunden, sonst etwa gleichauf. Zahlen: `tools/model/ears/README.md`
 - ✅ Fahrplan bis zum Store, Entwürfe für Datenschutz, Impressum und Store-Texte: `docs/veroeffentlichung/` (keine Rechtsberatung). Pflicht-Hinweis zur KI kommt beim ersten Start; Testseite fragt keine Google-Server mehr
 - ⚠️ quran.com-Aufnahmen dürfen seit 28.12. ausdrücklich nicht zum Messen oder Trainieren von KI benutzt werden (nur Abspielen); alter Test gesperrt. Training nutzt everyayah.com, dort fehlt eine Lizenz: kein damit trainiertes Modell wird veröffentlicht
-- ✅ 496 automatische Tests grün, darunter Aymans Aufnahmen (ohne Ton)
+- ✅ 511 automatische Tests grün, darunter Aymans Aufnahmen (ohne Ton)
 - 📄 Für einen neuen Chat: `HANDOVER.md`
 
 ## Entscheidungen von Ayman
