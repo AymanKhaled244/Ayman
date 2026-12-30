@@ -63,7 +63,7 @@ const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 40 };
 /** Mitlesen: jeder Vers, von dem etwas zu sehen ist (auch sehr lange Verse wie 2:282). */
 const FOLLOW_VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 1 };
 
-/** So lange nach der letzten Messung rückt die Liste nach einem Moduswechsel noch nach. */
+/** So lange nach der letzten Messung rückt die Liste noch nach. */
 const SETTLE_MS = 1200;
 
 export default function SurahScreen() {
@@ -157,8 +157,11 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
   const listRef = useRef<FlatList<number>>(null);
   const scrollRetries = useRef(0);
 
+  /** Vers, den die Liste gerade im Bild hält (`settleOn`); `null` = nichts zu halten. */
+  const settling = useRef<{ verse: number; until: number; ticking: boolean } | null>(null);
   const scrollToVerse = useCallback(
     (v: number, animated = true, viewPosition = 0.1) => {
+      settling.current = null;
       const index = v - 1;
       if (index < 0 || index >= verseCount) return;
       scrollRetries.current = 0;
@@ -175,37 +178,40 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
   }, []);
 
   /**
-   * Nach einem Moduswechsel haben die Zeilen eine andere Höhe. Solange sie noch gemessen werden, rückt die Liste nach,
-   * damit der Startvers im Bild bleibt. Eigenes Scrollen, Antippen oder eine Aufnahme beendet das.
+   * Beim Öffnen und nach einem Moduswechsel sind die Zeilenhöhen noch unbekannt oder veraltet, ein einzelner Sprung landet
+   * daneben. Deshalb rückt die Liste nach jeder Messung nach, auch wenn ein langsames Handy dafür Sekunden braucht.
+   * Eigenes Scrollen, Antippen, Abspielen, eine Aufnahme oder ein anderer Sprung beendet das.
    */
-  const settling = useRef<{ until: number } | null>(null);
+  const keepInView = useCallback(() => {
+    const run = settling.current;
+    if (!run) return;
+    run.until = Date.now() + SETTLE_MS;
+    if (run.ticking) return;
+    run.ticking = true;
+    const tick = () => {
+      if (settling.current !== run) return;
+      scrollRetries.current = 0;
+      listRef.current?.scrollToIndex({ index: run.verse - 1, animated: false, viewPosition: 0.1 });
+      if (Date.now() < run.until) setTimeout(tick, 120);
+      else run.ticking = false;
+    };
+    requestAnimationFrame(tick);
+  }, []);
+  const stopSettling = useCallback(() => {
+    settling.current = null;
+  }, []);
   const settleOn = useCallback(
     (verse: number) => {
-      const run = { until: Date.now() + SETTLE_MS };
-      settling.current = run;
-      const tick = () => {
-        if (settling.current !== run) return;
-        scrollToVerse(verse, false);
-        if (Date.now() < run.until) setTimeout(tick, 120);
-        else settling.current = null;
-      };
-      requestAnimationFrame(tick);
+      settling.current = { verse, until: 0, ticking: false };
+      keepInView();
     },
-    [scrollToVerse],
+    [keepInView],
   );
-  const onContentSizeChange = useCallback(() => {
-    if (settling.current) settling.current.until = Date.now() + SETTLE_MS;
-  }, []);
-  useEffect(
-    () => () => {
-      settling.current = null;
-    },
-    [],
-  );
+  useEffect(() => stopSettling, [stopSettling]);
 
   useEffect(() => {
-    if (busy) settling.current = null;
-  }, [busy]);
+    if (busy || recitationActive) settling.current = null;
+  }, [busy, recitationActive]);
 
   // Von „Weiterlesen“ kommend: einmalig zum Vers springen.
   const initialVerse = useRef(verseParam);
@@ -288,7 +294,6 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
   const pressHandler = useRef<(v: number) => void>(() => {});
   function handleVersePress(v: number) {
     if (busy) return;
-    settling.current = null;
     const count = wordCounts[v - 1] ?? 0;
     if (mode === 'memorize' && selfCheckActive && v >= startVerse) {
       // Selbst prüfen: verdeckten Vers zum Nachsehen aufdecken.
@@ -334,7 +339,6 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
     userScrolled.current = true;
     tappedAfterScroll.current = false;
     lastManualScroll.current = Date.now();
-    settling.current = null;
   }, []);
 
   // ----- Mitlesen: zum rezitierten Vers scrollen (nicht, wenn gerade selbst gescrollt) ----
@@ -384,6 +388,7 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
       const { step, offset } = longVerseScroll(read / Math.max(1, words.length), rowHeights.current.get(v) ?? 0, listHeight.current);
       if (step <= liveStep.current) return;
       liveStep.current = step;
+      settling.current = null;
       listRef.current?.scrollToIndex({ index: v - 1, animated: true, viewPosition: 0, viewOffset: -offset });
     },
     [scrollToVerse],
@@ -824,7 +829,8 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
         ListHeaderComponent={header}
         ListFooterComponent={footer}
         onScrollToIndexFailed={onScrollToIndexFailed}
-        onContentSizeChange={onContentSizeChange}
+        onContentSizeChange={keepInView}
+        onTouchStart={stopSettling}
         viewabilityConfigCallbackPairs={viewabilityPairs}
         onScrollBeginDrag={onScrollBeginDrag}
         initialNumToRender={6}
