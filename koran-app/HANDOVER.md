@@ -130,7 +130,7 @@ In der Ausgabe steht `https://c-….on.expo.app`. Ayman bekommt denselben Link m
 - Quraisch 22:04: ausgelassenes min (V. 4) und fehlendes m in īlāfihim (V. 2) gefunden; li-īlāfi (V. 1) blau „li-ilāfi“, laut Ayman richtig gelesen.
 - „Du“ blieb am iPhone nach weiteren Aufnahmen stumm oder fehlte: vermutlich der alte Ton-Ausgang; jetzt nach jeder Aufnahme ein frischer. Am iPhone noch nicht bestätigt.
 
-**Rückmeldung 30.12.** (erstes echtes Android-Handy mit Browser, Al-Fatiha 29 von 29 richtig; Aufnahmen Fatiha und Ikhlas eines Testers per WhatsApp: 29/29 und 15/15, kein Fehlalarm):
+**Rückmeldung 30.12.** (erstes echtes Android-Handy mit Browser, Al-Fatiha 29 von 29 richtig; Aufnahmen Fatiha und Ikhlas eines Testers per WhatsApp: 29/29 und 15/15, kein Fehlalarm; eine weitere Fatiha 17:41, laut Ayman richtig: 29/29, aber Muaalem und Tajweed-v2 hören dort d/t statt ḍ in 7:7 und 7:8 und s statt ṣ in 6:1, Tilawa nicht, ungeklärt):
 - „Aufnahme verschicken“ tat nichts: Fehler beim Teilen wurden verschluckt. Jetzt WAV auf Android, sonst Download mit Hinweis (a019552). Auf dem Gerät noch nicht bestätigt.
 - Seite lief beim Rezitieren nicht mit: scrollte nur beim Verswechsel, und nach zwei langsamen Schritten war Live bis zum Neuladen aus. Jetzt läuft sie mit dem gelesenen Wort mit (4e89fdd). In der App ebenso (`longVerseScroll`), dort noch nie auf einem Gerät gesehen.
 
