@@ -52,24 +52,62 @@
     }
   }
 
-  const fileOf = (entry) => {
-    const ext = entry.type.includes('mp4') ? 'm4a' : entry.type.includes('ogg') ? 'ogg' : 'webm';
-    const day = new Date(entry.id).toISOString().slice(0, 16).replace(/[:T]/g, '-');
-    return new File([entry.data], `rezitation-sure${entry.surah}-${day}.${ext}`, { type: entry.type });
-  };
+  /** 16 kHz, mono, Int16 als WAV: Das öffnet jede App. */
+  function wavOf(samples) {
+    const head = new DataView(new ArrayBuffer(44));
+    const text = (at, s) => [...s].forEach((c, i) => head.setUint8(at + i, c.charCodeAt(0)));
+    const rate = window.KoranLogic.PCM_SAMPLE_RATE;
+    text(0, 'RIFF');
+    head.setUint32(4, 36 + samples.byteLength, true);
+    text(8, 'WAVEfmt ');
+    head.setUint32(16, 16, true);
+    head.setUint16(20, 1, true);
+    head.setUint16(22, 1, true);
+    head.setUint32(24, rate, true);
+    head.setUint32(28, rate * 2, true);
+    head.setUint16(32, 2, true);
+    head.setUint16(34, 16, true);
+    text(36, 'data');
+    head.setUint32(40, samples.byteLength, true);
+    return [head, samples];
+  }
 
-  /** Am iPhone das Teilen-Menü („In Dateien sichern“), sonst ein normaler Download. */
-  async function exportFile(entry) {
-    const file = fileOf(entry);
-    if (navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file] }).catch(() => {});
+  /**
+   * Das iPhone nimmt AAC auf, das versteht jede App. Android nimmt meist Opus auf, damit kommt z. B. WhatsApp nicht immer
+   * zurecht: Dort wird es WAV. `samples` nur, wenn schon umgewandelt.
+   */
+  async function fileOf({ id, surah, type, data, samples }) {
+    const name = `rezitation-sure${surah}-${new Date(id).toISOString().slice(0, 16).replace(/[:T]/g, '-')}`;
+    if (type.includes('mp4a')) return new File([data], `${name}.m4a`, { type: 'audio/mp4' });
+    return new File(wavOf(samples ?? (await samplesOf({ id, type, data }))), `${name}.wav`, { type: 'audio/wav' });
+  }
+
+  /** Das Teilen-Menü; geht es nicht auf, landet die Datei in den Downloads. `say` sagt, was passiert ist. */
+  async function exportFile(entry, say) {
+    let file;
+    try {
+      file = await fileOf(entry);
+    } catch {
+      say('Die Aufnahme ließ sich nicht umwandeln.');
       return;
+    }
+    say('');
+    if (navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] });
+        return;
+      } catch (e) {
+        if (e?.name === 'AbortError') return; // selbst abgebrochen
+      }
     }
     const link = document.createElement('a');
     link.href = URL.createObjectURL(file);
     link.download = file.name;
+    document.body.append(link);
     link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    say(`Die Aufnahme liegt jetzt in deinen Downloads: ${file.name}. In WhatsApp: Büroklammer → Dokument → diese Datei.`);
   }
 
   const node = (tag, props, ...children) => {
@@ -141,7 +179,7 @@
           node(
             'div',
             { className: 'keep-buttons' },
-            node('button', { type: 'button', className: 'small-btn', textContent: 'Sichern', onclick: () => exportFile(entry) }),
+            node('button', { type: 'button', className: 'small-btn', textContent: 'Sichern', onclick: () => exportFile(entry, message) }),
             node('button', { type: 'button', className: 'small-btn', textContent: 'Löschen', onclick: remove }),
           ),
         ),
@@ -168,6 +206,6 @@
     render();
   }
 
-  window.KoranRecordings = { save, share: (blob, surah) => exportFile({ id: Date.now(), surah, type: blob.type, data: blob }) };
+  window.KoranRecordings = { save, share: ({ blob, surah, samples }, say) => exportFile({ id: Date.now(), surah, type: blob.type, data: blob, samples }, say) };
   init();
 })();

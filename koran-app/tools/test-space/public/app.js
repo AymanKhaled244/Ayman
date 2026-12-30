@@ -570,7 +570,8 @@ function renderResult(job) {
   } else {
     buttons.append(button(`Weiter ab Vers ${next}`, 'forward', () => goto(next)), button(`Nochmal ab Vers ${job.verse}`, 'retry', again, true));
   }
-  if (job.blob) buttons.append(button('Aufnahme verschicken', 'share', () => window.KoranRecordings.share(job.blob, job.surah), true));
+  const sendNote = el('p', { class: 'r-note', 'aria-live': 'polite' });
+  if (job.blob) buttons.append(button('Aufnahme verschicken', 'share', () => window.KoranRecordings.share(job, (text) => (sendNote.textContent = text)), true), sendNote);
   dock.append(el('p', { class: 'r-note', text: L.RESULT_CAVEAT }), buttons);
   setControlsDisabled(false);
   dock.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
