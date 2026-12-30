@@ -23,12 +23,17 @@ describe('recognizeRecitation', () => {
     const parts = recording.parts.length;
     const looks = Object.keys(recording.looks).length;
     expect(seen.slice(0, parts)).toEqual(recording.parts.map((_, i) => ({ step: 'listen', part: i + 1, parts })));
-    expect(seen.slice(parts)).toEqual(
+    const once = looks + recording.chains.length;
+    expect(seen.slice(parts, parts + once)).toEqual(
       Object.keys(recording.looks).map((key, i) => {
         const [from, to] = key.split('-').map(Number);
         return expect.objectContaining({ step: 'recheck', look: i + 1, from, to });
       }).concat(recording.chains.map((_, i) => ({ step: 'recheck', look: looks + i + 1 }))),
     );
+    // Alif-Lam-Mim am Anfang ist „nicht sicher“: Dann folgt der zweite Versuch, gezählt wird weiter.
+    const rest = seen.slice(parts + once);
+    expect(rest.length).toBeGreaterThan(0);
+    expect(rest).toEqual(rest.map((_, i) => ({ step: 'recheck', look: once + i + 1 })));
   });
 
   it('liefert zu jedem gesagten Wort die Stelle in der ganzen Aufnahme, trotz Pausen und Stücken', async () => {
@@ -59,13 +64,47 @@ describe('recognizeRecitation', () => {
     expect(await recognizeRecitation({ ...at, samples: new Int16Array(msToSamples(5000)).fill(250) })).toEqual({ kind: 'nothing', reason: 'quiet' });
   });
 
-  it('vor dem Anfang steht Stille, die Zeiten verschiebt sie nicht', async () => {
-    const { samples, letters } = play(RECORDINGS.ikhlas);
-    const asked: Int16Array[] = [];
-    const outcome = await recognizeRecitation({ samples, surah: 112, startVerse: 1, letters: (pcm) => (asked.push(pcm), letters(pcm)) });
-    expect(asked[0].subarray(0, START_LEAD_FRAMES * SAMPLES_PER_FRAME).every((v) => v === 0)).toBe(true);
-    if (outcome.kind !== 'result') throw new Error(outcome.kind);
-    expect(outcome.result.spans[0]?.from).toBeLessThan(START_LEAD_FRAMES);
+  describe('zweiter Versuch mit Stille vor dem Anfang', () => {
+    const lead = START_LEAD_FRAMES * SAMPLES_PER_FRAME;
+    const text = getRefWords(110, 1, 1).flatMap(({ display }) => [...modelOutputs(display).flatMap((v) => [v, v, CTC_BLANK, CTC_BLANK]), 0, CTC_BLANK]);
+    const samples = new Int16Array(text.length * SAMPLES_PER_FRAME);
+    for (let t = 0; t < text.length; t++) samples.fill(LEVEL + t, t * SAMPLES_PER_FRAME, (t + 1) * SAMPLES_PER_FRAME);
+    /** Versteht die ersten `lost` Rahmen nicht: `now` ohne, `later` mit Stille davor. */
+    const recite = async (now: number, later: number) => {
+      let tries = 0;
+      const letters: Letters = async (pcm) => {
+        const quiet = pcm.length > lead && pcm.subarray(0, lead).every((v) => v === 0);
+        if (quiet) tries++;
+        const frames = pcm.length / SAMPLES_PER_FRAME;
+        const logProbs = new Float32Array(frames * CTC_VOCAB_SIZE).fill(Math.log(1e-5));
+        for (let k = 0; k < frames; k++) {
+          const t = pcm[k * SAMPLES_PER_FRAME] - LEVEL;
+          logProbs[k * CTC_VOCAB_SIZE + (t < (quiet ? later : now) ? (t >= 0 && t % 4 < 2 ? STRAY : CTC_BLANK) : (text[t] ?? CTC_BLANK))] = 0;
+        }
+        return { frames, logProbs };
+      };
+      const outcome = await recognizeRecitation({ samples, surah: 110, startVerse: 1, letters });
+      if (outcome.kind !== 'result') throw new Error(outcome.kind);
+      const said = outcome.result.words.filter((w) => w.verse === 1);
+      return { tries, wrong: said.filter((w) => w.status !== 'correct').length, start: outcome.result.spans[0]?.from };
+    };
+
+    it('Anfang gleich verstanden: kein zweiter Versuch', async () => {
+      expect(await recite(0, 0)).toEqual({ tries: 0, wrong: 0, start: expect.any(Number) });
+    });
+
+    it('Anfang nur mit Stille davor verstanden: Der zweite Versuch zählt, die Stellen verschieben sich nicht', async () => {
+      const { tries, wrong, start } = await recite(40, 0);
+      expect(tries).toBeGreaterThan(0);
+      expect(wrong).toBe(0);
+      expect(start).toBeLessThan(5);
+    });
+
+    it('hilft die Stille nicht, bleibt der erste Versuch', async () => {
+      const first = await recite(40, 40);
+      expect(first.wrong).toBeGreaterThan(0);
+      expect((await recite(40, 90)).wrong).toBe(first.wrong);
+    });
   });
 
   it('nichts gehört oder falsche Sure: „nichts verstanden“', async () => {

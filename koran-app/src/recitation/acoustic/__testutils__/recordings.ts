@@ -46,10 +46,11 @@ const CHAIN_LEAD = 3200;
 export const frameNumber = (samples: Int16Array, at: number): number => samples[at] - samples[at + 2] + 200 * (samples[at + 1] - samples[at + 2]);
 
 /** Ein nachgestelltes Modell, das die Stille vor dem Aufnahme-Anfang (`START_LEAD_FRAMES`) als nichts hört. */
-export function afterLead(letters: Letters): Letters {
+export function afterLead(letters: Letters, onLead?: () => void): Letters {
   const lead = START_LEAD_FRAMES * SAMPLES_PER_FRAME;
   return async (pcm) => {
     if (pcm.length <= lead || pcm.subarray(0, lead).some((v) => v !== 0)) return letters(pcm);
+    onLead?.();
     const { frames, logProbs } = await letters(pcm.subarray(lead));
     const out = new Float32Array((START_LEAD_FRAMES + frames) * CTC_VOCAB_SIZE).fill(-20);
     for (let t = 0; t < START_LEAD_FRAMES; t++) out[t * CTC_VOCAB_SIZE + CTC_BLANK] = 0;
@@ -84,7 +85,7 @@ export function play(recording: Recording): { samples: Int16Array; letters: Lett
     at += part.samples + pause;
     heardBefore += part.samples;
   }
-  const chains = recording.chains.values();
+  let chains = recording.chains.values();
   const letters: Letters = async (pcm) => {
     if (pcm.subarray(0, CHAIN_LEAD).every((x) => x === 0)) {
       const chain = chains.next().value;
@@ -107,5 +108,6 @@ export function play(recording: Recording): { samples: Int16Array; letters: Lett
     if (heard === undefined) throw new Error(`Ausschnitt ${from}-${from + pcm.length} fehlt: mit record-fixture.mjs neu aufnehmen`);
     return readFrames(heard);
   };
-  return { samples, letters: afterLead(letters) };
+  // Der zweite Versuch (Stille vor dem Anfang) fragt alles noch einmal.
+  return { samples, letters: afterLead(letters, () => (chains = recording.chains.values())) };
 }

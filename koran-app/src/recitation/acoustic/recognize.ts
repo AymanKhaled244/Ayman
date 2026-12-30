@@ -26,12 +26,13 @@ export const MIN_AUDIO_MS = 600;
 /** Buchstaben-Modell: bekommt Ton ohne Stille (16 kHz, mono), liefert [frames * 63] log-Wahrscheinlichkeiten. */
 export type Letters = (pcm: Int16Array) => Promise<{ frames: number; logProbs: Float32Array }>;
 
-/** So viel Stille (1,2 s) kommt vor den Anfang einer Aufnahme. */
+/** So viel Stille (1,2 s) kommt beim zweiten Versuch vor den Anfang einer Aufnahme. */
 export const START_LEAD_FRAMES = 30;
 
 /**
- * Geht es sofort los, schreibt das Buchstaben-Modell oft aus Gewohnheit „bismi llāhi“ über die ersten Wörter, egal was gesagt wird. Mit
- * Stille davor passiert das viel seltener (110:1, achtmal leicht verschoben: 4 statt 23 Fehlalarme). Diese Rahmen fallen danach weg.
+ * Geht es sofort los, schreibt das Buchstaben-Modell manchmal aus Gewohnheit „bismi llāhi“ über die ersten Wörter, egal was gesagt
+ * wird. Mit Stille davor passiert das selten. Kurze Aufnahmen hört es so aber schlechter, deshalb nur als zweiter Versuch
+ * (`startsBadly`, `isBetter`). Diese Rahmen fallen danach weg.
  */
 function withLead(letters: Letters): Letters {
   return async (pcm) => {
@@ -79,16 +80,56 @@ export type RecognizeOutcome =
 
 class Cancelled extends Error {}
 
+/** Stimmt unter so vielen ersten Wörtern eines nicht, wird der Anfang nochmal gehört. */
+const START_WORDS = 5;
+const DOUBTFUL = new Set(['wrong', 'missing', 'unsure']);
+
+function doubtful(outcome: RecognizeOutcome, among = Infinity): number {
+  if (outcome.kind !== 'result') return Infinity;
+  return outcome.result.words.filter((w) => w.status !== 'pending').slice(0, among).filter((w) => DOUBTFUL.has(w.status)).length;
+}
+
+const correctWords = (outcome: RecognizeOutcome): number => (outcome.kind === 'result' ? outcome.result.words.filter((w) => w.status === 'correct').length : 0);
+
+const startsBadly = (outcome: RecognizeOutcome): boolean => (outcome.kind === 'nothing' ? outcome.reason === 'noMatch' : doubtful(outcome, START_WORDS) > 0);
+
+/** Der zweite Versuch zählt nur, wenn er weniger beanstandet und kein richtiges Wort verliert. */
+const isBetter = (second: RecognizeOutcome, first: RecognizeOutcome): boolean =>
+  second.kind === 'result' && doubtful(second) < doubtful(first) && correctWords(second) >= correctWords(first);
+
+/** Beide Versuche geben den Aussprache-Modellen denselben Ton: einmal anhören genügt. */
+function listenOnce(ears: Ears): Ears {
+  const once = (ear: Ears['tilawa']): Ears['tilawa'] => {
+    let last: { pcm: Int16Array; heard: ReturnType<Ears['tilawa']> } | null = null;
+    return (pcm) => {
+      if (!last || last.pcm.length !== pcm.length || last.pcm.some((v, i) => v !== pcm[i])) last = { pcm, heard: ear(pcm) };
+      return last.heard;
+    };
+  };
+  return { muaalem: once(ears.muaalem), tajweed: once(ears.tajweed), tilawa: once(ears.tilawa) };
+}
+
 export async function recognizeRecitation(input: RecognizeInput): Promise<RecognizeOutcome> {
   try {
-    return await run(input);
+    const ears = input.ears && listenOnce(input.ears);
+    let looks = 0;
+    const onProgress = (p: RecognizeProgress): void => {
+      if (p.step === 'recheck') looks = p.look;
+      input.onProgress?.(p);
+    };
+    const first = await run({ ...input, ears, onProgress }, false);
+    if (!startsBadly(first)) return first;
+    const again = (): void => input.onProgress?.({ step: 'recheck', look: ++looks });
+    const second = await run({ ...input, ears, onProgress: again }, true);
+    return isBetter(second, first) ? second : first;
   } catch (error) {
     if (error instanceof Cancelled) return { kind: 'cancelled' };
     throw error;
   }
 }
 
-async function run({ samples, surah, startVerse, letters, ears, cancelled, onProgress }: RecognizeInput): Promise<RecognizeOutcome> {
+/** `lead`: mit Stille vor dem Anfang */
+async function run({ samples, surah, startVerse, letters, ears, cancelled, onProgress }: RecognizeInput, lead: boolean): Promise<RecognizeOutcome> {
   const check = (): void => {
     if (cancelled?.()) throw new Cancelled();
   };
@@ -107,7 +148,7 @@ async function run({ samples, surah, startVerse, letters, ears, cancelled, onPro
   for (const [i, [start, end]] of chunks.entries()) {
     if (end - start < msToSamples(MIN_AUDIO_MS)) continue;
     onProgress?.({ step: 'listen', part: i + 1, parts: chunks.length });
-    const part = await hear(i === 0 ? withLead(letters) : letters, samples.subarray(start, end));
+    const part = await hear(lead && i === 0 ? withLead(letters) : letters, samples.subarray(start, end));
     check();
     await rehearCrumbled(hearAgain, part);
     parts.push({ ...part, start });
@@ -131,7 +172,7 @@ async function run({ samples, surah, startVerse, letters, ears, cancelled, onPro
   const listen = async (from: number, to: number, word: number, words: number): Promise<AcousticFrames> => {
     check();
     onProgress?.({ step: 'recheck', look: ++look, from, to, word, words });
-    return (await hear(from === 0 ? withLead(letters) : letters, whole.subarray(from, to))).audio;
+    return (await hear(lead && from === 0 ? withLead(letters) : letters, whole.subarray(from, to))).audio;
   };
   const hearChain = async (pcm: Int16Array): ReturnType<Letters> => {
     check();
