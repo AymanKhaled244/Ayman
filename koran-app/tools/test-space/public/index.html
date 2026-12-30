@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#FCE3C8">
+  <meta name="theme-color" content="#F5BC24">
   <meta name="robots" content="noindex">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Koran-App">
@@ -12,76 +12,64 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="sky" aria-hidden="true"><div class="sun"></div></div>
+  <!-- Pflicht-Hinweis (Quran Muaalem License 1.1, 2.1): vor der ersten Nutzung, Wortlaut unverändert. Bleibt unten auf der Seite stehen. -->
+  <section class="first" id="first" role="dialog" aria-modal="true" aria-labelledby="first-title" hidden>
+    <div class="first-in">
+      <h2 id="first-title" tabindex="-1">Bevor du anfängst</h2>
+      <div id="first-text"></div>
+      <button type="button" class="btn" id="first-ok">Verstanden</button>
+    </div>
+  </section>
 
-  <main class="page">
-    <header class="head">
-      <span class="pill">Testseite</span>
-      <h1>Koran-App testen</h1>
-      <p class="sub">Rezitiere einen Vers und schau, ob die Spracherkennung richtig zuhört.</p>
+  <main>
+    <header class="band">
+      <div class="col">
+        <p class="brand"><b>Koran-App</b> <span>Testseite</span></p>
+        <div class="title">
+          <h1><span class="surah-ar" id="surah-ar" lang="ar" dir="rtl"></span></h1>
+          <p class="surah-de" id="surah-de"></p>
+          <span class="change" aria-hidden="true">Andere Sure
+            <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/></svg>
+          </span>
+          <select id="surah" aria-label="Sure wählen"></select>
+        </div>
+        <div class="from">
+          <span id="verse-label">Ab Vers</span>
+          <div class="stepper" role="group" aria-labelledby="verse-label">
+            <button type="button" class="step" id="verse-minus" aria-label="Vers zurück">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" stroke="currentColor" stroke-width="2.4"/></svg>
+            </button>
+            <input id="verse" type="number" inputmode="numeric" min="1" value="1" aria-label="Startvers">
+            <button type="button" class="step" id="verse-plus" aria-label="Vers vor">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" stroke="currentColor" stroke-width="2.4"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
     </header>
 
-    <section class="notice" role="note">
-      <svg class="notice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 4.5 5.6v5.6c0 4.7 3.1 8.9 7.5 10 4.4-1.1 7.5-5.3 7.5-10V5.6L12 2.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m8.8 12.2 2.2 2.2 4.3-4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <p>Testseite: Die Erkennung läuft direkt hier im Browser auf deinem Gerät – die Aufnahme verlässt das Gerät nicht, außer du verschickst sie selbst. Bei der nächsten Aufnahme oder beim Schließen wird sie verworfen, außer du schaltest unten „Aufnahmen speichern“ ein.</p>
-    </section>
-
-    <section class="notice warn">
-      <svg class="notice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.3v.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
-      <p>Lass die Seite offen, bis das Ergebnis da ist. Geprüft werden Wörter, Buchstaben und Vokale, aber nicht Tadschwid und die genaue Länge der Dehnung. Wo du anhältst, fällt der letzte Vokal weg, deshalb wird er dort nicht geprüft.</p>
-    </section>
-
-    <section class="notice" role="note" aria-label="Hinweis zur künstlichen Intelligenz">
-      <div>
-        <p>Dieser Koranlehrer ist ein Modell künstlicher Intelligenz, das Fehler machen kann. Er dient ausschließlich als Unterstützung und darf nicht als verlässlich angesehen werden. Er ersetzt keinen fachkundigen, autorisierten Lehrer, denn der Koran wird ausschließlich durch mündliche Überlieferung (Mushafahah) weitergegeben.</p>
-        <p lang="ar" dir="rtl">هذا المعلّم القرآني نموذج ذكاء اصطناعي قد يخطئ؛ فهو للإعانة فقط ولا يُعتمد عليه، وليس بديلاً عن معلّمٍ مُتقِنٍ مُجاز؛ لأنّ القرآن لا يُؤخذ إلا بالمشافهة.</p>
-      </div>
-    </section>
-
-    <section class="card setup">
-      <label class="field">
-        <span class="label">Sure</span>
-        <select id="surah" aria-label="Sure wählen"></select>
-      </label>
-      <div class="field">
-        <span class="label" id="verse-label">Ab Vers</span>
-        <div class="stepper" role="group" aria-labelledby="verse-label">
-          <button type="button" class="step" id="verse-minus" aria-label="Vers zurück">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-          </button>
-          <input id="verse" type="number" inputmode="numeric" min="1" value="1" aria-label="Startvers">
-          <button type="button" class="step" id="verse-plus" aria-label="Vers vor">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-          </button>
-        </div>
-      </div>
-      <div class="field">
-        <span class="label">Sprachmodell</span>
-        <div class="model-row">
-          <p class="model-status" id="model-status" aria-live="polite">Prüfe Sprachmodell …</p>
-          <button type="button" class="small-btn" id="model-load" hidden>Laden</button>
-        </div>
+    <section class="model" id="model">
+      <div class="col">
+        <p class="model-status" id="model-status" aria-live="polite">Prüfe Spracherkennung …</p>
+        <button type="button" class="btn" id="model-load" hidden>Laden</button>
         <div class="progress" id="model-progress" hidden><span></span></div>
       </div>
     </section>
 
-    <section class="card verses-card">
-      <div class="surah-head">
-        <div class="surah-ar" id="surah-ar" lang="ar" dir="rtl"></div>
-        <div class="surah-de" id="surah-de"></div>
-      </div>
+    <section class="verses-card col" aria-label="Koran-Text">
       <div id="verses" class="verses"></div>
-      <button type="button" class="more" id="more" hidden>Weitere Verse zeigen</button>
+      <button type="button" class="btn plain" id="more" hidden>Weitere Verse zeigen</button>
     </section>
 
     <section class="dock" id="dock" aria-live="polite"></section>
 
-    <details class="card tech" id="tech" hidden>
+    <div class="col rest">
+    <details class="tech" id="tech" hidden>
       <summary>Technische Details</summary>
       <dl id="tech-list"></dl>
     </details>
 
-    <section class="card keep">
+    <section class="keep">
       <label class="keep-switch">
         <input type="checkbox" id="keep">
         <span>Aufnahmen auf diesem Gerät speichern</span>
@@ -91,45 +79,60 @@
       <ul id="keep-list"></ul>
     </section>
 
+    <section class="about">
+      <h2>Gut zu wissen</h2>
+      <p>Die Erkennung läuft hier im Browser auf deinem Gerät. Die Aufnahme verlässt es nicht, außer du verschickst sie selbst. Bei der nächsten Aufnahme oder beim Schließen wird sie verworfen, außer du speicherst Aufnahmen.</p>
+      <p>Lass die Seite offen, bis das Ergebnis da ist. Geprüft werden Wörter, Buchstaben und Vokale, aber nicht Tadschwid und die genaue Länge der Dehnung. Wo du anhältst, fällt der letzte Vokal weg, deshalb wird er dort nicht geprüft.</p>
+      <div id="ai-notice" role="note" aria-label="Hinweis zur künstlichen Intelligenz">
+        <p>Dieser Koranlehrer ist ein Modell künstlicher Intelligenz, das Fehler machen kann. Er dient ausschließlich als Unterstützung und darf nicht als verlässlich angesehen werden. Er ersetzt keinen fachkundigen, autorisierten Lehrer, denn der Koran wird ausschließlich durch mündliche Überlieferung (Mushafahah) weitergegeben.</p>
+        <p class="ar-note" lang="ar" dir="rtl">هذا المعلّم القرآني نموذج ذكاء اصطناعي قد يخطئ؛ فهو للإعانة فقط ولا يُعتمد عليه، وليس بديلاً عن معلّمٍ مُتقِنٍ مُجاز؛ لأنّ القرآن لا يُؤخذ إلا بالمشافهة.</p>
+      </div>
+    </section>
+
     <footer class="foot">
       <p>Koran-Text: <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil-Projekt</a> (Uthmani 1.1), Lizenz CC BY 3.0, unverändert angezeigt.</p>
       <p>Erkennung: <a href="https://huggingface.co/mrmuminov/quran-fastconformer-ctc-ar" target="_blank" rel="noopener" lang="en">quran-fastconformer-ctc-ar</a> von mrmuminov, aufbauend auf <span lang="en">stt_ar_fastconformer_hybrid_large_pcd_v1.0</span> von NVIDIA, beide CC BY 4.0, unverändert; gerechnet mit ONNX Runtime (MIT).</p>
       <p>Aussprache: <a href="https://huggingface.co/obadx/muaalem-fastconformer-base-v1" target="_blank" rel="noopener" lang="en">Muaalem FastConformer</a> von obadx (Quran Muaalem License 1.1), <a href="https://github.com/yazinsai/tilawa" target="_blank" rel="noopener" lang="en">Tilawa v6</a> von yazinsai (MIT) und <a href="https://huggingface.co/Hisnlabs/tajweed-v2" target="_blank" rel="noopener" lang="en">HisnLabs Tajweed v2</a> (Apache-2.0), gelernt von <a href="https://huggingface.co/obadx/muaalem-model-v3_2" target="_blank" rel="noopener" lang="en">Muaalem</a> von obadx (<a href="https://huggingface.co/KoranApp/koran-app-models/blob/main/LICENSE-muaalem-QML-1.1.txt" target="_blank" rel="noopener" lang="en">Quran Muaalem License 1.1</a>); alle drei für diese Seite umgewandelt. Lautschrift: <span lang="en">quran-transcript</span> von obadx (MIT).</p>
       <p>Wort-Aussprache („Richtig“): <a href="https://quran.foundation" target="_blank" rel="noopener">Quran Foundation</a> (quran.com). Sie wird erst beim Antippen von deren Servern geladen. Die sehen dabei deine IP-Adresse und welches Wort du hörst, nie deine Aufnahme.</p>
-      <p>Schriften: Amiri Quran, Figtree, Bricolage Grotesque, Noto Kufi Arabic (SIL OFL).</p>
+      <p>Schriften: Amiri Quran, Reem Kufi, Atkinson Hyperlegible Next (SIL OFL).</p>
       <p class="build" id="build"></p>
     </footer>
+    </div>
   </main>
 
   <template id="tpl-idle">
-    <p class="hint" data-hint></p>
-    <div class="rec-wrap">
+    <div class="rec-row">
+      <div class="rec-text">
+        <p class="rec-label">Aufnahme starten</p>
+        <p class="hint" data-hint></p>
+      </div>
       <button type="button" class="rec" data-action="start" aria-label="Aufnahme starten">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11.5" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11.5" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
     </div>
-    <p class="rec-label">Aufnahme starten</p>
   </template>
 
   <template id="tpl-recording">
-    <p class="hint" data-hint>Moment, das Mikrofon startet …</p>
-    <div class="rec-wrap">
-      <span class="level" data-level></span>
-      <button type="button" class="rec recording" data-action="stop" aria-label="Stopp">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2.4" fill="currentColor"/></svg>
-      </button>
+    <div class="rec-row">
+      <div class="rec-text">
+        <p class="rec-time" aria-live="off" data-time>0:00</p>
+        <p class="hint" data-hint>Moment, das Mikrofon startet …</p>
+      </div>
+      <span class="rec-wrap">
+        <span class="level" data-level></span>
+        <button type="button" class="rec recording" data-action="stop" aria-label="Stopp">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7z" fill="currentColor"/></svg>
+        </button>
+      </span>
     </div>
-    <p class="rec-label" aria-live="off"><span data-time>0:00</span> · Stopp</p>
   </template>
 
   <template id="tpl-busy">
     <div class="busy">
-      <span class="spinner" aria-hidden="true"></span>
-      <div>
-        <p class="busy-title" data-title>Wird ausgewertet …</p>
-        <p class="busy-note">Ein kurzes Stück dauert ein paar Sekunden. Bei längeren kann es eine Minute oder mehr werden.</p>
-        <p class="busy-progress" aria-live="off" data-progress></p>
-      </div>
+      <p class="busy-title" data-title>Wird ausgewertet …</p>
+      <p class="hint">Meist dauert es ein paar Sekunden, bei langen Aufnahmen auch mal eine Minute.</p>
+      <span class="working" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <p class="busy-progress" aria-live="off" data-progress></p>
     </div>
   </template>
 </body>

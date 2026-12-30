@@ -312,11 +312,12 @@ function renderModelStatus() {
   box.textContent = '';
   bar.hidden = true;
   btn.hidden = engine.status === 'loading' || engine.status === 'ready';
+  $('#model').classList.toggle('ready', engine.status === 'ready');
+  $('#model').classList.toggle('sparing', light);
   if (engine.status === 'ready') {
-    box.append(el('span', { class: 'dot' }), `Bereit · ${mb(USED_SIZE)}${light ? ' · Sparmodus: Dein Gerät hatte zu wenig Speicher, die Aussprache wird ungenauer geprüft.' : ''}`);
+    box.append(`Bereit · ${mb(USED_SIZE)}${light ? ' · Sparmodus: Dein Gerät hatte zu wenig Speicher, die Aussprache wird ungenauer geprüft.' : ''}`);
   } else if (engine.status === 'loading') {
     const p = engine.progress;
-    box.append(el('span', { class: 'dot wait' }));
     if (p?.phase === 'download') {
       box.append(`Lade Modelle … ${mb(p.loaded)} von ${mb(USED_SIZE)}`);
       bar.hidden = false;
@@ -327,10 +328,10 @@ function renderModelStatus() {
       box.append('Modell wird vorbereitet …');
     }
   } else if (engine.status === 'error') {
-    box.append(el('span', { class: 'dot err' }), engine.error || 'Modell konnte nicht geladen werden.');
+    box.append(engine.error || 'Modell konnte nicht geladen werden.');
     btn.textContent = 'Nochmal';
   } else {
-    box.append(el('span', { class: 'dot wait' }), `Einmalig laden: ${mb(USED_SIZE)} (am besten im WLAN, danach gespeichert)`);
+    box.append(`Einmalig laden: ${mb(USED_SIZE)} (am besten im WLAN, danach gespeichert)`);
     btn.textContent = 'Laden';
   }
 }
@@ -376,8 +377,8 @@ function renderSurahHead() {
   if (!s) return;
   $('#surah-ar').textContent = s.nameArabic;
   const de = $('#surah-de');
-  de.textContent = `${s.nameTransliterated} · ${s.nameGerman}`;
-  de.append(el('span', { text: `Sure ${s.number} · ${s.verseCount} Verse · ${s.revelation === 'meccan' ? 'mekkanisch' : 'medinensisch'}` }));
+  de.textContent = '';
+  de.append(el('b', { text: s.nameTransliterated }), `${s.nameGerman}, ${s.verseCount} Verse`);
 }
 
 function renderVerses() {
@@ -397,7 +398,7 @@ function renderVerses() {
     box.append(
       el('div', { class: start ? 'verse start' : 'verse' },
         el('div', { class: 'vnum', 'aria-label': `Vers ${v}` }, String(v)),
-        el('div', { class: 'vbody' }, start ? el('p', { class: 'vtag', text: 'Ab hier' }) : null, text)),
+        el('div', { class: 'vbody' }, text)),
     );
   }
   $('#more').hidden = state.shownUntil >= state.verses.length;
@@ -418,7 +419,7 @@ function renderIdle() {
   const ready = engine.status === 'ready';
   dock.querySelector('[data-hint]').textContent = ready
     ? `Tippe auf den Knopf und rezitiere ab Vers ${state.verse}.`
-    : 'Lade oben zuerst das Sprachmodell.';
+    : 'Lade zuerst oben die Spracherkennung.';
   const btn = dock.querySelector('[data-action="start"]');
   btn.disabled = !ready;
   // Erst festkleben, wenn das Modell da ist: sonst verdeckt das Blatt auf kleinen Handys „Laden“.
@@ -435,9 +436,7 @@ const ICONS = {
   mic: '<rect x="9" y="3" width="6" height="11.5" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
   retry: '<path d="M19 12a7 7 0 1 1-2.05-4.95M19 4.5V8h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   forward: '<path d="M5 12h13M13 6.5 18.5 12 13 17.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
-  ear: '<path d="M7 9.5a5 5 0 0 1 10 0c0 3-2.5 3.8-3 6.2-.4 2-1.6 3.3-3.4 3.3A2.6 2.6 0 0 1 8 16.4M10 10a2 2 0 0 1 4 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
   share: '<path d="M12 15V4M8 7.5 12 3.5l4 4M5.5 12v6.5a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
-  warning: '<path d="M12 3 2.5 20h19L12 3z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.3v.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
 };
 
 function icon(name) {
@@ -450,7 +449,7 @@ function button(label, iconName, onClick, plain) {
   return el('button', { type: 'button', class: plain ? 'btn plain' : 'btn', onclick: onClick }, icon(iconName), label);
 }
 
-function gate(iconName, title, text, why, warn, retry) {
+function gate(title, text, why, retry) {
   // Ohne Ergebnis gilt auch nicht, was schon während der Aufnahme markiert war.
   state.marks = null;
   renderVerses();
@@ -458,7 +457,6 @@ function gate(iconName, title, text, why, warn, retry) {
   dock.textContent = '';
   dock.append(
     el('div', { class: 'gate' },
-      el('div', { class: warn ? 'gate-icon warn' : 'gate-icon' }, icon(iconName)),
       el('h2', { text: title }),
       el('p', { text }),
       why ? el('p', { class: 'why', text: why }) : null),
@@ -507,25 +505,8 @@ function renderResult(job) {
         : null),
   );
 
-  const statuses = job.result.words.map((w) => w.status).filter((s) => s !== 'pending' && s !== 'unsure');
-  if (statuses.length > 0 && summary.correct > 0) {
-    const bar = el('div', { class: 'wordbar', 'aria-hidden': 'true' });
-    let segs = statuses.map((s) => ({ s, n: 1 }));
-    if (statuses.length > 36) {
-      segs = [];
-      for (const s of statuses) {
-        const last = segs[segs.length - 1];
-        if (last && last.s === s) last.n++;
-        else segs.push({ s, n: 1 });
-      }
-    }
-    for (const seg of segs) {
-      const span = el('span', { class: seg.s });
-      span.style.flexGrow = String(seg.n);
-      bar.append(span);
-    }
-    dock.append(bar);
-  }
+  const statuses = job.result.words.map((w) => w.status).filter((s) => s !== 'pending');
+  if (summary.correct > 0) dock.append(el('div', { class: 'marks', 'aria-hidden': 'true' }, statuses.map((s) => el('i', { class: `mark ${s}` }))));
 
   const soundNote = el('p', { class: 'r-note', 'aria-live': 'polite' });
   const listening = {
@@ -545,11 +526,10 @@ function renderResult(job) {
   dock.append(soundNote);
   if (showList) {
     dock.append(
-      el('div', { class: 'legend', 'aria-label': 'Legende: Grün heißt richtig, rot unterstrichen heißt falsch, blau gestrichelt heißt Aussprache prüfen, gepunktet unterstrichen heißt ausgelassen.' },
-        el('span', { class: 'l-correct' }, el('i'), 'richtig'),
-        el('span', { class: 'l-wrong' }, el('i'), 'falsch'),
-        summary.mistakes.some((m) => m.kind === 'vowel') ? el('span', { class: 'l-vowel' }, el('i'), 'Aussprache prüfen') : null,
-        el('span', { class: 'l-missing' }, el('i'), 'ausgelassen')),
+      el('div', { class: 'legend', 'aria-label': 'Legende: grüner Punkt heißt richtig, rote Raute falsch, offene blaue Raute Aussprache prüfen, leerer Ring ausgelassen.' },
+        [['correct', 'richtig'], ['wrong', 'falsch'], ['vowel', 'Aussprache prüfen'], ['missing', 'ausgelassen']]
+          .filter(([kind]) => kind === 'correct' || statuses.includes(kind))
+          .map(([kind, label]) => el('span', null, el('i', { class: `mark ${kind}` }), label))),
     );
   }
   if (showList || summary.unsure.length > 0) {
@@ -625,7 +605,7 @@ function pickMime() {
 async function startRecording() {
   if (state.phase !== 'idle') return;
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-    gate('warning', 'Aufnahme geht hier nicht', 'Dieser Browser kann nicht aufnehmen. Bitte öffne die Seite in Safari (ab iOS 14.3) oder Chrome.', null, true);
+    gate('Aufnahme geht hier nicht', 'Dieser Browser kann nicht aufnehmen. Bitte öffne die Seite in Safari (ab iOS 14.3) oder Chrome.', null);
     return;
   }
   state.phase = 'starting';
@@ -645,13 +625,11 @@ async function startRecording() {
     state.phase = 'idle';
     const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
     gate(
-      'warning',
       'Mikrofon ist nicht erlaubt',
       denied
         ? 'Erlaube das Mikrofon für diese Seite (Safari: „aA“ in der Adressleiste → Website-Einstellungen → Mikrofon) und tippe dann auf „Nochmal“.'
         : 'Es wurde kein Mikrofon gefunden.',
       e && e.name ? `(${e.name})` : null,
-      true,
     );
     return;
   }
@@ -708,7 +686,7 @@ async function startRecording() {
         for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
         const rms = Math.sqrt(sum / buf.length);
         if (rms > 0) listening();
-        level.style.transform = `scale(${1 + Math.min(0.6, rms * 4)})`;
+        level.style.transform = `scale(${1 + Math.min(0.2, rms * 1.6)})`;
         rec.raf = requestAnimationFrame(tick);
       };
       tick();
@@ -811,9 +789,9 @@ let liveSlow = 0;
 /** Kommt so lange kein Ton an, wird erst nach dem Stopp markiert. */
 const LIVE_NO_AUDIO_MS = 8000;
 const LIVE_HINTS = {
-  off: 'Ich höre zu … rezitiere jetzt. Tippe auf Stopp, wenn du fertig bist.',
-  on: 'Ich höre zu … rezitiere jetzt. Die Wörter färben sich nach und nach, Hinweise zur Aussprache (blau) kommen nach dem Stopp.',
-  paused: 'Ich höre zu … die Fehler zeige ich dir nach dem Stopp.',
+  off: 'Lies einfach los. Tippe auf Stopp, wenn du fertig bist.',
+  on: 'Lies einfach los. Unter jedem Wort erscheint ein Punkt, Hinweise zur Aussprache kommen nach dem Stopp.',
+  paused: 'Lies einfach weiter. Die Fehler siehst du nach dem Stopp.',
 };
 
 /**
@@ -1099,7 +1077,7 @@ async function recognize(take) {
       }
     } else {
       const empty = L.emptyMessage(outcome.reason, job.verse);
-      gate('ear', empty.title, empty.text, `Nichts erkannt: ${job.reason}`);
+      gate(empty.title, empty.text, `Nichts erkannt: ${job.reason}`);
     }
   } catch (e) {
     clearInterval(tick);
@@ -1107,11 +1085,9 @@ async function recognize(take) {
     if (e?.fromModel) restartEngine();
     window.__lastJob = { error: message };
     gate(
-      'warning',
       'Das hat nicht geklappt',
       'Deine Aufnahme ist noch da. Du kannst sie nochmal auswerten, ohne neu zu rezitieren.',
       message ? `(${message})` : null,
-      true,
       () => {
         showTemplate('tpl-busy');
         recognize(take);
@@ -1131,6 +1107,30 @@ function setVerse(v) {
   state.shownUntil = defaultShownUntil();
   renderVerses();
   if (state.phase === 'idle') renderIdle();
+}
+
+/** Pflicht-Hinweis beim ersten Besuch, danach steht er unten auf der Seite. */
+function showNotice() {
+  const KEY = 'koran.noticeSeen';
+  try {
+    if (localStorage.getItem(KEY) === '1') return;
+  } catch {
+    /* privater Tab: jedes Mal zeigen */
+  }
+  const first = $('#first');
+  $('#first-text').append(...$('#ai-notice').cloneNode(true).childNodes);
+  first.hidden = false;
+  document.body.style.overflow = 'hidden';
+  $('#first-ok').addEventListener('click', () => {
+    first.hidden = true;
+    document.body.style.overflow = '';
+    try {
+      localStorage.setItem(KEY, '1');
+    } catch {
+      /* dann kommt er beim nächsten Mal wieder */
+    }
+  });
+  $('#first-title').focus({ preventScroll: true });
 }
 
 function setupControls() {
@@ -1163,6 +1163,7 @@ function init() {
   const v = Number(params.get('vers'));
   if (v >= 1) state.verse = v;
   setupControls();
+  showNotice();
   loadSurah(state.surah);
   renderIdle();
   $('#model-load').addEventListener('click', loadModel);

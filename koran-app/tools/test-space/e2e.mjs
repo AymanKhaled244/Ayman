@@ -79,6 +79,7 @@ if (process.env.IFRAME === '1') {
   }
   view = page.frame('space');
 } else await page.goto(url.href, { waitUntil: 'load' });
+if (await view.locator('#first-ok').isVisible()) await view.click('#first-ok');
 const loadBtn = view.locator('#model-load');
 await view.waitForFunction(() => {
   const s = document.querySelector('#model-status')?.textContent ?? '';

@@ -142,7 +142,7 @@
     if ((kind === 'wrong' || kind === 'vowel') && heard) words.append('Gehört: ', arabic(heard), ' statt ', arabic(expected, kind));
     else if (kind !== 'verse') words.append(arabic(expected, kind));
     const li = node('li', { className: 'place' },
-      node('div', { className: 'place-text' }, node('span', { className: `place-what ${kind}` }, node('b', { textContent: `Vers ${verse}` }), ` · ${WHAT[kind]}`), words));
+      node('div', { className: 'place-text' }, node('span', { className: `place-what ${kind}` }, node('i', { className: `mark ${kind}` }), node('b', { textContent: `Vers ${verse}` }), WHAT[kind]), words));
     const key = `${scope}:${verse}:${wordIndex}`;
     const spokenPlace = `Vers ${verse}: ${kind === 'verse' ? 'ganzer Vers' : expected} ${WHAT[kind]}`;
     if (clip && load) {
