@@ -1,7 +1,7 @@
 # Android-APK bauen (geprüft am 22.12.2026 auf Linux, 4 Kerne, 16 GB)
 
 Nie im Repo bauen: `npx expo prebuild` legt `android/` an. Immer in einer Kopie arbeiten.
-Zuletzt gebaut: Commit 0437c67 (30.12.2026 abends, vier Modelle, Pflicht-Hinweis beim ersten Start, läuft beim Rezitieren mit), 102 MB, SHA-256 `c63f8e317363d96ae9bfdc93f958e29033b776f8519cad7900df4bd38d6164e9`. Nur gebaut, nicht gestartet.
+Zuletzt gebaut: Commit 4c85032 (30.12.2026 abends, neue Gestaltung „Rote Punkte“), 102 MB, SHA-256 `684d0ce11fde511dda8f444159ad47cc1e7a70fe86bcbcda1ce41e0c688c799e`. Derselbe Stand lief als x86_64-Bau im Emulator (Start, Lesen, Üben, Auswendig, Einstellungen, Einrichtung). Aufnahme und Erkennung dort nicht getestet, auf einem echten Handy noch nicht gestartet.
 Die Datei selbst liegt nicht im Repo, Ayman hat sie im Chat bekommen.
 
 ## 1. Einmalig: Werkzeuge
@@ -52,6 +52,8 @@ Schlüssel (EAS legt ihn an). Beim Wechsel müssen Tester die App einmal deinsta
 `npx eas-cli@latest build -p android --profile preview` → installierbare APK; `--profile production` → AAB.
 
 ## 7. Emulator ohne KVM
+Braucht rund 10 GB frei: Bei vollem Speicher entpackt `sdkmanager` halb und meldet trotzdem nichts (`system.img` muss 3,2 GB haben, `userdata.img` und `vendor.img` müssen da sein). `ANDROID_AVD_HOME=$ANDROID_USER_HOME/avd` setzen.
+Nach neuem Symbol, Startbild oder neuer Farbe in `app.json` erst `expo prebuild` wiederholen (danach dauert der Bau etwa 12 Minuten).
 `ANDROID_I_WANT_MY_TCG=yes emulator -avd t30 -accel off -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2560 -cores 3`
 (Image `system-images;android-30;aosp_atd;x86_64`; ohne die Variable verweigert der Emulator 37 den Start.)
 Start etwa 7 Minuten, eine Auswertung von 13 s Rezitation 10 bis 18 Minuten. Nicht gleichzeitig bauen.
