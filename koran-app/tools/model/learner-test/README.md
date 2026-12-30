@@ -19,7 +19,7 @@ Zwei frei lizenzierte Datensätze, nur zum Messen, nie zum Trainieren, Ton nie i
 - „Vertauscht“ ist zu streng gezählt: Die Etiketten stammen aus einer automatischen Mitschrift, nicht vom Ton. Viele der übersehenen Stellen sind eher Fehler der Mitschrift
   (al-baqara statt al-baqar, „kāf hā yā …“ ausgeschrieben). Wie viele, wurde nicht nachgehört.
 - nurlingo wurde ohne die Aussprache-Modelle gemessen, es sind nur zwei Stimmen.
-- Nachtrainiertes Tajweed-v2 (Kaggle, 29.12.) an den Buchstaben: 2 von 35, gemischt mit dem Ausgangsmodell 4 von 35, bei 41 statt 39 Fehlalarmen. Kein Gewinn, nicht eingebaut.
+- Nachtrainiertes Tajweed-v2 (Kaggle, 29.12.) an den Buchstaben: 2 von 35, gemischt mit dem Ausgangsmodell 4 von 35, bei 41 statt 39 Fehlalarmen. Zwei weitere Läufe mit kleinerer Lernrate und mehr Lernenden: je 3 von 35 bei 41 und 42 Fehlalarmen. Kein Gewinn, nichts eingebaut, keine weiteren Läufe dieser Art.
 
 ## Werkzeuge
 
