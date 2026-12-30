@@ -86,6 +86,16 @@ Werkzeuge: `learn-weights.py`, `compare-versions.py`.
 Der Gewinn liegt bei den Fehlalarmen und bei langen Vokalen, sonst etwa gleichauf. `LETTER_LIMIT` (0,5) und die Regel für lange Vokale wurden an diesen Aufnahmen gewählt, die Zahlen sind
 also eher etwas zu günstig. Dritter Beleg ist nur eine einzelne echte Aufnahme (jēʾa statt jāʾa).
 
+## Neue Prüfdaten (30.12.2026): bisher zu gut gemessen
+
+- `sobolev210/quran-recitation-errors` (MIT): 172 geprüfte Hafs-Verse von 31 Lernenden, Prüfer haben 53 Wörter beanstandet, meist einzelne Buchstaben (ḥ, ṣ, q, ʿayn).
+  Herkunft und Einwilligung stehen nicht dabei, deshalb nur zum Messen.
+- `nurlingo/quran-recitation-events` (CC BY 4.0, zwei Sprecher haben zugestimmt): 162 Aufnahmen, 55 ausgelassene und 146 vertauschte Stellen. Beschriftet nach einer
+  Mitschrift, nicht nach dem Ton.
+
+An den feinen Buchstaben-Fehlern findet die jetzige Fassung nur einen kleinen Teil (Zwischenstand: 3 von 25). 14 von 22 oben gilt für einen einzigen Vers. Werkzeuge im
+Arbeitsordner, noch nicht im Repo. Niemals damit trainieren und damit messen zugleich.
+
 ## Großes Muaalem v3.2 an echten Lernenden (29.12.2026): bringt nichts
 
 Export int4 (427 MB, NZ2026); der einzige gefundene int8-Export hat 876 MB. 159 Lernende (qdat_bench), Modelle allein:
