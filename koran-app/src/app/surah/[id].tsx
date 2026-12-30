@@ -241,7 +241,12 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
       resetMemorize();
       if (next !== 'read') {
         setHasSelection(true);
-        requestAnimationFrame(() => scrollToVerse(startVerse));
+        requestAnimationFrame(() => scrollToVerse(startVerse, false));
+        // In „Üben“ und „Auswendig“ sind die Zeilen höher: nachrücken, sobald sie gemessen sind.
+        const switchedAt = Date.now();
+        setTimeout(() => {
+          if (lastManualScroll.current < switchedAt) scrollToVerse(startVerse);
+        }, 400);
       }
     },
     [busy, resetMemorize, scrollToVerse, startVerse, stopOwn, stopRecitation, stopWord],

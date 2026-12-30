@@ -121,8 +121,10 @@ function VerseTextBase({
         {/* Das Verszeichen bleibt beim letzten Wort, sonst stünde es manchmal allein in der nächsten Zeile. */}
         <View style={styles.last}>
           {cells.at(-1)}
-          <Text style={[styles.verse, quran]} maxFontSizeMultiplier={1.4}>
+          <Text style={[styles.verse, quran, { paddingRight: fontSize * 0.12 }]} maxFontSizeMultiplier={1.4}>
+            {RTL_MARK}
             {marker}
+            {RTL_MARK}
           </Text>
         </View>
       </View>
@@ -172,6 +174,9 @@ export const VerseText = memo(
     sameRange(a.activeWords, b.activeWords) &&
     sameMarks(a.marks, b.marks),
 );
+
+/** Allein stehend hält Android die Klammern um die Versnummer sonst für Text von links und dreht sie um. */
+const RTL_MARK = '\u200F';
 
 const isDot = (mark: WordMark): mark is 'correct' | 'wrong' | 'missing' | 'vowel' | 'unsure' => mark !== 'plain' && mark !== 'hidden' && mark !== 'hiddenWrong';
 
