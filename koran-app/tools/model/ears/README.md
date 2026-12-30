@@ -93,8 +93,8 @@ also eher etwas zu günstig. Dritter Beleg ist nur eine einzelne echte Aufnahme 
 - `nurlingo/quran-recitation-events` (CC BY 4.0, zwei Sprecher haben zugestimmt): 162 Aufnahmen, 55 ausgelassene und 146 vertauschte Stellen. Beschriftet nach einer
   Mitschrift, nicht nach dem Ton.
 
-An den feinen Buchstaben-Fehlern findet die jetzige Fassung nur einen kleinen Teil (Zwischenstand: 3 von 25). 14 von 22 oben gilt für einen einzigen Vers. Werkzeuge im
-Arbeitsordner, noch nicht im Repo. Niemals damit trainieren und damit messen zugleich.
+An den feinen Buchstaben-Fehlern findet die jetzige Fassung nur 3 von 35, ausgelassene Stellen dagegen 14 von 15. 14 von 22 oben gilt für einen einzigen Vers.
+Werkzeuge und alle Zahlen: `../learner-test/`. Niemals damit trainieren und damit messen zugleich.
 
 ## Großes Muaalem v3.2 an echten Lernenden (29.12.2026): bringt nichts
 

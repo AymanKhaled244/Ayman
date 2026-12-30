@@ -28,11 +28,12 @@
 - ✅ Aymans Test am iPhone (Al-Ikhlas, 29.12.): richtig gelesen → alles grün, zwei ausgelassene Wörter → gefunden, Auswertung in 1 Sekunde. „yūlid“ statt „yūlad“ wurde übersehen und wird jetzt gefunden
 - ✅ Nur noch eine Bewertung: immer streng, keine Auswahl mehr. Bei Laien bekommen rund 5 von 100 richtigen Wörtern einen blauen Hinweis, rot 1 von 100
 - ✅ Android-App mit den drei Modellen neu gebaut (29.12., 102 MB); noch nie gestartet, auch nicht im Emulator
-- ⚠️ **An echten Lernenden findet die App bisher nur etwa jeden zweiten Fehler** (159 Lernende, von Fachleuten geprüft: 14 von 22), 3 % der richtigen Wörter werden falsch markiert. Nächster Schritt: Nachtraining auf Kaggle (`tools/model/ears/train/train.py`). Die ersten Läufe (29.12.) waren unbrauchbar: zu wenig Grafikspeicher, dann falsch beschriftete Übungsfehler. Beides ist behoben. Seit 29.12. 21:56 UTC warten zwei korrigierte Aufträge: `koran-ohr-training-3` und `koran-ohr-training-2` (mehr echte Lernende). Höchstens 3,5 Stunden je Auftrag, ein Ergebnis gibt es noch nicht
+- ✅ **Ausgelassene Stellen** in echten Rezitationen: 14 von 15 gefunden, 0,7 % der richtigen Wörter zu Unrecht rot oder „ausgelassen“ (2 Sprecher, 129 Minuten, `tools/model/learner-test/`)
+- ⚠️ **Fein falsche Buchstaben findet die App kaum:** 3 von 35 (31 Lernende, von Prüfern markiert). An einem einzelnen Vers waren es 14 von 22 Aussprachefehlern. Das Nachtraining auf Kaggle (29./30.12.) hat daran nichts verbessert, nichts davon ist eingebaut. Dafür braucht es viele echte Aufnahmen mit markierten Fehlern
 - ✅ Erste Fassung mit drei Sprachmodellen (226 MB, 29.12. mittags): 235 statt 170 von 288 eingesetzten Fehlern bei unbekannten Stimmen gefunden, gleich wenige Fehlalarme. Dafür darf die App nie Werbung zeigen
 - ✅ Viertes Modell (kleines Muaalem, zusammen 352 MB) online seit 29.12. abends: an 807 sauber getrennten Aufnahmen weniger Fehlalarme bei fachlich geprüften Lernenden (36 statt 53 von 1.226), falsche lange Vokale 60 statt 34 von 82 gefunden, sonst etwa gleichauf. Zahlen: `tools/model/ears/README.md`
 - ✅ Fahrplan bis zum Store, Entwürfe für Datenschutz, Impressum und Store-Texte: `docs/veroeffentlichung/` (keine Rechtsberatung). Pflicht-Hinweis zur KI kommt beim ersten Start; Testseite fragt keine Google-Server mehr
-- ⚠️ quran.com-Aufnahmen dürfen seit 28.12. ausdrücklich nicht zum Messen oder Trainieren von KI benutzt werden (nur Abspielen); alter Test gesperrt. Training nutzt everyayah.com, dort fehlt eine Lizenz: **Aymans Entscheidung nötig, bevor ein trainiertes Modell online geht**
+- ⚠️ quran.com-Aufnahmen dürfen seit 28.12. ausdrücklich nicht zum Messen oder Trainieren von KI benutzt werden (nur Abspielen); alter Test gesperrt. Training nutzt everyayah.com, dort fehlt eine Lizenz: kein damit trainiertes Modell wird veröffentlicht
 - ✅ 496 automatische Tests grün, darunter Aymans Aufnahmen (ohne Ton)
 - 📄 Für einen neuen Chat: `HANDOVER.md`
 
