@@ -63,8 +63,8 @@ const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 40 };
 /** Mitlesen: jeder Vers, von dem etwas zu sehen ist (auch sehr lange Verse wie 2:282). */
 const FOLLOW_VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 1 };
 
-/** So lange darf zwischen zwei Messungen der Liste nach einem Moduswechsel vergehen. */
-const SETTLE_MS = 2500;
+/** So lange nach der letzten Messung rückt die Liste nach einem Moduswechsel noch nach. */
+const SETTLE_MS = 1200;
 
 export default function SurahScreen() {
   const params = useLocalSearchParams<{ id?: string; verse?: string }>();
@@ -176,19 +176,32 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
 
   /**
    * Nach einem Moduswechsel haben die Zeilen eine andere Höhe. Solange sie noch gemessen werden, rückt die Liste nach,
-   * damit der Startvers im Bild bleibt. Eigenes Scrollen beendet das.
+   * damit der Startvers im Bild bleibt. Eigenes Scrollen, Antippen oder eine Aufnahme beendet das.
    */
-  const settling = useRef<{ verse: number; until: number } | null>(null);
+  const settling = useRef<{ until: number } | null>(null);
+  const settleOn = useCallback(
+    (verse: number) => {
+      const run = { until: Date.now() + SETTLE_MS };
+      settling.current = run;
+      const tick = () => {
+        if (settling.current !== run) return;
+        scrollToVerse(verse, false);
+        if (Date.now() < run.until) setTimeout(tick, 120);
+        else settling.current = null;
+      };
+      requestAnimationFrame(tick);
+    },
+    [scrollToVerse],
+  );
   const onContentSizeChange = useCallback(() => {
-    const s = settling.current;
-    if (!s) return;
-    if (Date.now() > s.until) {
+    if (settling.current) settling.current.until = Date.now() + SETTLE_MS;
+  }, []);
+  useEffect(
+    () => () => {
       settling.current = null;
-      return;
-    }
-    s.until = Date.now() + SETTLE_MS;
-    scrollToVerse(s.verse, false);
-  }, [scrollToVerse]);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (busy) settling.current = null;
@@ -199,9 +212,9 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
   useEffect(() => {
     const v = initialVerse.current;
     if (!v || v <= 1) return undefined;
-    const id = setTimeout(() => scrollToVerse(clampVerse(v), false), 200);
-    return () => clearTimeout(id);
-  }, [clampVerse, scrollToVerse]);
+    settleOn(clampVerse(v));
+    return undefined;
+  }, [clampVerse, settleOn]);
 
   // ----- Leseposition merken ---------------------------------------------------
   const topVerse = useRef<number | null>(null);
@@ -265,11 +278,10 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
       resetMemorize();
       if (next !== 'read') {
         setHasSelection(true);
-        settling.current = { verse: startVerse, until: Date.now() + SETTLE_MS };
-        requestAnimationFrame(() => scrollToVerse(startVerse, false));
+        settleOn(startVerse);
       }
     },
-    [busy, resetMemorize, scrollToVerse, startVerse, stopOwn, stopRecitation, stopWord],
+    [busy, resetMemorize, settleOn, startVerse, stopOwn, stopRecitation, stopWord],
   );
 
   // ----- Vers antippen ---------------------------------------------------------
