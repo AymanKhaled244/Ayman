@@ -802,9 +802,12 @@ async function workAhead(r) {
 // Wörter schon während der Aufnahme markieren – wie in der App (src/components/useRecitationSession.ts)
 // ---------------------------------------------------------------------------
 
-/** Etwa in diesem Takt wird neuer Ton angehört, ein Schritt darf kaum länger rechnen (wie in der App). */
+/** Etwa in diesem Takt wird neuer Ton angehört. Rechnet ein Schritt zweimal hintereinander länger als `LIVE_MAX_STEP_MS`, geht es aus. */
 const LIVE_STEP_MS = 2500;
-const LIVE_MAX_STEP_MS = LIVE_STEP_MS + 500;
+const LIVE_MAX_STEP_MS = 6000;
+/** Auf langsamen Handys: höchstens so viel Ton auf einmal. */
+const LIVE_SHORT_TAIL_MS = 8000;
+let liveSlow = 0;
 /** Kommt so lange kein Ton an, wird erst nach dem Stopp markiert. */
 const LIVE_NO_AUDIO_MS = 8000;
 const LIVE_HINTS = {
@@ -814,7 +817,7 @@ const LIVE_HINTS = {
 };
 
 /**
- * War das Gerät einmal zu langsam oder das Modell gescheitert, bleibt es bis zum Neuladen aus, nach einem Absturz der
+ * War das Gerät in zwei Aufnahmen zu langsam oder ist das Modell gescheitert, bleibt es bis zum Neuladen aus, nach einem Absturz der
  * Seite auch (`light`). `?live=0` zum Vergleichen, z. B. von „Verlorener Ton“.
  */
 let liveBlocked = light || new URLSearchParams(location.search).get('live') === '0';
@@ -903,10 +906,9 @@ async function markLive(r, src, an) {
     };
     const transcriber = new L.LiveTranscriber(
       { readNew: mic.read, hear, aligner: new L.LiveAligner(state.surah, state.verse, hear), now: () => performance.now() },
-      { maxStepMs: LIVE_MAX_STEP_MS },
+      { maxStepMs: LIVE_MAX_STEP_MS, ...(liveSlow > 0 ? { maxTailMs: LIVE_SHORT_TAIL_MS } : {}) },
     );
     let feedback = L.INITIAL_LIVE_FEEDBACK;
-    let verse = null;
     let lastAudioAt = performance.now();
     let wait = LIVE_STEP_MS;
     for (;;) {
@@ -920,7 +922,9 @@ async function markLive(r, src, an) {
       if (step.newAudioMs > 0) lastAudioAt = startedAt;
       else if (startedAt - lastAudioAt > LIVE_NO_AUDIO_MS) throw new Error('kein Ton');
       if (transcriber.tooSlow) {
-        liveBlocked = true;
+        // Beim nächsten Mal mit kürzeren Stücken; erst wenn auch das nicht reicht, bleibt es aus.
+        liveSlow++;
+        if (liveSlow > 1) liveBlocked = true;
         throw new Error(`zu langsam: ${Math.round(step.processingMs)} ms je Schritt`);
       }
       // Auch ohne neuen Ton weiterzählen: Ein Fehler muss in zwei Zwischenständen hintereinander auftauchen.
@@ -928,10 +932,8 @@ async function markLive(r, src, an) {
         const update = L.updateLiveFeedback(feedback, step.evaluation);
         feedback = update.state;
         showMarks(update.display.words, state.verses.length);
-        if (update.currentVerse && update.currentVerse !== verse) {
-          verse = update.currentVerse;
-          followVerse(verse);
-        }
+        const last = update.display.words.findLast((w) => w.status !== 'pending');
+        if (last) followWord(last);
       }
       wait = Math.max(0, LIVE_STEP_MS - (performance.now() - startedAt));
     }
@@ -950,11 +952,17 @@ async function markLive(r, src, an) {
   }
 }
 
-/** Scrollt mit, wenn der Vers, der gerade dran ist, nicht ganz über dem Aufnahme-Knopf zu sehen ist. */
-function followVerse(verse) {
-  const row = $('#verses').children[verse - state.verse];
-  const { top, bottom } = row.getBoundingClientRect();
-  if (top < 0 || bottom > dock.getBoundingClientRect().top) row.scrollIntoView({ behavior: 'smooth', block: 'start' });
+/** So viel Platz soll unter dem gerade gelesenen Wort bis zum Aufnahme-Knopf bleiben: zwei Zeilen. */
+const FOLLOW_ROOM = 130;
+
+/** Läuft mit: Kommt das zuletzt gelesene Wort dem Aufnahme-Knopf zu nahe, rückt es weiter nach oben. Auch mitten im Vers. */
+function followWord({ verse, wordIndex }) {
+  const word = $('#verses').children[verse - state.verse]?.querySelectorAll('.w')[wordIndex];
+  if (!word) return;
+  const { top, bottom } = word.getBoundingClientRect();
+  const end = dock.getBoundingClientRect().top;
+  if (top >= 0 && bottom <= end - FOLLOW_ROOM) return;
+  window.scrollBy({ top: top - Math.min(100, end / 4), behavior: 'smooth' });
 }
 
 // ---------------------------------------------------------------------------
