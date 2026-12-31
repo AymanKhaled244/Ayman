@@ -15,6 +15,7 @@ import { breathe } from './pace';
 import { freeSound } from './readings';
 import { ALIF_WASL, scoreChanges, soundChanges, type SoundChange } from './soundCheck';
 import { alignOutputs, modelOutputs } from './soundScore';
+import { typicalSlip } from './typical';
 import { gatherOpinions, judge, limitFor, spellSlip, SURE, type Ears } from './verdict';
 import { SAMPLES_PER_FRAME } from './vocab';
 import { SPACE } from './wordCheck';
@@ -316,6 +317,14 @@ async function lookWithEars({ reference, spans, pcm, sampleAt, frames }: SoundIn
       if (value <= limitFor(s) || value <= best) continue;
       best = value;
       findings.set(word, { heard: spellSlip(reference[word].display, s.slip), sure: (s.slip.kind === 'letter' || s.slip.kind === 'gone') && value >= SURE });
+    }
+    if (findings.has(word)) continue;
+    let clearest = 0;
+    for (const s of slips) {
+      const value = typicalSlip(reference[word], s);
+      if (value <= clearest) continue;
+      clearest = value;
+      findings.set(word, { heard: spellSlip(reference[word].display, s.slip), sure: false });
     }
   }
   return findings;

@@ -110,6 +110,41 @@ Export int4 (427 MB, NZ2026); der einzige gefundene int8-Export hat 876 MB. 159 
 Als viertes Modell dazu, gelernt und nach Personen getrennt: bei 3/4/5 % falsch 14,1/17,6/20,0 statt 14,5/17,5/20,3 von 25 Fehlern, also kein Unterschied. Nicht in die App,
 vorerst auch nicht als Lehrer. Grenzen: nur 25 Fehler aus einem Vers; volle Genauigkeit an Lernenden nicht getestet.
 
+## Typische Fehler (31.12.2026): kufwan, as-samad, aḍ-ḍāllīn
+
+Anlass: Ayman nannte „kufuan statt kufuwan“ als häufigen Fehler. Dazu zwei neue Quellen:
+
+- `azizbekphd/ikhlas_recitations` (MIT, nach „Surah Al-Ikhlas of the Holy Qur'an Error Detection Dataset“, Mendeley, 10.17632/sxtmmr6mvk.1): 1.503 Verse von 384 Leuten, von
+  Fachleuten Laut für Laut beschriftet. In 112:4 lesen rund 140 von 364 **kufwan**. Achtung: Tajweed-v2 hat diesen Satz laut Karte im Training gehört; bei den anderen ist es nicht geprüft.
+- Alle zuordenbaren RetaSy-Aufnahmen (4.776 statt bisher 1.166), meist ohne Bewertung: zeigt, welche Abweichungen oft vorkommen (ṣ wie s, ḍ wie t/d, th wie s, ʿayn wie Hamza, gh wie kh/q).
+  Dieselben Fehler nennt das Heft „Hidāyat al-albāb ilā itqān Fātiḥat al-kitāb“ (M. R. al-Schaubaki, saaid.org/book/22/17086.pdf).
+
+**Ursache:** Tilawa stimmt fast immer für das richtige Wort und überstimmte die beiden anderen. In 112:2 (ṣ) liegt der Median von Muaalem bei bestätigt richtigen Lesern bei −14, bei
+Lernenden bei +8,5; die App meldete 16 %. Tilawa allgemein leichter zu gewichten brachte aber auch unplausible Hinweise. Deshalb gilt die mutigere Regel (`typical.ts`) nur für bekannte
+Verwechslungen in der Richtung, in die Lernende sie machen, und für einzelne Stellen (112:3, 112:4). Immer nur ein Hinweis, nie rot.
+
+Eingestellt an Sprechern mit ungerader Nummer und der einen Hälfte von RetaSy, geprüft an der anderen Hälfte:
+
+| Prüf-Hälfte | vorher | jetzt |
+|---|---|---|
+| kufwan gefunden | 15/66 | **54/66** |
+| yalad statt yalid gefunden | 1/4 | 2/4 |
+| bestätigt richtig gelesene Wörter in Al-Ikhlas zu Unrecht markiert | 5/614 | 7/614 |
+| geprüfte Buchstabenfehler (sobolev) gefunden / zu Unrecht | 3/35, 39/728 | 5/35, 42/728 |
+| RetaSy „falsch“, Aufnahme markiert | 101/270 | 121/270 |
+| RetaSy „richtig“ (von Laien bewertet), Aufnahme markiert | 43/283 | 55/283 |
+
+Gegenprobe an Aufnahmen, die in keiner Einstellung vorkamen (`greentechapps/user_recited_verses_full`, CC BY 4.0, echte Nutzer, 557 Verse aus 72 Suren, 2.167 Wörter): 3 neue blaue
+Hinweise (111 → 114), rot unverändert 49. Der App-Code selbst (nicht nur die Rechnung) liefert an 112:4 dieselben 54 von 66.
+
+Nicht ganz unabhängig: Nach einem ersten Blick auf die Prüf-Hälfte wurde die Regel auf typische Fehler eingeschränkt. 8 Profis (904 Wörter) und die Aufnahmen der Tester (73 Wörter) bekommen
+keine neue Markierung. Bei aḍ-ḍāllīn werden nun rund 7 von 10 Laien-Aufnahmen markiert (34 von 49, vorher 4); alle 8 Profis liegen dort klar auf der richtigen Seite, das spricht für echte Fehler.
+
+**Geht nicht:** fehlende Verdopplung (iyāka statt iyyāka). In sechs Aufnahmen gezielt gekürzt, Muaalem und Tajweed-v2 hören keinen Unterschied (Trennschärfe rund 0,5).
+
+**Korrektur zu „Wort vertauscht 28 von 87“** (nurlingo): An den ersten 28 Stellen nachgerechnet. Wo die App grün blieb und das angeblich gesagte Wort im Koran vorkommt, sprechen alle drei Modelle klar
+für das richtige Wort. Diese Etiketten sind dort also wohl falsch, die Zahl sagt wenig über die App.
+
 ## Training
 
 `train/train.py`: Tajweed-v2 lernt mit zerschnittenen, falsch zusammengesetzten Rezitationen und echten Lernenden (RetaSy), damit es schreibt, was zu hören ist.

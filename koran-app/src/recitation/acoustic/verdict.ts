@@ -157,7 +157,10 @@ export async function gatherOpinions({ reference, spans, pcm, sampleAt, frames, 
 }
 
 /** Gewicht je Meinung, je Art ein Grundwert (gelernt: tools/model/ears/learn-weights.py). */
-const WEIGHTS: Record<EarName, number> & { best: number; least: number } = { muaalem: 0.88, tajweed: 1.24, tilawa: 0.89, best: -0.15, least: -0.04 };
+type Weights = Record<EarName, number> & { best: number; least: number };
+const WEIGHTS: Weights = { muaalem: 0.88, tajweed: 1.24, tilawa: 0.89, best: -0.15, least: -0.04 };
+/** Für typische Fehler (`typical.ts`): Tilawa zählt kaum, weil es fast immer zum richtigen Wort neigt. */
+export const TYPICAL_WEIGHTS: Weights = { ...WEIGHTS, muaalem: 0.9, tajweed: 0.8, tilawa: 0.2 };
 const BASE = -2.59;
 const KIND: Record<SlipKind, number> = { letter: -0.2, gone: -2.17, vowel: 2.14, lost: -0.86, long: 0.22, short: -0.69, other: 2.14 };
 /** Ab hier gibt es einen Hinweis. */
@@ -181,7 +184,7 @@ export function limitFor({ slip, atEnd }: Judged): number {
  * Über `limitFor` = wahrscheinlich falsch gesagt. Muaalem und mindestens eines der anderen beiden müssen den falschen Laut
  * besser finden als den richtigen: Ein einzelnes Modell kippt manchmal (qul wie qal).
  */
-export function judge({ slip, opinions }: Pick<Judged, 'slip' | 'opinions'>): number {
+export function judge({ slip, opinions }: Pick<Judged, 'slip' | 'opinions'>, weights: Weights = WEIGHTS): number {
   const { muaalem, tajweed, tilawa } = opinions;
   if (muaalem === null || muaalem <= 0 || Math.max(tajweed ?? -1, tilawa ?? -1) <= 0) return -Infinity;
   // Anderer langer Vokal: nur, wenn alle drei ihn hören. An 807 Aufnahmen kein Fehlalarm bei rund 2.600 langen Vokalen, sonst 7.
@@ -190,7 +193,7 @@ export function judge({ slip, opinions }: Pick<Judged, 'slip' | 'opinions'>): nu
   const m = scaled(muaalem);
   const a = scaled(tajweed ?? tilawa ?? 0);
   const b = scaled(tilawa ?? tajweed ?? 0);
-  return BASE + KIND[slip.kind] + WEIGHTS.muaalem * m + WEIGHTS.tajweed * a + WEIGHTS.tilawa * b + WEIGHTS.best * Math.min(m, Math.max(a, b)) + WEIGHTS.least * Math.min(m, a, b);
+  return BASE + KIND[slip.kind] + weights.muaalem * m + weights.tajweed * a + weights.tilawa * b + weights.best * Math.min(m, Math.max(a, b)) + weights.least * Math.min(m, a, b);
 }
 
 const LETTER = /[\u0621-\u063a\u0641-\u064a\u0671]/;
