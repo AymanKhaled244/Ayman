@@ -1,7 +1,7 @@
 # Android-APK bauen (geprüft am 22.12.2026 auf Linux, 4 Kerne, 16 GB)
 
 Nie im Repo bauen: `npx expo prebuild` legt `android/` an. Immer in einer Kopie arbeiten.
-Zuletzt gebaut: Commit c5f8ab0 (31.12.2026, Gestaltung „Papier und Grün“), 102 MB, SHA-256 `92dd6661205d0b785f26b1836dd7b3739721aa9668f5808a6468284e283dfdc5`. Derselbe Stand lief als x86_64-Bau im Emulator (Hinweis beim ersten Start, Startseite, Lesen, Üben, Einstellungen). Aufnahme und Erkennung dort nicht getestet, auf einem echten Handy noch nicht gestartet.
+Zuletzt gebaut: Commit 485d016 (31.12.2026, Grün und Beige, Erkennung typischer Fehler), 102 MB, SHA-256 `ee69b935b758e6c498caa996e596ae7d5bc89f392a643d3d4349b8b99aefefd3`. Nur gebaut und geprüft, nicht gestartet; der Stand davor (c5f8ab0, gleiche Oberfläche) lief als x86_64-Bau im Emulator. Aufnahme und Erkennung dort nicht getestet, auf einem echten Handy noch nicht gestartet.
 Die Datei selbst liegt nicht im Repo, Ayman hat sie im Chat bekommen.
 
 ## 1. Einmalig: Werkzeuge
