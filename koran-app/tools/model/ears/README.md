@@ -140,6 +140,11 @@ Hinweise (111 → 114), rot unverändert 49. Der App-Code selbst (nicht nur die 
 Nicht ganz unabhängig: Nach einem ersten Blick auf die Prüf-Hälfte wurde die Regel auf typische Fehler eingeschränkt. 8 Profis (904 Wörter) und die Aufnahmen der Tester (73 Wörter) bekommen
 keine neue Markierung. Bei aḍ-ḍāllīn werden nun rund 7 von 10 Laien-Aufnahmen markiert (34 von 49, vorher 4); alle 8 Profis liegen dort klar auf der richtigen Seite, das spricht für echte Fehler.
 
+**wa-ḍ-ḍuḥā (93:1)**, Aymans Frage vom 31.12.: ḍḍu bei 8 Profis durch ẓẓu, dhdhu oder ddu desselben Rezitators ersetzt: 24 von 24 gemeldet, die Originale 8 von 8 grün. Gegenprobe mit
+fremdem Rezitator: richtiges ḍ bleibt 16 von 16 grün, ẓ wird 8 von 8 gemeldet. Das ging schon vor der neuen Regel. Deutliche Profi-Laute, bei Lernenden mit halb richtigem ḍ ist es ungemessen.
+
+**Am iPhone bestätigt (Ayman, 31.12.):** Fatiha 29/29 (aḍ-ḍāllīn grün), Ikhlas 15/15, absichtliches kufwan gefunden.
+
 **Geht nicht:** fehlende Verdopplung (iyāka statt iyyāka). In sechs Aufnahmen gezielt gekürzt, Muaalem und Tajweed-v2 hören keinen Unterschied (Trennschärfe rund 0,5).
 
 **Korrektur zu „Wort vertauscht 28 von 87“** (nurlingo): An den ersten 28 Stellen nachgerechnet. Wo die App grün blieb und das angeblich gesagte Wort im Koran vorkommt, sprechen alle drei Modelle klar

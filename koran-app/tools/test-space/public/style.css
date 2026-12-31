@@ -143,14 +143,15 @@ h1, h2, b, strong, dt { font-weight: 600; }
 
 /* Beanstandete Stellen */
 .places { list-style: none; margin: 0; padding: 0; }
-.place { display: grid; grid-template-columns: 1fr auto auto; align-items: center; column-gap: 6px; padding: 14px 0; border-top: 1px solid var(--line); }
-.place-what { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; font-size: 16px; line-height: 22px; }
+.place { display: grid; grid-template-columns: 1fr auto auto; align-items: center; column-gap: 2px; padding: 14px 0 8px; border-top: 1px solid var(--line); }
+/* Was war über die ganze Breite, darunter die Wörter neben den Knöpfen: sonst bricht „Gehört: … statt …“ auf dem iPhone um. */
+.place-text { display: contents; }
+.place-what { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; font-size: 16px; line-height: 22px; }
 .place-what b { font-weight: 600; white-space: nowrap; }
 .place-words { display: block; color: var(--muted); font-size: 16px; line-height: 54px; }
-.place-words:empty { display: none; }
 .place-words .ar { font-family: var(--quran); font-size: 27px; color: var(--ink); }
 .place-words .ar.wrong { color: var(--wrong); } .place-words .ar.vowel { color: var(--vowel); } .place-words .ar.missing { color: var(--missing); }
-.listen { color: var(--green); min-width: 60px; min-height: 60px; padding: 0; border: 0; background: transparent; display: grid; justify-items: center; align-content: center; gap: 3px; font-size: 14px; line-height: 18px; font-weight: 600; }
+.listen { color: var(--green); min-width: 54px; min-height: 60px; padding: 0; border: 0; background: transparent; display: grid; justify-items: center; align-content: center; gap: 3px; font-size: 14px; line-height: 18px; font-weight: 600; }
 .listen-icon { display: grid; place-items: center; }
 .listen-icon svg { width: 30px; height: 30px; }
 .listen:active { background: var(--sage); border-radius: 14px; }
