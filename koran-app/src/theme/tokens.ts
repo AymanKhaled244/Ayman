@@ -1,6 +1,6 @@
 /**
- * Gestaltung „Rote Punkte“ (DESIGN.md): schwarze Tinte auf Weiß, Safran als einzige große Farbfläche und farbige
- * Tinten-Punkte als Rückmeldung am Wort, wie die Lesezeichen in den ältesten Koran-Handschriften. Bewusst kein Türkis/Petrol.
+ * Gestaltung „Papier und Grün“ (DESIGN.md): beiges Papier, tiefes Grün für Schrift und Knöpfe. Rot steht nur für
+ * Aufnahme und Fehler, Marineblau nur für „Aussprache prüfen“. Bewusst kein Türkis/Petrol, kein Gelb, kein Schwarz.
  *
  * Wort-Status immer in Farbe und Form (`WordDot`). Alle Textfarben erfüllen WCAG AA (≥ 4,5 : 1) auf ihrem Untergrund.
  */
@@ -13,18 +13,18 @@ export interface Palette {
   /** Gedrückt, Schiene */
   sunken: string;
   hairline: string;
-  /** Tinte: Haupttext, kräftige Linien */
+  /** Haupttext */
   ink: string;
   inkMuted: string;
   /** nur groß oder dekorativ */
   inkFaint: string;
-  /** Hauptknopf, Auswahl, Links (hell Tinte, auf Schwarz Safran) */
+  /** Hauptknopf, Auswahl, Links */
   accent: string;
   onAccent: string;
-  /** Safran-Fläche: zweite Knöpfe, gerade klingendes Wort */
+  /** Salbei: zweite Knöpfe, gerade klingendes Wort */
   accentSoft: string;
   onAccentSoft: string;
-  /** Kopf jeder Seite */
+  /** Kopf jeder Seite und die Leiste unten */
   band: string;
   onBand: string;
   onBandMuted: string;
@@ -44,53 +44,52 @@ export interface Palette {
 }
 
 export const lightPalette: Palette = {
-  bg: '#FFFFFF',
-  surface: '#FFFFFF',
-  sunken: '#F1EDE6',
-  hairline: '#E4DFD7',
-  ink: '#17130F', //           18,5 : 1 auf Weiß, 10,6 : 1 auf Safran
-  inkMuted: '#5F574D', //      7,1 : 1
-  inkFaint: '#8F8678',
-  accent: '#17130F',
-  onAccent: '#FFFFFF',
-  accentSoft: '#F5BC24',
-  onAccentSoft: '#17130F',
-  band: '#F5BC24',
-  onBand: '#17130F',
-  onBandMuted: '#4C3A08', //   6,3 : 1 auf Safran
-  ornament: '#5F574D',
-  highlight: '#FFF4D6',
-  correct: '#0E7347', //       5,9 : 1
-  wrong: '#CC2D1A', //         5,3 : 1
-  missing: '#8A5600', //       6,2 : 1
-  vowel: '#2747B5', //         7,9 : 1
-  recording: '#CC2D1A',
+  bg: '#F6F0E3',
+  surface: '#F6F0E3',
+  sunken: '#ECE3CF',
+  hairline: '#D2C5A7',
+  ink: '#1E2A24',
+  inkMuted: '#565C4F',
+  inkFaint: '#8C8C77',
+  accent: '#24483A',
+  onAccent: '#F6EFDF',
+  accentSoft: '#CFDBC5',
+  onAccentSoft: '#24483A',
+  band: '#E6DAC0',
+  onBand: '#24483A',
+  onBandMuted: '#4A574C',
+  ornament: '#5F6555',
+  highlight: '#E9E9D5',
+  correct: '#2A6644',
+  wrong: '#A83024',
+  missing: '#775013',
+  vowel: '#24406E',
+  recording: '#A83024',
   onRecording: '#FFFFFF',
 };
 
-/** Nacht, und immer die Leiste unten (`InkTheme`). */
 export const darkPalette: Palette = {
-  bg: '#15120E',
-  surface: '#15120E',
-  sunken: '#2A241C',
-  hairline: '#3A342C',
-  ink: '#F3EDE2', //           16 : 1
-  inkMuted: '#B3AA9C', //      8,1 : 1
-  inkFaint: '#7D7467',
-  accent: '#F5BC24', //        10,8 : 1
-  onAccent: '#17130F',
-  accentSoft: '#3D3212',
-  onAccentSoft: '#F5BC24', //  7,3 : 1
-  band: '#211C16',
-  onBand: '#F5BC24', //        9,7 : 1
-  onBandMuted: '#B3AA9C',
-  ornament: '#B3AA9C',
-  highlight: '#2A2314',
-  correct: '#6FCF9B', //       9,8 : 1
-  wrong: '#FF7A66', //         7,3 : 1
-  missing: '#E9B44C', //       9,9 : 1
-  vowel: '#9DB4FF', //         9,3 : 1
-  recording: '#CC2D1A',
+  bg: '#131B16',
+  surface: '#131B16',
+  sunken: '#26352C',
+  hairline: '#304036',
+  ink: '#EDE5D3',
+  inkMuted: '#A9B2A2',
+  inkFaint: '#6F7B70',
+  accent: '#E4D5B2',
+  onAccent: '#1B2A21',
+  accentSoft: '#2B4336',
+  onAccentSoft: '#E4D5B2',
+  band: '#1C2A22',
+  onBand: '#E4D5B2',
+  onBandMuted: '#A9B2A2',
+  ornament: '#A9B2A2',
+  highlight: '#1E2C23',
+  correct: '#8CCBA1',
+  wrong: '#F28C7D',
+  missing: '#DFB56D',
+  vowel: '#AEC2EE',
+  recording: '#A83024',
   onRecording: '#FFFFFF',
 };
 
@@ -106,23 +105,22 @@ export const space = {
   xxxl: 48,
 } as const;
 
-/** Fast eckig: Flächen statt Karten. */
 export const radius = {
-  sm: 3,
-  md: 6,
+  sm: 11,
+  md: 14,
 } as const;
 
 /** Mindestgröße für alles Antippbare (pt). */
 export const TOUCH = 48;
 
 /**
- * Schriften (SIL Open Font License, über @expo-google-fonts geladen): Atkinson Hyperlegible Next für alles Lateinische
- * (für gute Lesbarkeit entworfen), Reem Kufi nur für große Suren-Namen. `fontWeight` wird bei diesen Schriften nicht gesetzt.
+ * Schriften (SIL Open Font License, über @expo-google-fonts geladen): Albert Sans für alles Lateinische, Amiri Bold für
+ * die Suren-Namen (dieselbe Hand wie der Koran-Text). `fontWeight` wird bei diesen Schriften nicht gesetzt.
  */
 export const fonts = {
-  regular: 'AtkinsonHyperlegibleNext_400Regular',
-  bold: 'AtkinsonHyperlegibleNext_700Bold',
-  arabic: 'ReemKufi_600SemiBold',
+  regular: 'AlbertSans_400Regular',
+  bold: 'AlbertSans_600SemiBold',
+  arabic: 'Amiri_700Bold',
 } as const;
 
 /**
@@ -130,8 +128,8 @@ export const fonts = {
  * Folgt Dynamic Type (allowFontScaling bleibt an), mit Obergrenzen je Stil.
  */
 export const type = {
-  title: { fontFamily: fonts.bold, fontSize: 32, lineHeight: 36, letterSpacing: -0.7 },
-  title2: { fontFamily: fonts.bold, fontSize: 26, lineHeight: 31, letterSpacing: -0.4 },
+  title: { fontFamily: fonts.bold, fontSize: 32, lineHeight: 36, letterSpacing: -0.4 },
+  title2: { fontFamily: fonts.bold, fontSize: 26, lineHeight: 31, letterSpacing: -0.3 },
   title3: { fontFamily: fonts.bold, fontSize: 21, lineHeight: 26, letterSpacing: -0.2 },
   headline: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 23 },
   body: { fontFamily: fonts.regular, fontSize: 17, lineHeight: 25 },

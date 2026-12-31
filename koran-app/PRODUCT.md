@@ -55,3 +55,4 @@ Die Erkennung läuft komplett auf dem Gerät, kostenlos und ohne Konto. Aufnahme
 ## Accessibility & Inclusion
 
 WCAG AA für Text, Tippflächen mindestens 48, Status immer mit Farbe und Form, Schriftgröße des Systems wird übernommen, Bewegung reduzierbar, Koran-Text von rechts nach links.
+- Ayman, 31.12.2026: Safran und Schwarz gefallen ihm gar nicht („Gelb ist echt nicht gut“). Er will Grün und Beige mit ganz wenig Marine oder Rot; gewählt: beiger Kopf, grüne Koran-Schrift, grüne Knöpfe (siehe `DESIGN.md`).

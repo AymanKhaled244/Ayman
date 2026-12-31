@@ -182,7 +182,7 @@ export default function SettingsScreen() {
         accessibilityRole="button"
         accessibilityLabel="Über die App"
         accessibilityHint="Zweck, Datenschutz, Quellen und Lizenzen"
-        style={({ pressed }) => [styles.link, { borderTopColor: t.colors.ink, opacity: pressed ? 0.6 : 1 }]}>
+        style={({ pressed }) => [styles.link, { borderTopColor: t.colors.hairline, opacity: pressed ? 0.6 : 1 }]}>
         <View style={styles.flex}>
           <Text style={[t.type.headline, { color: t.colors.ink }]}>Über die App</Text>
           <Text style={[t.type.subhead, { color: t.colors.inkMuted }]}>Datenschutz, Quellen und Lizenzen</Text>
@@ -205,7 +205,7 @@ function StepButton({
   onPress: () => void;
 }) {
   const t = useTheme();
-  const bar = { backgroundColor: t.colors.ink };
+  const bar = { backgroundColor: t.colors.onAccentSoft };
   return (
     <Pressable
       onPress={onPress}
@@ -216,7 +216,7 @@ function StepButton({
       style={({ pressed }) => [
         styles.step,
         {
-          borderColor: t.colors.ink,
+          backgroundColor: t.colors.accentSoft,
           borderRadius: t.radius.md,
           opacity: disabled ? 0.35 : pressed ? 0.7 : 1,
         },
@@ -242,7 +242,6 @@ const styles = StyleSheet.create({
   step: {
     width: 56,
     height: 56,
-    borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -271,6 +270,6 @@ const styles = StyleSheet.create({
     gap: 12,
     minHeight: 72,
     paddingVertical: 10,
-    borderTopWidth: 2,
+    borderTopWidth: 1,
   },
 });

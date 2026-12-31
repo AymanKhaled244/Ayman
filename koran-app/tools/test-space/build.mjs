@@ -90,8 +90,8 @@ const inlineJs = (js) => {
 swap('href="icon.svg"', `href="data:image/svg+xml;base64,${fs.readFileSync(pub('icon.svg')).toString('base64')}"`);
 // Schriften aus den Paketen der App (SIL Open Font License): So fragt die Seite keinen Google-Server.
 const FONTS = [
-  ['Amiri Quran', 'amiri-quran', 400, 'Regular'], ['Reem Kufi', 'reem-kufi', 600, 'SemiBold'],
-  ['Atkinson Hyperlegible Next', 'atkinson-hyperlegible-next', 400, 'Regular'], ['Atkinson Hyperlegible Next', 'atkinson-hyperlegible-next', 700, 'Bold'],
+  ['Amiri Quran', 'amiri-quran', 400, 'Regular'], ['Amiri', 'amiri', 700, 'Bold'],
+  ['Albert Sans', 'albert-sans', 400, 'Regular'], ['Albert Sans', 'albert-sans', 600, 'SemiBold'],
 ];
 const fontFaces = FONTS.map(([family, folder, weight, name]) => {
   const file = path.join(appRoot, 'node_modules/@expo-google-fonts', folder, `${weight}${name}`, `${family.replace(/ /g, '')}_${weight}${name}.ttf`);

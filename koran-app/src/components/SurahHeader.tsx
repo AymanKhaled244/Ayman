@@ -11,7 +11,7 @@ interface SurahHeaderProps {
   basmala: string | null;
 }
 
-/** Kopf einer Sure: der arabische Name groß auf Safran, darunter die Bedeutung (die Umschrift steht in der Kopfzeile). */
+/** Kopf einer Sure: der arabische Name groß in Grün, darunter die Bedeutung (die Umschrift steht in der Kopfzeile). */
 export function SurahHeader({ info, learned, basmala }: SurahHeaderProps) {
   const t = useTheme();
   const { width, height } = useWindowDimensions();

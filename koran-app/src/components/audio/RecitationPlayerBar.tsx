@@ -20,7 +20,7 @@ interface RecitationPlayerBarProps {
 }
 
 /**
- * Abspiel-Leiste: Safran-Knopf, Scheich und Vers, daneben
+ * Abspiel-Leiste: grüner Knopf, Scheich und Vers, daneben
  * leise Pillen für „Vers wiederholen“, Tempo und Schließen. Ohne eigene Karte – sie sitzt
  * im unteren Blatt der Sure. Nur Theme-Farben und -Schriften, alles ≥ 44 pt antippbar.
  */

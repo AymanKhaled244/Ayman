@@ -5,7 +5,7 @@ import { isWordInRange } from '@/audio/playback';
 import { sameRange } from '@/audio/verseHighlight';
 import { verseMarker } from '@/state/format';
 import { sameMarks, type WordMark } from '@/state/wordMarks';
-import { alpha, useTheme, type Palette } from '@/theme';
+import { useTheme, type Palette } from '@/theme';
 
 import { WordDot } from './WordDot';
 
@@ -36,7 +36,7 @@ export interface VerseTextProps {
  */
 const INVISIBLE = 'rgba(255, 255, 255, 0)';
 
-/** Falsches, Fehlendes und Zweifelhaftes in seiner Farbe, Richtiges bleibt schwarz. Dazu kommt der Punkt (`WordDot`). */
+/** Falsches, Fehlendes und Zweifelhaftes in seiner Farbe, Richtiges bleibt in der Textfarbe. Dazu kommt der Punkt (`WordDot`). */
 function markStyle(mark: WordMark, c: Palette): TextStyle | undefined {
   switch (mark) {
     case 'wrong':
@@ -75,8 +75,8 @@ function VerseTextBase({
   const t = useTheme();
   const c = t.colors;
   const anyHidden = !!marks && marks.some((m) => m === 'hidden' || m === 'hiddenWrong');
-  // „Gerade gesprochen“ (Mitlesen oder angetippt): Safran hinter dem Wort.
-  const speaking: TextStyle = { backgroundColor: t.scheme === 'dark' ? alpha(c.accent, 0.3) : c.accentSoft };
+  // „Gerade gesprochen“ (Mitlesen oder angetippt): Salbei hinter dem Wort.
+  const speaking: TextStyle = { backgroundColor: c.accentSoft };
 
   const marker = (
     <Text style={{ color: learned ? c.correct : c.ornament }} accessibilityLabel={`Vers ${verse}`}>

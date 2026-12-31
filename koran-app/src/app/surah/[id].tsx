@@ -45,7 +45,7 @@ import {
   type MemorizeAttempt,
 } from '@/state/recitationSession';
 import { memorizeMarks, practiceMarks, type WordMark } from '@/state/wordMarks';
-import { InkTheme, useTheme } from '@/theme';
+import { useTheme } from '@/theme';
 import type { AlignmentResult } from '@/types';
 
 type Mode = 'read' | 'practice' | 'memorize';
@@ -191,7 +191,9 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
     const tick = () => {
       if (settling.current !== run) return;
       scrollRetries.current = 0;
-      listRef.current?.scrollToIndex({ index: run.verse - 1, animated: false, viewPosition: 0.1 });
+      // Beim ersten Vers gehört der Kopf mit dem Namen dazu, sonst wäre er angeschnitten.
+      if (run.verse === 1) listRef.current?.scrollToOffset({ offset: 0, animated: false });
+      else listRef.current?.scrollToIndex({ index: run.verse - 1, animated: false, viewPosition: 0.1 });
       if (Date.now() < run.until) setTimeout(tick, 120);
       else run.ticking = false;
     };
@@ -842,23 +844,21 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
       />
 
       {panel ? (
-        <InkTheme>
-          <Dock bottomInset={insets.bottom}>
-            <View style={styles.notice}>
-              <AudioNotice
-                message={ownAudio.error ?? wordAudio.error}
-                onDismiss={ownAudio.error ? ownAudio.clearError : wordAudio.clearError}
-              />
-            </View>
-            {panel}
-          </Dock>
-        </InkTheme>
+        <Dock bottomInset={insets.bottom}>
+          <View style={styles.notice}>
+            <AudioNotice
+              message={ownAudio.error ?? wordAudio.error}
+              onDismiss={ownAudio.error ? ownAudio.clearError : wordAudio.clearError}
+            />
+          </View>
+          {panel}
+        </Dock>
       ) : null}
     </View>
   );
 }
 
-/** Die Leiste unten: schwarze Tinte, auch bei heller Darstellung. */
+/** Die Leiste unten, im selben Beige wie der Kopf. */
 function Dock({ children, bottomInset }: { children: ReactNode; bottomInset: number }) {
   const t = useTheme();
   return (

@@ -1,4 +1,4 @@
-import { createContext, createElement, useContext, useMemo, type ReactNode } from 'react';
+import { useMemo } from 'react';
 import { PixelRatio, useColorScheme } from 'react-native';
 
 import { useSettings } from '@/state/settings';
@@ -57,19 +57,11 @@ export function quranOverhang(fontSize: number): number {
   return Math.ceil(fontSize * 0.56 * Math.min(PixelRatio.getFontScale(), 1.4));
 }
 
-const OnInk = createContext(false);
-
-/** Alles darin steht auf schwarzer Tinte, auch bei heller Darstellung: die Leiste unten. */
-export function InkTheme({ children }: { children: ReactNode }) {
-  return createElement(OnInk.Provider, { value: true }, children);
-}
-
 /** Aktuelles Farbschema (Einstellung oder System) plus Schriftmaße. */
 export function useTheme(): Theme {
   const { settings } = useSettings();
   const system = useColorScheme();
-  const onInk = useContext(OnInk);
-  const scheme = onInk ? 'dark' : resolveScheme(settings.theme, system);
+  const scheme = resolveScheme(settings.theme, system);
   const fontScale = settings.fontScale;
   return useMemo(() => {
     const colors = scheme === 'dark' ? darkPalette : lightPalette;

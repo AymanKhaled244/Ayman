@@ -69,7 +69,7 @@ export default function AboutScreen() {
           />
           <Source
             title="Schriften"
-            text="Amiri Quran von Khaled Hosny, Reem Kufi (ebenfalls Khaled Hosny) und Atkinson Hyperlegible Next (Braille Institute), alle SIL Open Font License 1.1. Symbole: Material Symbols von Google, Apache License 2.0."
+            text="Amiri Quran von Khaled Hosny, Amiri (ebenfalls Khaled Hosny) und Albert Sans (Andreas Rasmussen), alle SIL Open Font License 1.1. Symbole: Material Symbols von Google, Apache License 2.0."
           />
           <Source
             title="Spracherkennung"

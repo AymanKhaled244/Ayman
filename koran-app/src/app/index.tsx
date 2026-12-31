@@ -83,7 +83,7 @@ export default function SurahListScreen() {
         ) : null}
       </View>
 
-      <View style={[styles.search, { marginHorizontal: t.space.lg, borderBottomColor: t.colors.ink, borderBottomWidth: focused ? 3 : 2 }]}>
+      <View style={[styles.search, { marginHorizontal: t.space.lg, borderBottomColor: focused ? t.colors.accent : t.colors.hairline, borderBottomWidth: focused ? 2 : 1 }]}>
         <TextInput
           value={query}
           onChangeText={setQuery}

@@ -1,7 +1,7 @@
 import { AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
-import { AtkinsonHyperlegibleNext_400Regular } from '@expo-google-fonts/atkinson-hyperlegible-next/400Regular';
-import { AtkinsonHyperlegibleNext_700Bold } from '@expo-google-fonts/atkinson-hyperlegible-next/700Bold';
-import { ReemKufi_600SemiBold } from '@expo-google-fonts/reem-kufi/600SemiBold';
+import { AlbertSans_400Regular } from '@expo-google-fonts/albert-sans/400Regular';
+import { AlbertSans_600SemiBold } from '@expo-google-fonts/albert-sans/600SemiBold';
+import { Amiri_700Bold } from '@expo-google-fonts/amiri/700Bold';
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider, useRouter, type Theme as NavTheme } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -25,9 +25,9 @@ export default function RootLayout() {
   // Nur die Stärken laden, die die App wirklich nutzt (Einzel-Importe statt ganzer Familien).
   const [fontsLoaded, fontError] = useFonts({
     AmiriQuran_400Regular,
-    AtkinsonHyperlegibleNext_400Regular,
-    AtkinsonHyperlegibleNext_700Bold,
-    ReemKufi_600SemiBold,
+    AlbertSans_400Regular,
+    AlbertSans_600SemiBold,
+    Amiri_700Bold,
   });
   // Abgelaufene Zeitmarken fürs Mitlesen löschen (höchstens 7 Tage speichern – Quran-Foundation-Bedingungen).
   useEffect(() => {

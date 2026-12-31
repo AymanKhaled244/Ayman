@@ -1,48 +1,49 @@
-# Gestaltung „Rote Punkte“
+# Gestaltung „Papier und Grün“
 
-Seit 30.12.2026, ersetzt „Morgenlicht“. Anlass: Ayman wollte es komplett neu, ästhetisch und ohne KI-Look.
+Seit 31.12.2026. Ayman fand Safran und Schwarz („Rote Punkte“, 30.12.) hässlich und wollte wieder Grün und Beige, dazu ganz wenig Marine oder Rot. Von drei gezeigten Varianten hat er diese gewählt. **Kein Gelb, kein Schwarz.**
 
 ## Idee
 
-In den ältesten Koran-Handschriften stand der Text in schwarzer Tinte, und Lehrer setzten farbige Punkte daran, damit man richtig rezitiert. Genau das tut diese App. Darum:
-**Der Koran-Text bleibt schwarz, die Rückmeldung ist ein farbiger Punkt am Wort.** Der Aufnahme-Knopf ist der rote Punkt.
+Beiges Papier, tiefes Grün für Schrift und Knöpfe, wie ein gut gemachtes Buch. In den ältesten Koran-Handschriften setzten Lehrer farbige Punkte an den Text, damit man richtig rezitiert. Das tut die App auch: **Die Rückmeldung ist ein farbiger Punkt unter dem Wort.**
 
 ## Farben
 
 | Rolle | Hell | Nacht |
 |---|---|---|
-| Seite | `#FFFFFF` | `#15120E` |
-| Tinte (Text, Hauptknopf, Aufnahme-Leiste) | `#17130F` | `#F3EDE2` |
-| Safran (die einzige große Farbfläche: Kopf) | `#F5BC24` | als Schrift und Zeichen auf dunklem Kopf |
-| Zweittext | `#5F574D` | `#B3AA9C` |
-| Linie | `#E4DFD7` | `#3A342C` |
-| richtig | `#0E7347` | `#6FCF9B` |
-| falsch, Aufnahme | `#CC2D1A` | `#FF7A66` |
-| Aussprache prüfen | `#2747B5` | `#9DB4FF` |
-| ausgelassen | `#8A5600` | `#E9B44C` |
+| Seite | `#F6F0E3` | `#131B16` |
+| Kopf und Leiste unten | `#E6DAC0` | `#1C2A22` |
+| Grün: Suren-Namen, Hauptknopf, Auswahl | `#24483A` | Beige `#E4D5B2` |
+| Salbei: zweite Knöpfe, klingendes Wort | `#CFDBC5` | `#2B4336` |
+| Text | `#1E2A24` | `#EDE5D3` |
+| Zweittext | `#565C4F` | `#A9B2A2` |
+| Linie | `#D2C5A7` | `#304036` |
+| richtig | `#2A6644` | `#8CCBA1` |
+| falsch, Aufnahme (einziges Rot) | `#A83024` | `#F28C7D` |
+| Aussprache prüfen (einziges Marineblau) | `#24406E` | `#AEC2EE` |
+| ausgelassen | `#775013` | `#DFB56D` |
 
-Grün, Rot, Blau und Ocker kommen nur als Rückmeldung vor, nie als Schmuck. Alle Texte haben mindestens 4,5 : 1.
+Rot, Marine und Ocker kommen nur als Rückmeldung vor (Rot auch am Aufnahme-Knopf), nie als Schmuck. Alle Texte haben mindestens 4,5 : 1, auch auf dem dunkleren Beige.
 
 ## Zeichen am Wort
 
 Form und Farbe zusammen, damit es auch ohne Farbsehen geht: richtig = kleiner voller Punkt, falsch = volle Raute, Aussprache prüfen = offene Raute, ausgelassen = leerer Ring, nicht sicher = Strich.
-Die Raute ist der Punkt der Rohrfeder. Im Ergebnis steht dieselbe Reihe noch einmal, ein Zeichen je Wort, in Leserichtung.
+Im Ergebnis steht dieselbe Reihe noch einmal, ein Zeichen je Wort, in Leserichtung.
 
 ## Schriften
 
 - Koran: Amiri Quran, sonst nichts.
-- Arabische Suren-Namen groß: Reem Kufi 600 (an die frühe kufische Schrift angelehnt). Nie für Fließtext, dafür Amiri Quran.
-- Alles Lateinische: Atkinson Hyperlegible Next 400 und 700, vom Braille Institute für gute Lesbarkeit entworfen, auch für Ältere.
+- Suren-Namen groß: Amiri Bold, dieselbe Hand wie der Koran-Text.
+- Alles Lateinische: Albert Sans 400 und 600.
 
 ## Regeln
 
-- Flächen statt Karten. Keine Schatten, keine Verläufe, keine runden Kacheln um Symbole, keine Pillen. Ecken höchstens 6.
-- Hauptknopf schwarz, Text links, Symbol rechts. Weitere Aktionen als Zeile mit feiner Linie.
+- Flächen statt Karten. Keine Schatten, keine Verläufe, keine Kacheln um Symbole, keine Pillen. Ecken 14 an Knöpfen, 11 im Umschalter.
+- Hauptknopf grün, Text links, Symbol rechts. Weitere Aktionen als Zeile mit feiner Linie.
 - Keine Dachzeilen über Überschriften, keine Emojis, keine Zierornamente am Koran-Text.
 - Tippflächen mindestens 48. Bewegung nur, wenn sie etwas zeigt (Pegel, Rechnen).
 
 ## In der App
 
-- Farben und Schriften nur aus `src/theme/tokens.ts`. Die Leiste unten steht immer auf schwarzer Tinte (`InkTheme`), auch bei heller Darstellung.
+- Farben und Schriften nur aus `src/theme/tokens.ts`; die Testseite hat dieselben Werte oben in `tools/test-space/public/style.css`.
 - Zeichen am Wort: `WordDot`. In „Üben“ und „Auswendig“ steht jedes Wort für sich (`VerseText` mit `dots`), der Platz für den Punkt ist von Anfang an da, damit beim Rezitieren nichts springt. Verdeckte Wörter sind Linien wie im Lückentext.
-- App-Symbol: das ب, mit dem der Koran beginnt, sein Punkt in Rot. Neu erzeugen mit `node tools/icon/build.mjs`.
+- App-Symbol: das ب, mit dem der Koran beginnt, grün auf Beige, sein Punkt in Rot. Neu erzeugen mit `node tools/icon/build.mjs`.

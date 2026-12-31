@@ -10,7 +10,7 @@
 - ✅ Oberfläche: Suren-Liste, Lesen, Üben, Auswendig, Einstellungen, Über die App
 - ✅ Live-Rückmeldung beim Rezitieren: rot + sanfter Ton + leichte Vibration, Klang bei fehlerfreiem Vers
 - ✅ Vier Sprachmodelle zusammen (352 MB, ein Download): eins findet die Wörter, drei prüfen die Aussprache; Whisper ist entfernt. Eigene Kopie: huggingface.co/KoranApp/koran-app-models
-- ✅ Neue Gestaltung „Rote Punkte“ (30.12., App und Testseite, hell und dunkel): Safran, schwarze Tinte, unter jedem Wort ein farbiger Punkt. Neues App-Symbol (ب mit rotem Punkt) und Startbild. Regeln in `DESIGN.md`
+- ✅ Neue Gestaltung „Papier und Grün“ (31.12., App und Testseite, hell und dunkel), von Ayman aus drei Varianten gewählt: Beige, tiefes Grün, unter jedem Wort ein farbiger Punkt. App-Symbol (grünes ب mit rotem Punkt) und Startbild passend. Regeln in `DESIGN.md`
 - ✅ Audio: Wort antippen → Aussprache; 7 Scheichs (Alafasy, Husary, Husary Lehr-Stil, Minshawi, Abdul Basit ×2, Sudais); Mitlesen Wort für Wort mit Auto-Scrollen; Vers wiederholen, Tempo 0,75–1,25×
   - Quelle: Quran Foundation (quran.com), Werbung erlaubt, Nennung Pflicht (in „Über die App“). Details: `docs/audio-sources.md`
   - Risiko: Schnittstelle für Mitlese-Zeiten ist „veraltet“ – fällt sie weg, laufen Audio + Wort antippen weiter, nur das Aufleuchten nicht
@@ -41,7 +41,7 @@
 - Genauigkeit vor Geschwindigkeit. Neue iPhones (14+) haben Vorrang, iPhone 11–13 nur „halbwegs benutzbar“.
 - Fehler = rot + kurzer, sanfter Bass-Ton (nicht demotivierend).
 - Gratis für alle, Geld später.
-- Design: **„Rote Punkte“** (30.12., ersetzt „Morgenlicht“), hell ist Standard, dunkel wählbar. Fehler-Ton: **1 (Holz-Tok)**.
+- Design: **„Papier und Grün“** (31.12.), kein Gelb, kein Schwarz, hell ist Standard, dunkel wählbar. Fehler-Ton: **1 (Holz-Tok)**.
 - Neu gewünscht: Wort antippen → richtige Aussprache hören (wie quran.com), Rezitationen großer Scheichs anhören, dabei Wort für Wort mitlesen.
 
 ## Was Ayman tun muss

@@ -15,7 +15,7 @@ interface SegmentedControlProps<T extends string> {
   disabled?: boolean;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
-  /** Liegt auf der Farbfläche im Kopf. */
+  /** Liegt auf dem beigen Kopf. */
   onBand?: boolean;
 }
 
@@ -31,7 +31,6 @@ export function SegmentedControl<T extends string>({
 }: SegmentedControlProps<T>) {
   const t = useTheme();
   const ink = onBand ? t.colors.onBand : t.colors.ink;
-  const paper = onBand ? t.colors.band : t.colors.bg;
   return (
     <View
       accessibilityRole="tablist"
@@ -39,7 +38,7 @@ export function SegmentedControl<T extends string>({
       style={[
         styles.track,
         {
-          borderColor: ink,
+          backgroundColor: onBand ? t.colors.bg : t.colors.sunken,
           borderRadius: t.radius.md,
           opacity: disabled ? 0.5 : 1,
         },
@@ -60,7 +59,7 @@ export function SegmentedControl<T extends string>({
             accessibilityState={{ selected, disabled: !!disabled }}
             style={({ pressed }) => [
               styles.segment,
-              { borderRadius: t.radius.sm, backgroundColor: selected ? ink : 'transparent', opacity: pressed && !selected ? 0.6 : 1 },
+              { borderRadius: t.radius.sm, backgroundColor: selected ? t.colors.accent : 'transparent', opacity: pressed && !selected ? 0.6 : 1 },
             ]}>
             <Text
               numberOfLines={1}
@@ -69,7 +68,7 @@ export function SegmentedControl<T extends string>({
               minimumFontScale={0.8}
               style={[
                 t.type.headline,
-                { color: selected ? paper : ink },
+                { color: selected ? t.colors.onAccent : ink },
               ]}>
               {opt.label}
             </Text>
@@ -83,7 +82,7 @@ export function SegmentedControl<T extends string>({
 const styles = StyleSheet.create({
   track: {
     flexDirection: 'row',
-    borderWidth: 2,
+    padding: 3,
   },
   segment: {
     flexGrow: 1,
