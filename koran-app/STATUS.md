@@ -17,7 +17,7 @@
 - ✅ Sprachmodell nicht im iCloud-Backup (Apple-Regel 2.23)
 - ✅ Neue Erkennung in App und Testseite: bei Laien-Stimmen 1 % statt 12 % der richtigen Wörter zu Unrecht rot, 104 von 113 absichtlichen Fehlern erkannt – Details `tools/model/acoustic-test/README.md`
 - ✅ Testseite öffentlich, ohne Anmeldung: https://koranapp-koran-test.static.hf.space (am iPhone und auf Android-Handys von ersten Testern benutzt) Stand 30.12. abends: Commit 4e89fdd mit vier Modellen (352 MB), Wörter färben sich schon beim Rezitieren (am iPhone ungetestet), Ton sauber umgewandelt, Aufnahme-Anfang im Zweifel zweimal gehört
-- ✅ Android-App (APK, 102 MB, kostenlos ohne Store) mit neuer Gestaltung gebaut (30.12. abends); alle Bildschirme liefen im simulierten Handy, Aufnahme und Erkennung dort nicht getestet; **auf einem echten Handy noch nie gelaufen**. Anleitung: `docs/android-bauen.md`
+- ✅ Android-App (APK, 102 MB, kostenlos ohne Store) in Grün und Beige gebaut (31.12.); die wichtigsten Bildschirme liefen im simulierten Handy, Aufnahme und Erkennung dort nicht getestet; **auf einem echten Handy noch nie gelaufen**. Anleitung: `docs/android-bauen.md`
 - ✅ Unabhängige Kontrolle der Erkennung abgeschlossen: kein schwerer Fehler offen, kleinere Punkte in `HANDOVER.md`
 - ✅ Kleine Fehler im Wort: falsche Konsonanten, Vorsilben und Endungen werden rot, falsche Kurzvokale „Aussprache prüfen“; الٓمٓ usw. nie mehr falsch; ausgelassener Vers als eine Zeile
 - ✅ Fehler behoben: In 2719 von 6236 Versen saßen Markierung und Wort-Ton auf dem falschen Wort; ein Test prüft jetzt alle Verse
