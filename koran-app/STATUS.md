@@ -23,6 +23,8 @@
 - ✅ Sprachmodell nicht im iCloud-Backup (Apple-Regel 2.23)
 - ✅ Neue Erkennung in App und Testseite: bei Laien-Stimmen 1 % statt 12 % der richtigen Wörter zu Unrecht rot, 104 von 113 absichtlichen Fehlern erkannt – Details `tools/model/acoustic-test/README.md`
 - ✅ Testseite öffentlich, ohne Anmeldung: https://koranapp-koran-test.static.hf.space (am iPhone und auf Android-Handys von ersten Testern benutzt) Stand 30.12. abends: Commit 4e89fdd mit vier Modellen (352 MB), Wörter färben sich schon beim Rezitieren (am iPhone ungetestet), Ton sauber umgewandelt, Aufnahme-Anfang im Zweifel zweimal gehört
+- ✅ **Android-App mit den neuen Mushaf-Seiten** gebaut (01.01. abends, 103 MB, Stand 80c772b). Im simulierten Handy geprüft: Seite, Verdecken, Aufdecken, Blättern vor und zurück. Das simulierte Handy ist sehr langsam und verschluckte einzelne Wischer; Blättern, Ton und Aufnahme müssen auf einem echten Handy bestätigt werden
+- ⚠️ **iPhone-App noch nie gebaut.** Dafür braucht es einen Mac-Rechner: entweder einen kostenlosen von GitHub (Aymans Erlaubnis nötig) oder später Apples Entwickler-Konto (99 €/Jahr)
 - ✅ Android-App (APK, 102 MB, kostenlos ohne Store) in Grün und Beige gebaut (31.12.); die wichtigsten Bildschirme liefen im simulierten Handy, Aufnahme und Erkennung dort nicht getestet; **auf einem echten Handy noch nie gelaufen**. Anleitung: `docs/android-bauen.md`
 - ✅ Unabhängige Kontrolle der Erkennung abgeschlossen: kein schwerer Fehler offen, kleinere Punkte in `HANDOVER.md`
 - ✅ Kleine Fehler im Wort: falsche Konsonanten, Vorsilben und Endungen werden rot, falsche Kurzvokale „Aussprache prüfen“; الٓمٓ usw. nie mehr falsch; ausgelassener Vers als eine Zeile
