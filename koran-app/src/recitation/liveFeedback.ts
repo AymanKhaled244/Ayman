@@ -8,10 +8,10 @@
  *    `confirmAfter` (2) Wörter RICHTIG erkannt wurden. Das gerade gesprochene Wort
  *    (und das davor) wird also nie vorschnell markiert – der Abgleich kann es noch
  *    anders zuordnen, sobald mehr Text da ist.
- *  - Zusätzlich muss der Fehler in `stableUpdates` (2) Zwischenständen hintereinander
- *    auftauchen – außer es folgen schon `confirmAfterFast` (4) richtige Wörter und
- *    das Wort galt nicht gerade eben noch als richtig.
- *    Das Modell ändert den offenen Teil zwischen zwei Schritten manchmal ab.
+ *  - Zusätzlich muss der Fehler `stableMs` (2,5 s) lang in jedem Zwischenstand stehen,
+ *    außer es folgen schon `confirmAfterFast` (4) richtige Wörter und das Wort galt
+ *    nicht gerade eben noch als richtig. Das Modell ändert den offenen Teil manchmal ab.
+ *    Gemessen wird Zeit, nicht die Zahl der Zwischenstände: Die kommen je nach Gerät mehrmals pro Sekunde.
  *  - Fehlt ein ganzer Vers, genügt ein Zwischenstand: Wer schon im nächsten Vers ist, soll es sofort merken.
  *  - Unbestätigte Fehler werden neutral gezeigt (nicht rot).
  *  - Jedes Wort löst höchstens EINMAL einen Ton aus, auch wenn es später wieder
@@ -28,21 +28,23 @@ export interface LiveFeedbackOptions {
   confirmAfter: number;
   /** Ab so vielen richtigen Wörtern danach genügt ein einziger Zwischenstand. */
   confirmAfterFast: number;
-  /** Zwischenstände hintereinander, in denen der Fehler auftauchen muss. */
-  stableUpdates: number;
+  /** So lange muss der Fehler in allen Zwischenständen stehen. */
+  stableMs: number;
 }
 
 export const DEFAULT_LIVE_FEEDBACK: Readonly<LiveFeedbackOptions> = Object.freeze({
   confirmAfter: 2,
   confirmAfterFast: 4,
-  stableUpdates: 2,
+  stableMs: 2500,
 });
 
 export interface LiveFeedbackState {
   /** Wörter (`vers:wort`), für die schon ein Ton kam. */
   readonly cued: ReadonlySet<string>;
-  /** Wie viele Zwischenstände hintereinander ein Wort falsch/fehlend war; 0 = zuletzt richtig. */
-  readonly streak: ReadonlyMap<string, number>;
+  /** Seit wann ein Wort ununterbrochen falsch/fehlend ist. `correct`: Es galt schon einmal als richtig. */
+  readonly errors: ReadonlyMap<string, { since: number | null; correct: boolean }>;
+  /** Uhrzeit des letzten Zwischenstands in ms */
+  readonly at: number;
   /** Verse, für die schon der „fertig“-Klang kam. */
   readonly completed: ReadonlySet<number>;
   /** Verse mit mindestens einem bestätigten Fehler (bekommen keinen Klang). */
@@ -51,7 +53,8 @@ export interface LiveFeedbackState {
 
 export const INITIAL_LIVE_FEEDBACK: LiveFeedbackState = {
   cued: new Set(),
-  streak: new Map(),
+  errors: new Map(),
+  at: 0,
   completed: new Set(),
   flawed: new Set(),
 };
@@ -90,10 +93,11 @@ function neutral({ heard: _heard, ...word }: WordResult): WordResult {
   return { ...word, status: 'pending' };
 }
 
-/** Verarbeitet einen neuen Zwischen-Abgleich (Gesamttext bis jetzt). */
+/** Verarbeitet einen neuen Zwischen-Abgleich (Gesamttext bis jetzt). `at` = Uhrzeit in ms, gleichmäßig laufend. */
 export function updateLiveFeedback(
   prev: LiveFeedbackState,
   result: AlignmentResult,
+  at: number,
   options: Partial<LiveFeedbackOptions> = {},
 ): LiveFeedbackUpdate {
   const opt = { ...DEFAULT_LIVE_FEEDBACK, ...options };
@@ -106,7 +110,7 @@ export function updateLiveFeedback(
   const correctAfterOf = (i: number) => correctAfter[i + 1];
 
   const cued = new Set(prev.cued);
-  const streak = new Map<string, number>();
+  const errors = new Map<string, { since: number | null; correct: boolean }>();
   const completed = new Set(prev.completed);
   const flawed = new Set(prev.flawed);
   const newMistakes: LiveMistake[] = [];
@@ -122,16 +126,18 @@ export function updateLiveFeedback(
     let shown: WordResult;
     if (w.status === 'correct') {
       shown = w;
-      streak.set(key, 0);
+      errors.set(key, { since: null, correct: true });
       currentVerse = w.verse;
     } else if (isError(w)) {
-      const before = prev.streak.get(key);
-      const s = (before ?? 0) + 1;
-      streak.set(key, s);
+      const before = prev.errors.get(key);
+      const since = before?.since ?? at;
+      const correct = before?.correct ?? false;
+      errors.set(key, { since, correct });
+      const stable = at - since >= opt.stableMs;
       const after = correctAfterOf(i);
       const confirmed =
         cued.has(key) ||
-        (after >= opt.confirmAfter && (s >= opt.stableUpdates || !said.has(w.verse) || (before !== 0 && after >= opt.confirmAfterFast)));
+        (after >= opt.confirmAfter && (stable || !said.has(w.verse) || (!correct && after >= opt.confirmAfterFast)));
       if (confirmed) {
         shown = w;
         if (!cued.has(key)) {
@@ -169,7 +175,7 @@ export function updateLiveFeedback(
   }
 
   return {
-    state: { cued, streak, completed, flawed },
+    state: { cued, errors, at, completed, flawed },
     display: { words: displayWords, extraWords: result.extraWords, recitedCount, correctCount },
     newMistakes,
     newCompletedVerses,

@@ -18,6 +18,7 @@ import {
   hearLive,
   isSpeechSupported,
   LiveTranscriber,
+  liveWaitMs,
   prewarmModel,
   recognizeRecording,
   useRecitationRecorder,
@@ -28,8 +29,10 @@ import type { AlignmentResult } from '@/types';
 /** Live-Rückmeldung: aus (Einstellung/Gerät), hört mit, oder pausiert (zu langsam/Fehler). */
 export type LiveStatus = 'off' | 'listening' | 'paused';
 
-/** Erster Live-Schritt nach so viel Aufnahme, danach etwa in diesem Takt. */
-export const LIVE_STEP_MS = 2500;
+/** Rechnet ein Schritt länger, kommt die Rückmeldung zu spät. */
+const LIVE_MAX_STEP_MS = 3000;
+/** Erster Live-Schritt nach so viel Aufnahme */
+const LIVE_START_MS = 1000;
 /** Kommt in dieser Zeit kein Audio aus der wachsenden Datei an → Live aus. */
 const LIVE_NO_AUDIO_GIVE_UP_MS = 8000;
 
@@ -185,8 +188,7 @@ export function useRecitationSession({
         aligner: new LiveAligner(params.current.surah, from, hear),
         now: () => Date.now(),
       },
-      // Ein Schritt darf kaum länger rechnen als sein Takt, sonst kommt die Rückmeldung zu spät.
-      { maxStepMs: LIVE_STEP_MS + 500 },
+      { maxStepMs: LIVE_MAX_STEP_MS },
     );
     let cancelled = false;
     const alive = () => !cancelled && token.current === my;
@@ -199,9 +201,9 @@ export function useRecitationSession({
     (async () => {
       const startedAt = Date.now();
       let gotAudio = false;
-      await sleep(LIVE_STEP_MS);
+      let shownLook = '';
+      await sleep(LIVE_START_MS);
       while (alive()) {
-        const stepStart = Date.now();
         const step = await transcriber.step();
         if (!alive()) return;
         if (step.newAudioMs > 0) gotAudio = true;
@@ -214,18 +216,21 @@ export function useRecitationSession({
           pause(`zu langsam: ${Math.round(step.processingMs)} ms Rechenzeit je Schritt`);
           return;
         }
-        // Auch ohne neuen Ton (Pause) weiterzählen: ein Fehler muss in zwei
-        // Zwischenständen hintereinander auftauchen, bevor er bestätigt wird.
+        // Auch ohne neuen Ton (Pause) weiterzählen: Ein Fehler wird erst nach einer Weile bestätigt.
         if (step.evaluation && step.evaluation.correctCount > 0) {
-          const update = updateLiveFeedback(feedbackRef.current, step.evaluation);
+          const update = updateLiveFeedback(feedbackRef.current, step.evaluation, Date.now() - startedAt);
           feedbackRef.current = update.state;
-          dispatch({ type: 'LIVE', live: { display: update.display, startVerse: from } });
-          onLiveRef.current?.(update, from);
+          // Mehrmals pro Sekunde derselbe Stand: nicht jedes Mal neu zeichnen.
+          const look = update.display.words.map((w) => w.status[0]).join('');
+          if (look !== shownLook || update.newMistakes.length > 0) {
+            shownLook = look;
+            dispatch({ type: 'LIVE', live: { display: update.display, startVerse: from } });
+            onLiveRef.current?.(update, from);
+          }
           if (update.newMistakes.length > 0) cueMistake(cuesRef.current);
           else if (update.newCompletedVerses.length > 0) cueVerseDone(cuesRef.current);
         }
-        const wait = LIVE_STEP_MS - (Date.now() - stepStart);
-        if (wait > 0) await sleep(wait);
+        await sleep(liveWaitMs(step.processingMs));
       }
     })().catch((e: unknown) => pause('Fehler', e));
 

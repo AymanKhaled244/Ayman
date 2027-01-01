@@ -166,6 +166,7 @@ beforeEach(() => {
   downloads = [];
   mockExcluded.length = 0;
   mockFreeSpace = 10_000_000_000;
+  // eslint-disable-next-line import/namespace -- eslint liest hier die Web-Fassung
   model.__resetModelStoreForTests();
 });
 

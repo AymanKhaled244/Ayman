@@ -33,7 +33,7 @@ function run(steps: AlignmentResult[]): { updates: LiveFeedbackUpdate[]; state: 
   let state = INITIAL_LIVE_FEEDBACK;
   const updates: LiveFeedbackUpdate[] = [];
   for (const r of steps) {
-    const u = updateLiveFeedback(state, r);
+    const u = updateLiveFeedback(state, r, state.at + 2500);
     state = u.state;
     updates.push(u);
   }
@@ -41,6 +41,20 @@ function run(steps: AlignmentResult[]): { updates: LiveFeedbackUpdate[]; state: 
 }
 
 const shownStatus = (u: LiveFeedbackUpdate) => u.display.words.map((w) => w.status);
+
+describe('viele Zwischenstände pro Sekunde', () => {
+  it('bestätigt einen Fehler nach Zeit, nicht nach der Zahl der Zwischenstände', () => {
+    const r = result([[1, 'correct'], [1, 'wrong'], [1, 'correct'], [1, 'correct']]);
+    let state = INITIAL_LIVE_FEEDBACK;
+    const red: number[] = [];
+    for (let at = 1000; at <= 4000; at += 300) {
+      const u = updateLiveFeedback(state, r, at);
+      state = u.state;
+      if (shownStatus(u)[1] === 'wrong') red.push(at);
+    }
+    expect(red[0]).toBe(3700);
+  });
+});
 
 describe('updateLiveFeedback – keine vorschnellen Fehler', () => {
   it('the word just spoken (last word, wrong) is never flagged', () => {

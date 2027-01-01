@@ -2,12 +2,12 @@
  * Die eigene Aufnahme anhören: einen Ausschnitt (Ergebnis) oder ab einer Stelle bis zum Schluss („Meine Aufnahmen“).
  * Ein Player; teilt sich den Ton mit Wort-Audio und Rezitation (`audioFocus`). Spielt nie während einer Aufnahme.
  */
-import { useAudioPlayer } from 'expo-audio';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { claimAudio, isRecordingActive, releaseAudio, subscribeRecording } from './audioFocus';
 import { enterPlaybackMode, leavePlaybackMode } from './audioMode';
 import { AUDIO_MESSAGES } from './errors';
+import { useAudioPlayer } from './player';
 
 /** So oft meldet der Player seine Stelle; so genau endet ein Ausschnitt. */
 const TICK_MS = 50;

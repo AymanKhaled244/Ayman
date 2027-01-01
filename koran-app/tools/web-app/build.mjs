@@ -1,0 +1,87 @@
+#!/usr/bin/env node
+/**
+ * Baut die App als Web-Fassung nach tools/web-app/dist: dieselbe App (expo export), dazu der Rechenkern für den Browser.
+ *
+ *   npm run build   (einmal vorher: cd ../test-space && npm install, von dort kommen ONNX Runtime und esbuild)
+ *   npm run deploy  lädt dist/ in den Hugging-Face-Space hoch
+ *
+ * Auf dem iPhone: Link in Safari öffnen, Teilen → „Zum Home-Bildschirm“. Dann startet sie im Vollbild wie eine App.
+ */
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const app = path.resolve(here, '../..');
+const space = path.join(app, 'tools/test-space');
+const dist = path.join(here, 'dist');
+const fromSpace = createRequire(path.join(space, 'package.json'));
+const esbuild = fromSpace('esbuild');
+
+fs.rmSync(dist, { recursive: true, force: true });
+execFileSync('npx', ['expo', 'export', '-p', 'web', '--output-dir', dist], { cwd: app, stdio: ['ignore', 'ignore', 'inherit'] });
+
+// Rechenkern
+const engine = path.join(dist, 'engine');
+fs.mkdirSync(engine);
+await esbuild.build({
+  entryPoints: [path.join(space, 'public/letter-worker.js')],
+  outfile: path.join(engine, 'letter-worker.js'),
+  bundle: true,
+  format: 'esm',
+  platform: 'browser',
+  target: ['safari16.4', 'chrome100'],
+  minify: true,
+  charset: 'utf8',
+  define: { __DEV__: 'false', 'process.env.NODE_ENV': '"production"' },
+  logLevel: 'warning',
+  plugins: [
+    {
+      name: 'app-alias',
+      setup(build) {
+        build.onResolve({ filter: /^@\// }, (args) => build.resolve('./' + args.path.slice(2), { resolveDir: path.join(app, 'src'), kind: args.kind }));
+      },
+    },
+  ],
+});
+fs.copyFileSync(path.join(path.dirname(fromSpace.resolve('onnxruntime-web/wasm')), 'ort-wasm-simd-threaded.wasm'), path.join(engine, 'ort.wasm'));
+
+// Als App auf den Home-Bildschirm
+fs.copyFileSync(path.join(app, 'assets/icon.png'), path.join(dist, 'icon.png'));
+fs.writeFileSync(
+  path.join(dist, 'manifest.json'),
+  JSON.stringify({
+    name: 'Koran-App',
+    short_name: 'Koran-App',
+    lang: 'de',
+    start_url: '/',
+    scope: '/',
+    display: 'standalone',
+    orientation: 'portrait',
+    background_color: '#E6DAC0',
+    theme_color: '#E6DAC0',
+    icons: [{ src: '/icon.png', sizes: '1024x1024', type: 'image/png' }],
+  }),
+);
+const git = (...args) => execFileSync('git', args, { cwd: app, encoding: 'utf8' }).trim();
+const version = git('rev-parse', '--short', 'HEAD') + (git('status', '--porcelain', '--', '.') ? '+lokal' : '');
+const index = path.join(dist, 'index.html');
+let html = fs.readFileSync(index, 'utf8');
+html = html
+  .replace(/<html[^>]*>/, '<html lang="de">')
+  .replace(/<meta name="viewport"[^>]*>/, '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">')
+  .replace(
+    '</head>',
+    `<meta name="app-version" content="${version}"><meta name="robots" content="noindex"><meta name="theme-color" content="#E6DAC0">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Koran-App">
+<link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/icon.png">
+<style>html,body{background:#E6DAC0;overscroll-behavior:none;-webkit-touch-callout:none}body{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}input{-webkit-user-select:text;user-select:text}</style></head>`,
+  );
+if (!html.includes('viewport-fit=cover')) throw new Error('index.html sieht anders aus als erwartet');
+fs.writeFileSync(index, html);
+fs.copyFileSync(path.join(here, 'space-card.md'), path.join(dist, 'README.md'));
+fs.copyFileSync(path.join(app, 'src/quran/data/TANZIL-LICENSE.txt'), path.join(dist, 'TANZIL-LICENSE.txt'));
+console.log(`dist/ fertig, Stand ${version}`);

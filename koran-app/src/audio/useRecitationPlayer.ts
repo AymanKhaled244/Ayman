@@ -11,7 +11,6 @@
  * Neu gezeichnet wird nur, wenn sich das hervorgehobene Wort/der Status ändert – nicht bei
  * jedem Status-Tick (wichtig für lange Suren-Listen).
  */
-import { useAudioPlayer } from 'expo-audio';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { getSurah } from '@/quran';
@@ -24,6 +23,7 @@ import { getReciter, type Reciter } from './reciters';
 import { buildTimeline, highlightAt, sameHighlight, verseStartMs, verseWindow, currentVerseAt, type Highlight, type Timeline } from './segments';
 import { sourceFor } from './sources';
 import { defaultTimingDeps, loadChapterTiming, type TimingDeps } from './timingCache';
+import { useAudioPlayer } from './player';
 
 export type RecitationPhase = 'idle' | 'loading' | 'playing' | 'paused';
 

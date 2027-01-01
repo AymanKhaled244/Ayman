@@ -25,7 +25,7 @@ async function live(recording: Recording): Promise<Run> {
   const step = async (tail: AcousticFrames | null): Promise<void> => {
     const result = await aligner.align(tail);
     if (result.correctCount === 0) return;
-    const update = updateLiveFeedback(state, result);
+    const update = updateLiveFeedback(state, result, state.at + 2500);
     state = update.state;
     out.cues.push(...update.newMistakes.map((m) => m.key));
     const { words } = update.display;

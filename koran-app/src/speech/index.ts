@@ -10,4 +10,4 @@ export { cancelDownload, deleteModel, downloadModel, getModelState, useModelStat
 export { deleteRecording, deleteStrayRecordings, openAppSettings, useRecitationRecorder, type RecitationRecorder } from './recorder';
 export { abortLive, hearLive, prewarmModel, recognizeRecording } from './letterModel';
 export { createGrowingWavReader } from './liveAudio';
-export { LiveTranscriber } from './liveTranscriber';
+export { LiveTranscriber, liveWaitMs } from './liveTranscriber';

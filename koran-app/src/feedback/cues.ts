@@ -17,7 +17,7 @@ import { Platform } from 'react-native';
 
 import type { MistakeSound } from '@/types';
 
-type ExpoAudioModule = typeof import('expo-audio');
+type ExpoAudioModule = typeof import('@/audio/player');
 type HapticsModule = typeof import('expo-haptics');
 type AudioPlayer = ReturnType<ExpoAudioModule['createAudioPlayer']>;
 type CueName = 'mistake-1' | 'mistake-2' | 'mistake-3' | 'verse-done';
@@ -54,7 +54,7 @@ function expoAudio(): ExpoAudioModule | null {
   if (audioModule === undefined) {
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      audioModule = require('expo-audio') as ExpoAudioModule;
+      audioModule = require('../audio/player') as ExpoAudioModule;
     } catch {
       audioModule = null;
     }

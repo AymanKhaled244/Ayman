@@ -6,7 +6,6 @@
  *   word.playWord({ surah, verse, wordIndex });
  *   word.playingKey === wordKey(verse, wordIndex)  // gerade klingendes Wort (für leichte Markierung)
  */
-import { useAudioPlayer } from 'expo-audio';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { RefWord } from '@/types';
@@ -15,6 +14,7 @@ import { claimAudio, isRecordingActive, releaseAudio, subscribeRecording } from 
 import { enterPlaybackMode, leavePlaybackMode } from './audioMode';
 import { AUDIO_MESSAGES, classifyPlaybackError } from './errors';
 import { wordAudioUrl } from './urls';
+import { useAudioPlayer } from './player';
 
 export interface WordAudio {
   /** Spielt das Wort. `false`, wenn es nicht ging (Grund steht dann in `error`). */

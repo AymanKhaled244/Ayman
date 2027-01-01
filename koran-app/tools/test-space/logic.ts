@@ -8,7 +8,7 @@ export { BISMILLAH, getRefWords, getSurahs, getVerses } from '@/quran';
 export { PAGE_COUNT, pageOf, pageParts } from '@/quran/pages';
 export { CHUNK_MAX_MS, CHUNK_TAIL_MIN_MS, frameRms, isQuiet, msToSamples, planChunks, PCM_SAMPLE_RATE, samplesToMs } from '@/speech/pcm';
 export { to16k } from '@/speech/resample';
-export { LiveTranscriber } from '@/speech/liveTranscriber';
+export { LiveTranscriber, liveWaitMs } from '@/speech/liveTranscriber';
 export { LiveAligner } from '@/recitation/liveAligner';
 export { INITIAL_LIVE_FEEDBACK, updateLiveFeedback } from '@/recitation/liveFeedback';
 export { hear, MIN_AUDIO_MS, recognizeRecitation, TOO_QUIET_RMS } from '@/recitation/acoustic/recognize';

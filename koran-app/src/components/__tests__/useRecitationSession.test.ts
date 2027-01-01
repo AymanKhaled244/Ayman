@@ -11,7 +11,7 @@ import type { RecitationRecorder } from '@/speech';
 import { wordKey } from '@/state/recitationSession';
 import type { AlignmentResult } from '@/types';
 
-import { LIVE_STEP_MS, useRecitationSession, type RecitationSession } from '../useRecitationSession';
+import { useRecitationSession, type RecitationSession } from '../useRecitationSession';
 
 /** Länger als echt, damit jedes Wort mit allen Zeichen in seine Rahmen (je 40 ms) passt. */
 const WORD_MS = 2000;
@@ -245,15 +245,15 @@ describe('useRecitationSession', () => {
     await act(async () => session.start());
     expect(session.liveStatus).toBe('listening');
     speak(0, 5);
-    await wait(LIVE_STEP_MS + 200);
+    await wait(2700);
     if (session.state.phase !== 'recording' || !session.state.live) throw new Error('keine Live-Anzeige');
     expect(session.state.live.display.correctCount).toBe(5);
     expect(mockCues).toEqual(['verse']);
 
     speak(5, 12);
-    await wait(LIVE_STEP_MS + 200);
+    await wait(2700);
     const wrong = session.state.live.display.words[5];
-    expect(onLive.mock.lastCall[0].newMistakes).toEqual([
+    expect(onLive.mock.calls.flatMap(([update]) => update?.newMistakes ?? [])).toEqual([
       { key: wordKey(wrong.verse, wrong.wordIndex), verse: wrong.verse, wordIndex: wrong.wordIndex, kind: 'wrong' },
     ]);
     expect(mockCues).toEqual(['verse', 'mistake']);

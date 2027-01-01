@@ -2,7 +2,7 @@
  * Live-Erkennung während der Aufnahme: hört den neuen Ton in Abschnitten an und
  * liefert nach jedem Schritt den Abgleich für alles bisher Gesagte.
  *
- * Ablauf je Schritt (der Aufrufer ruft `step()` etwa alle 2–3 s auf):
+ * Ablauf je Schritt (der Aufrufer ruft `step()` so oft auf, wie `liveWaitMs` es erlaubt):
  *  1. Neue Samples holen und an den offenen „Schwanz“ (noch nicht festgeschriebenes
  *     Audio) hängen.
  *  2. Den Schwanz anhören (Buchstaben-Modell). Neues Audio, das nur Stille ist, spart das.
@@ -176,4 +176,13 @@ export class LiveTranscriber {
     if (heardAnything) this.firstRun = false;
     return { evaluation: this.evaluation, processingMs, newAudioMs };
   }
+}
+
+/** Auf schnellen Geräten zwei- bis dreimal pro Sekunde, damit die Punkte Wort für Wort kommen. */
+const LIVE_WAIT_MIN_MS = 250;
+const LIVE_WAIT_MAX_MS = 2500;
+
+/** Pause bis zum nächsten Schritt: etwa so lang wie gerechnet wurde. So bleibt das Handy höchstens halb ausgelastet und kühl. */
+export function liveWaitMs(processingMs: number): number {
+  return Math.min(LIVE_WAIT_MAX_MS, Math.max(LIVE_WAIT_MIN_MS, processingMs));
 }
