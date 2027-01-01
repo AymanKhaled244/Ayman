@@ -81,8 +81,10 @@ export async function saveRecording(uri: string, surah: number, result: Alignmen
     mistakes: savedMistakes(summarizeResult(result)),
   };
   await change((list) => addRecording(list, entry));
-  uris.set(file, uri);
-  return uri;
+  // Eine eigene Adresse: Die alte gibt die Aufnahme-Sitzung gleich frei, wie am Handy die verschobene Datei.
+  const saved = URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
+  uris.set(file, saved);
+  return saved;
 }
 
 export async function deleteSavedRecording(entry: Recording): Promise<void> {

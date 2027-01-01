@@ -125,9 +125,10 @@ export function startEngine(onProgress?: (share: number) => void): Promise<void>
 
 async function run(count: number, bytes: Record<string, Uint8Array> | undefined, onProgress?: (share: number) => void): Promise<void> {
   worker?.terminate();
-  const wasm = await fetch('/engine/ort.wasm');
-  if (!wasm.ok) throw new Error('Der Rechen-Teil ist gerade nicht erreichbar. Versuch es gleich nochmal.');
-  const wasmBinary = await wasm.arrayBuffer();
+  const packed = await fetch('/engine/ort.txt');
+  if (!packed.ok) throw new Error('Der Rechen-Teil ist gerade nicht erreichbar. Versuch es gleich nochmal.');
+  const bytesGz = Uint8Array.from(atob(await packed.text()), (c) => c.charCodeAt(0));
+  const wasmBinary = await new Response(new Blob([bytesGz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const mine = new Worker('/engine/letter-worker.js', { type: 'module' });
   worker = mine;
   markComputing(true);

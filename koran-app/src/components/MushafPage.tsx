@@ -1,5 +1,5 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BISMILLAH, getSurah, getVerseWords } from '@/quran';
 import { pageParts } from '@/quran/pages';
@@ -309,6 +309,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     overflow: 'visible',
     pointerEvents: 'none',
+    // Safari bricht ein Wort sonst mittendrin um, wenn sein Feld einen Bruchteil zu schmal gerundet ist.
+    ...(Platform.OS === 'web' ? ({ whiteSpace: 'nowrap' } as object) : null),
   },
   dot: {
     position: 'absolute',

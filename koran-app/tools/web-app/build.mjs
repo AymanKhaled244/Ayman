@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const app = path.resolve(here, '../..');
@@ -46,7 +47,30 @@ await esbuild.build({
     },
   ],
 });
-fs.copyFileSync(path.join(path.dirname(fromSpace.resolve('onnxruntime-web/wasm')), 'ort-wasm-simd-threaded.wasm'), path.join(engine, 'ort.wasm'));
+// Hugging Face leitet alles, was es für eine Binärdatei hält, auf einen anderen Server um, und Safari lädt Schriften von dort nicht.
+// Deshalb steckt das WebAssembly gepackt in einer Textdatei und Schriften und Töne stecken im JavaScript.
+const wasm = fs.readFileSync(path.join(path.dirname(fromSpace.resolve('onnxruntime-web/wasm')), 'ort-wasm-simd-threaded.wasm'));
+fs.writeFileSync(path.join(engine, 'ort.txt'), gzipSync(wasm, { level: 9 }).toString('base64'));
+const MIME = { ttf: 'font/ttf', m4a: 'audio/mp4', png: 'image/png' };
+const scripts = path.join(dist, '_expo/static/js/web');
+let embedded = 0;
+for (const file of fs.readdirSync(scripts).filter((f) => f.endsWith('.js'))) {
+  const at = path.join(scripts, file);
+  const js = fs.readFileSync(at, 'utf8').replace(/"(\/assets\/[^"]+\.(ttf|m4a|png))"/g, (_, url, type) => {
+    // expo-symbols bringt neun Strichstärken mit, die App zeichnet immer mit der normalen.
+    if (/MaterialSymbols_(?!400Regular)/.test(url)) return '""';
+    embedded++;
+    return `"data:${MIME[type]};base64,${fs.readFileSync(path.join(dist, url)).toString('base64')}"`;
+  });
+  // Arabisch als Text statt als \\uXXXX: fast halb so groß.
+  fs.writeFileSync(at, esbuild.transformSync(js, { charset: 'utf8', minifyWhitespace: true, legalComments: 'inline' }).code);
+}
+for (const file of fs.readdirSync(scripts)) {
+  // Ab 10 MB würde auch JavaScript umgeleitet.
+  if (fs.statSync(path.join(scripts, file)).size > 9e6) throw new Error(`${file} ist zu groß`);
+}
+if (embedded < 5) throw new Error(`nur ${embedded} Dateien eingebettet`);
+fs.rmSync(path.join(dist, 'assets'), { recursive: true });
 
 // Als App auf den Home-Bildschirm
 fs.copyFileSync(path.join(app, 'assets/icon.png'), path.join(dist, 'icon.png'));
@@ -94,7 +118,7 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   if (e.request.mode === 'navigate') {
     e.respondWith(fetch('/', { cache: 'no-cache' }).then((r) => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put('/', copy)); } return r; }).catch(() => caches.match('/')));
-  } else if (/^\\/(_expo|assets|engine)\\/|^\\/icon/.test(url.pathname)) {
+  } else if (/^\\/(_expo|engine)\\/|^\\/icon/.test(url.pathname)) {
     e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then((r) => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); } return r; })));
   }
 });

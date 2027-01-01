@@ -57,7 +57,6 @@ class WebPlayer {
     private readonly cue: boolean,
   ) {
     const { media } = this;
-    media.crossOrigin = 'anonymous'; // mit den Kopfzeilen für mehrere Rechenkerne lädt der Browser fremden Ton nur so
     media.preload = 'auto';
     media.onloadeddata = () => this.emit();
     media.onseeked = () => this.emit();
@@ -105,6 +104,8 @@ class WebPlayer {
     const uri = typeof source === 'number' ? Asset.fromModule(source).uri : source.uri;
     this.hasSource = true;
     this.media.muted = false;
+    // Mit den Kopfzeilen für mehrere Rechenkerne lädt der Browser fremden Ton nur so. Eigene Aufnahmen spielt Safari damit nicht.
+    this.media.crossOrigin = /^https?:/.test(uri) && !uri.startsWith(location.origin) ? 'anonymous' : null;
     this.media.src = uri;
     this.media.load();
   }

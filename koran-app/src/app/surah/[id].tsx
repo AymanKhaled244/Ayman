@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View, type ListViewToken } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { reciterShortLabel, setRecordingActive } from '@/audio';
@@ -13,12 +13,13 @@ import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { GateMessage } from '@/components/ModelGate';
 import { MushafPage } from '@/components/MushafPage';
+import { PagePager } from '@/components/PagePager';
 import { RecitePanel } from '@/components/RecitePanel';
 import { RecordButton } from '@/components/RecordButton';
 import { MemorizeSummary, ResultSummary } from '@/components/ResultSummary';
 import { RoundAction } from '@/components/RoundAction';
 import { getSurah, getVerseWords } from '@/quran';
-import { PAGE_COUNT, pageOf, pageParts } from '@/quran/pages';
+import { pageOf, pageParts } from '@/quran/pages';
 import type { LiveFeedbackUpdate } from '@/recitation';
 import { isSpeechSupported, unsupportedReason, useModelState } from '@/speech';
 import { useProgress } from '@/state/progress';
@@ -48,10 +49,6 @@ const TOP_BAR = 48;
 const LIVE_BAR = 76;
 /** Kleiner wird die Seite nicht; ein hohes Ergebnis-Blatt verdeckt dann ihr unteres Ende. */
 const MIN_SCALE = 0.74;
-
-const PAGES: readonly number[] = Array.from({ length: PAGE_COUNT }, (_, i) => i + 1);
-/** Eine Seite gilt als aufgeschlagen, wenn mehr als die Hälfte zu sehen ist. */
-const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 60 };
 
 const EMPTY_SET: ReadonlySet<string> = new Set();
 const FLASH_MS = 1800;
@@ -157,29 +154,12 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
   useEffect(() => () => setRecordingActive(false), []);
 
   // ----- Seiten ----------------------------------------------------------------
-  const listRef = useRef<FlatList<number>>(null);
   const [page, setPage] = useState(() => pageOf(surah, startVerse));
-  const pageRef = useRef(page);
-
-  const goToPage = useCallback((next: number) => {
-    const from = pageRef.current;
-    if (next === from) return;
-    pageRef.current = next;
-    setPage(next);
-    // Nur zur Nachbarseite wird geblättert. Ein weiter Sprung liefe sichtbar durch alle Seiten dazwischen.
-    listRef.current?.scrollToIndex({ index: next - 1, animated: Math.abs(next - from) === 1 });
-  }, []);
-  const goToVerse = useCallback((v: number) => goToPage(pageOf(surah, v)), [goToPage, surah]);
-
+  const goToVerse = useCallback((v: number) => setPage(pageOf(surah, v)), [surah]);
   /** Blättert beim Anhören mit, bis man selbst blättert, und wieder, sobald die Stelle im Bild ist. */
   const following = useRef(true);
   const turned = useRef<(page: number) => void>(() => {});
-  const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
-    const shown = viewableItems.length === 1 ? (viewableItems[0].item as number) : null;
-    if (shown !== null && shown !== pageRef.current) turned.current(shown);
-  }, []);
-  /** Erst ab dem eigenen Wischen zählt eine andere Seite als geblättert. */
-  const swiping = useRef(false);
+  const onTurn = useCallback((next: number) => turned.current(next), []);
 
   // ----- Modus ---  // ----- Modus ---------------------------------------------------------------
   const resetMemorize = useCallback(() => {
@@ -237,8 +217,6 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
       onOtherSurah(s, v);
     };
     turned.current = (next) => {
-      if (!swiping.current) return;
-      pageRef.current = next;
       setPage(next);
       following.current = false;
       // Solange etwas läuft oder ein Ergebnis dasteht, ist es nur Nachschlagen.
@@ -294,7 +272,7 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
       following.current = true;
       return;
     }
-    if (pageOf(surah, followVerse) === pageRef.current) following.current = true;
+    if (pageOf(surah, followVerse) === page) following.current = true;
     else if (following.current) goToVerse(followVerse);
   }, [followVerse, goToVerse, page, surah]);
 
@@ -501,7 +479,7 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
   }, [immersive, look, scale]);
 
   const renderPage = useCallback(
-    ({ item }: { item: number }) => (
+    (item: number) => (
       <MushafPage
         page={item}
         width={width}
@@ -676,27 +654,7 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
       <Stack.Screen options={{ title: `${info.nameTransliterated}, Seite ${page}`, headerShown: false }} />
       <Animated.View
         style={[styles.pager, { top: insets.top, height: room, transform: [{ translateY: look.shift }, { scale: look.scale }] }]}>
-        <FlatList
-          ref={listRef}
-          data={PAGES}
-          keyExtractor={String}
-          renderItem={renderPage}
-          horizontal
-          pagingEnabled
-          // Wie im Buch: Die nächste Seite liegt links.
-          inverted
-          scrollEnabled={!busy}
-          showsHorizontalScrollIndicator={false}
-          initialScrollIndex={page - 1}
-          getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
-          onScrollBeginDrag={() => (swiping.current = true)}
-          onMomentumScrollEnd={() => (swiping.current = false)}
-          onViewableItemsChanged={onViewableItemsChanged}
-          viewabilityConfig={VIEWABILITY_CONFIG}
-          initialNumToRender={1}
-          maxToRenderPerBatch={1}
-          windowSize={3}
-        />
+        <PagePager page={page} onTurn={onTurn} renderPage={renderPage} width={width} enabled={!busy} />
       </Animated.View>
 
       <Animated.View
