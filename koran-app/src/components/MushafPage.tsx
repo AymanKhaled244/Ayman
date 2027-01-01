@@ -249,16 +249,17 @@ function useFittedSize(key: string, room: number) {
   useLayoutEffect(() => {
     if (known !== undefined || room <= 0) return undefined;
     let active = true;
-    const measure = () =>
-      ref.current?.measure((_x, _y, _width, height) => {
-        if (!active) return;
-        if (!height) {
-          requestAnimationFrame(measure);
-          return;
-        }
-        const next = nextTry(current, height, room);
-        setFit(next === 'done' ? { ...current } : next);
-      });
+    const measure = () => {
+      if (!active || !ref.current) return;
+      // Ohne Verkleinerung gemessen: `measure` liefert am Handy die Höhe nach dem Skalieren.
+      const height = ref.current.offsetHeight;
+      if (!height) {
+        requestAnimationFrame(measure);
+        return;
+      }
+      const next = nextTry(current, height, room);
+      setFit(next === 'done' ? { ...current } : next);
+    };
     measure();
     return () => {
       active = false;
