@@ -1,5 +1,7 @@
 # Audio einbauen – Anleitung für die Bildschirme
 
+> **Seit 01.01.2027 überholt:** Statt `VerseRow` zeichnet `MushafPage` ganze Seiten, „Lesen“ und „Üben“ sind eine Ansicht. Die Abschnitte 1 und 2 beschreiben den alten Aufbau.
+>
 > **Stand: eingebaut** (Sure-Bildschirm, `VerseText`/`VerseRow`, `ResultSummary`, Einstellungen,
 > „Über die App“, `_layout.tsx`, `LICENSES.md`). Abweichungen vom Plan unten:
 > - Üben ohne Ergebnis: Wort antippen spielt das Wort **und** setzt den Startvers dort hin.

@@ -82,7 +82,7 @@ Grundlage: [Hilfe von Google](https://support.google.com/googleplay/android-deve
 | Punkt | Antwort |
 |---|---|
 | Werbung | Nein |
-| Anmeldung nötig | Nein. Hinweis für die Prüfer: „Kein Konto nötig. Zum Testen Sure 112 öffnen, Üben wählen, die Spracherkennung laden (352 MB) und den Vers laut lesen.“ |
+| Anmeldung nötig | Nein. Hinweis für die Prüfer: „Kein Konto nötig. Zum Testen Sure 112 öffnen, die Spracherkennung laden (352 MB) und den Vers laut lesen.“ |
 | Zielgruppe | Empfehlung: ab 13. Wer jüngere Kinder ankreuzt, muss Googles [Familien-Regeln](https://support.google.com/googleplay/android-developer/answer/9867159?hl=en) erfüllen. Dann keine kindlichen Bilder im Store |
 | Altersfreigabe | Fragebogen ehrlich ausfüllen: keine Gewalt, kein Glücksspiel, kein Austausch zwischen Nutzern |
 | Dienst im Hintergrund | Medienwiedergabe: „Der Nutzer startet eine Rezitation. Sie läuft bei gesperrtem Bildschirm weiter.“ Dazu das Video |

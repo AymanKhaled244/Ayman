@@ -1,5 +1,5 @@
 import { memo, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { BISMILLAH, getSurah, getVerseWords } from '@/quran';
 import { pageParts } from '@/quran/pages';
@@ -108,17 +108,19 @@ function MushafPageBase({ page, width, room, scale, surah, start, marksFor, acti
                     ...cells.slice(0, -1),
                     <View key={`${verse}:ende`} style={styles.last}>
                       {cells.at(-1)}
-                      <View style={[styles.marker, chosen ? { backgroundColor: c.highlight } : null]}>
+                      <Pressable
+                        onPress={() => onVersePress(part.surah, verse)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Vers ${verse}${chosen ? ', gewählt' : ''}`}
+                        accessibilityHint={verseHint}
+                        style={[styles.marker, chosen ? { backgroundColor: c.highlight } : null]}>
                         <Glyphs
                           text={`${RTL_MARK}${verseMarker(verse)}${RTL_MARK}`}
                           font={font}
                           color={isLearned(part.surah, verse) ? c.correct : chosen ? c.accent : c.ornament}
                           family={t.quran.fontFamily}
-                          onPress={() => onVersePress(part.surah, verse)}
-                          label={`Vers ${verse}${chosen ? ', gewählt' : ''}`}
-                          hint={verseHint}
                         />
-                      </View>
+                      </Pressable>
                     </View>,
                   ];
                 })}
@@ -153,22 +155,14 @@ interface GlyphsProps {
   font: number;
   color: string;
   family: string;
-  onPress?: () => void;
-  label?: string;
-  hint?: string;
 }
 
-/** Die Zeichen ragen weit über die Zeile. Das Feld ist deshalb höher als die Zeile und überlappt die Nachbarn, sonst schneidet Android sie ab. */
-function Glyphs({ text, font, color, family, onPress, label, hint }: GlyphsProps) {
+/** Die Zeichen ragen weit über die Zeile. Das Feld ist deshalb höher als die Zeile und überlappt die Nachbarn, sonst schneidet Android sie ab. Angetippt wird nicht dieses Feld, sondern die Zelle darum. */
+function Glyphs({ text, font, color, family }: GlyphsProps) {
   const extra = font * 0.35;
   return (
     <Text
       allowFontScaling={false}
-      onPress={onPress}
-      suppressHighlighting
-      accessibilityRole={onPress && label ? 'button' : undefined}
-      accessibilityLabel={label}
-      accessibilityHint={hint}
       style={[styles.glyphs, { fontFamily: family, fontSize: font, lineHeight: font * LINE + extra * 2, marginVertical: -extra, paddingHorizontal: font * 0.1, color }]}>
       {text}
     </Text>
@@ -192,15 +186,11 @@ const Word = memo(function Word({ surah, verse, index, text, mark, font, chosen,
   const c = t.colors;
   const hidden = mark === 'hidden' || mark === 'hiddenWrong';
   return (
-    <View style={[styles.word, { backgroundColor: speaking ? c.accentSoft : chosen ? c.highlight : undefined }]}>
-      <Glyphs
-        text={text}
-        font={font}
-        color={wordColor(mark, c)}
-        family={t.quran.fontFamily}
-        onPress={() => onPress(surah, verse, index)}
-        label={hidden ? 'verdecktes Wort' : undefined}
-      />
+    <Pressable
+      onPress={() => onPress(surah, verse, index)}
+      accessibilityLabel={hidden ? 'verdecktes Wort' : text}
+      style={[styles.word, { backgroundColor: speaking ? c.accentSoft : chosen ? c.highlight : undefined }]}>
+      <Glyphs text={text} font={font} color={wordColor(mark, c)} family={t.quran.fontFamily} />
       {hidden ? (
         <View style={[styles.gap, { bottom: font * 0.35, backgroundColor: mark === 'hidden' ? c.inkFaint : c.wrong }]} />
       ) : mark !== 'plain' ? (
@@ -210,7 +200,7 @@ const Word = memo(function Word({ surah, verse, index, text, mark, font, chosen,
           </View>
         </View>
       ) : null}
-    </View>
+    </Pressable>
   );
 });
 
@@ -278,6 +268,7 @@ const styles = StyleSheet.create({
     writingDirection: 'rtl',
     textAlign: 'center',
     overflow: 'visible',
+    pointerEvents: 'none',
   },
   dot: {
     position: 'absolute',

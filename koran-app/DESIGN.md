@@ -45,5 +45,7 @@ Im Ergebnis steht dieselbe Reihe noch einmal, ein Zeichen je Wort, in Leserichtu
 ## In der App
 
 - Farben und Schriften nur aus `src/theme/tokens.ts`; die Testseite hat dieselben Werte oben in `tools/test-space/public/style.css`.
+- Mushaf-Seite: `MushafPage`. Eine Seite füllt den Platz zwischen Kopf und Leiste, die Schrift wird eingepasst (16 bis 32 pt). Der gewählte Vers ist in `highlight` getönt, das klingende Wort in `accentSoft`.
+- Zwei gleich große Kreise in der Leiste: grünes Ohr (Anhören), rotes Mikrofon (Aufnehmen).
 - Zeichen am Wort: `WordDot`. In „Üben“ und „Auswendig“ steht jedes Wort für sich (`VerseText` mit `dots`), der Platz für den Punkt ist von Anfang an da, damit beim Rezitieren nichts springt. Verdeckte Wörter sind Linien wie im Lückentext.
 - App-Symbol: das ب, mit dem der Koran beginnt, grün auf Beige, sein Punkt in Rot. Neu erzeugen mit `node tools/icon/build.mjs`.

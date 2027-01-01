@@ -61,7 +61,7 @@ export default function AboutScreen() {
 
       <Section title="Quellen und Lizenzen">
         <View style={{ gap: t.space.lg }}>
-          <Source title="Koran-Text" text={`${TANZIL_ATTRIBUTION}\nDer Text wird unverändert angezeigt.`} links={[['tanzil.net öffnen', 'https://tanzil.net']]} />
+          <Source title="Koran-Text" text={`${TANZIL_ATTRIBUTION}\nDer Text wird unverändert angezeigt. Die Seiten entsprechen dem Madina-Mushaf (Tanzil, CC BY 3.0), die Zeilen brechen hier anders um.`} links={[['tanzil.net öffnen', 'https://tanzil.net']]} />
           <Source
             title="Rezitationen und Wort-Aussprache"
             text={`${AUDIO_ATTRIBUTION}\n${reciterCredits()}\n${TIMING_NOTE}`}

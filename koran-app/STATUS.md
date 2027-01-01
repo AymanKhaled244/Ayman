@@ -11,7 +11,8 @@
 - ✅ Live-Rückmeldung beim Rezitieren: rot + sanfter Ton + leichte Vibration, Klang bei fehlerfreiem Vers
 - ✅ Vier Sprachmodelle zusammen (352 MB, ein Download): eins findet die Wörter, drei prüfen die Aussprache; Whisper ist entfernt. Eigene Kopie: huggingface.co/KoranApp/koran-app-models
 - ✅ Neue Gestaltung „Papier und Grün“ (31.12., App und Testseite, hell und dunkel), von Ayman aus drei Varianten gewählt: Beige, tiefes Grün, unter jedem Wort ein farbiger Punkt. App-Symbol (grünes ب mit rotem Punkt) und Startbild passend. Regeln in `DESIGN.md`
-- ✅ **Vorhören** (01.01.): 33 Rezitationen von 32 Rezitatoren, darunter 9 große Ägypter und Yasser Ad-Dosari. Beim Üben „Vers vorhören“, beim Lesen die ganze Sure, das laufende Wort ist markiert; auch auf der Testseite. Vers wiederholen, Tempo 0,75 bis 1,25×, Wort antippen → Aussprache
+- ✅ **Mushaf-Seiten** (01.01., Aymans Wunsch): App und Testseite zeigen ganze Seiten (1 bis 604, Madina-Mushaf) statt einer Versliste, Wischen blättert, die Schrift passt sich an. „Lesen“ und „Üben“ sind eine Ansicht: Seite sehen, anhören oder aufnehmen. „Auswendig“ verdeckt seitenweise. Zeilen brechen anders um als im gedruckten Mushaf
+- ✅ **Anhören** (01.01.): runder Knopf mit Ohr neben der Aufnahme. Läuft ab dem gewählten Vers bis zum Ende der Sure und blättert mit, das laufende Wort ist markiert. 33 Rezitationen von 32 Rezitatoren, darunter 9 große Ägypter und Yasser Ad-Dosari
   - Quelle: MP3Quran.net, Abdul Basit und einzelne Wörter von der Quran Foundation. Austauschbar mit einer Zeile (`src/audio/sources.ts`), Auswahl und Prüfung: `docs/audio-sources.md`
   - ✅ MP3Quran erlaubt die Nutzung ausdrücklich allen Besuchern und Entwicklern (Wortlaut in `docs/audio-sources.md`)
 - ✅ Sprachmodell nicht im iCloud-Backup (Apple-Regel 2.23)
@@ -36,7 +37,7 @@
 - ✅ **Aymans Test am iPhone (31.12.):** Al-Fatiha 29/29, Al-Ikhlas 15/15, absichtliches „kufwan“ gefunden. Design und Erkennung findet er gut. „wa-ḍ-ḍuḥā“ mit falschem ḍ: 24 von 24 künstlichen Fehlern gemeldet
 - ✅ **Typische Fehler** (31.12.): „kufwan“ statt „kufuwan“ wird in 54 statt 15 von 66 echten Aufnahmen gefunden, „as-samad“, „sirāt“, „dāllīn“ und ähnliche deutlich öfter, fast ohne neue Fehlalarme. Immer nur ein blauer Hinweis. Nicht erkennbar: fehlende Verdopplung („iyāka“). Zahlen: `tools/model/ears/README.md`
 - ⚠️ quran.com-Aufnahmen dürfen seit 28.12. ausdrücklich nicht zum Messen oder Trainieren von KI benutzt werden (nur Abspielen); alter Test gesperrt. Training nutzt everyayah.com, dort fehlt eine Lizenz: kein damit trainiertes Modell wird veröffentlicht
-- ✅ 534 automatische Tests grün, darunter Aymans Aufnahmen (ohne Ton)
+- ✅ 523 automatische Tests grün, darunter Aymans Aufnahmen (ohne Ton)
 - 📄 Für einen neuen Chat: `HANDOVER.md`
 
 ## Entscheidungen von Ayman
