@@ -112,7 +112,9 @@ function TextLine({ page, line, size: smallest, height, inner, surah, start, mar
   const centered = (inner / wide - line.em) / gaps > (ending || pageLines(page).filter((l) => l.kind === 'name').length > 1 ? WIDEST_GAP_END : WIDEST_GAP);
   const size = centered ? smallest : wide;
   const chosen = ({ word }: Cell): boolean => word.surah === surah && word.verse === start;
-  const space = centered ? { width: size * 0.3 } : styles.grow;
+  // Ausgerechnet statt `flexGrow`: Auf dem Handy nähme das getönte Stück sonst die ganze Zeile ein und schöbe Wörter aus dem Bild.
+  // `flexShrink` fängt auf, dass jedes Gerät Wortbreiten auf ganze Bildpunkte aufrundet.
+  const space = { width: centered ? size * 0.3 : Math.max(0, inner - line.em * size) / gaps, flexShrink: 1 };
 
   const draw = (cell: Cell, on: boolean) => {
     const { word } = cell;
@@ -160,7 +162,7 @@ function TextLine({ page, line, size: smallest, height, inner, surah, start, mar
       </Fragment>
     ));
 
-  // Der gewählte Vers liegt als ein Stück auf seiner Tönung. Es wächst mit so vielen Anteilen, wie es Lücken hat, dann sind alle Lücken gleich.
+  // Der gewählte Vers liegt als ein Stück auf seiner Tönung.
   const from = cells.findIndex(chosen);
   const to = cells.findLastIndex(chosen) + 1;
   return (
@@ -174,7 +176,7 @@ function TextLine({ page, line, size: smallest, height, inner, surah, start, mar
           <View
             style={[
               styles.chosen,
-              { backgroundColor: tint ? c.highlight : undefined, flexGrow: centered ? 0 : to - from - 1 },
+              { backgroundColor: tint ? c.highlight : undefined },
               from === 0 ? styles.atStart : null,
               to === cells.length ? styles.atEnd : null,
             ]}>
@@ -258,14 +260,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row-reverse',
     alignItems: 'center',
   },
-  grow: {
-    flexGrow: 1,
-  },
   cell: {
     justifyContent: 'center',
     alignItems: 'center',
   },
   chosen: {
+    flexShrink: 1,
     flexDirection: 'row-reverse',
     alignItems: 'center',
     borderRadius: RADIUS,
