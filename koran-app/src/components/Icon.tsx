@@ -26,6 +26,9 @@ const ICONS = {
   eye: { ios: 'eye', android: 'visibility', web: 'visibility' },
   eyeOff: { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' },
   chevronLeft: { ios: 'chevron.left', android: 'chevron_left', web: 'chevron_left' },
+  chevronDown: { ios: 'chevron.down', android: 'keyboard_arrow_down', web: 'keyboard_arrow_down' },
+  chevronUp: { ios: 'chevron.up', android: 'keyboard_arrow_up', web: 'keyboard_arrow_up' },
+  person: { ios: 'person.wave.2', android: 'record_voice_over', web: 'record_voice_over' },
   ear: { ios: 'ear', android: 'hearing', web: 'hearing' },
 } as const;
 

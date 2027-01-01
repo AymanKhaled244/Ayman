@@ -45,9 +45,9 @@ Im Ergebnis steht dieselbe Reihe noch einmal, ein Zeichen je Wort, in Leserichtu
 ## In der App
 
 - Farben und Schriften nur aus `src/theme/tokens.ts`; die Testseite hat dieselben Werte oben in `tools/test-space/public/style.css`.
-- Mushaf-Seite: `MushafPage`. 15 Zeilen mit genau den Wörtern des gedruckten Madina-Mushaf (Vorlage: Aymans Screenshot), klein Sure und Juz darüber, Seitenzahl darunter. Kürzere Zeilen dürfen bis 12 % größer sein als die längste, damit keine Löcher entstehen. Ab Schriftgröße über 1,0 bricht die Seite frei um und lässt sich scrollen (`MushafFlow`). Der gewählte Vers ist in `highlight` getönt, das klingende Wort in `accentSoft`.
-- Leiste unter der Seite: drei gleich große Kreise (`RoundAction`, `RecordButton`), Ohr (Anhören), Mikrofon (rot), Auge (Verdecken).
-- Vollbild: Die Seite ist für den ganzen Bildschirm eingepasst und im Ruhezustand verkleinert. Beim Rezitieren oder Anhören wächst sie, Kopf und Leiste gehen weg. Die Zeilen brechen dabei nie um.
+- Mushaf-Seite: `MushafPage`. 15 Zeilen mit genau den Wörtern des gedruckten Madina-Mushaf (Vorlage: Aymans Screenshot), jede Zeile füllt die ganze Breite. Die Schrift richtet sich nach der Breite, nicht nach der Höhe; kürzere Zeilen dürfen bis 18 % größer sein, damit die Abstände gleich bleiben. In der Mitte steht nur das kurze Ende einer Sure. Ab Schriftgröße über 1,0 bricht die Seite frei um und lässt sich scrollen (`MushafFlow`). Der gewählte Vers ist in `highlight` getönt, das klingende Wort in `accentSoft`.
+- Leiste unter der Seite: 56 hoch, fünf Plätze mit Symbol und kleinem Wort (`BarAction`): Anhören, Verdecken, Aufnahme (rot, Mitte), Rezitator, Ausblenden. Ausgeblendet bleiben Sure und Juz klein oben und die Seitenzahl unten; ein Tipp darauf holt die Leiste zurück.
+- Beim Rezitieren oder Anhören gehen Kopf und Leiste weg, es bleibt eine schmale Zeile mit Stopp oder Player. Die Tönung des gewählten Verses liegt hinter allen Zeilen, sonst schneidet sie Buchstaben der Nachbarzeile an.
 - Ergebnis zuerst eingeklappt, damit die Punkte auf der Seite zu sehen bleiben.
 - Zeichen am Wort: `WordDot`. In „Üben“ und „Auswendig“ steht jedes Wort für sich (`VerseText` mit `dots`), der Platz für den Punkt ist von Anfang an da, damit beim Rezitieren nichts springt. Verdeckte Wörter sind Linien wie im Lückentext.
 - App-Symbol: das ب, mit dem der Koran beginnt, grün auf Beige, sein Punkt in Rot. Neu erzeugen mit `node tools/icon/build.mjs`.

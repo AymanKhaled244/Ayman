@@ -71,23 +71,27 @@ export function RecitePanel({
 
   const permissionDenied = state.phase === 'permission' || (state.phase === 'idle' && session.permission === 'denied');
 
+  const sheet = { gap: t.space.xs, paddingHorizontal: t.space.lg, paddingTop: t.space.sm };
+
   if (permissionDenied) {
     return (
-      <GateMessage
-        icon="warning"
-        tone="warning"
-        title="Mikrofon ist nicht erlaubt"
-        text="Damit die App zuhören kann, erlaube das Mikrofon in den Einstellungen deines Handys.">
-        <Button label="Einstellungen öffnen" icon="settings" onPress={() => void openAppSettings().catch(() => {})} />
-        <Button label="Nochmal versuchen" variant="plain" onPress={start} />
-      </GateMessage>
+      <View style={sheet}>
+        <GateMessage
+          icon="warning"
+          tone="warning"
+          title="Mikrofon ist nicht erlaubt"
+          text="Damit die App zuhören kann, erlaube das Mikrofon in den Einstellungen deines Handys.">
+          <Button label="Einstellungen öffnen" icon="settings" onPress={() => void openAppSettings().catch(() => {})} />
+          <Button label="Nochmal versuchen" variant="plain" onPress={start} />
+        </GateMessage>
+      </View>
     );
   }
 
   switch (state.phase) {
     case 'result':
       return (
-        <View style={{ gap: t.space.xs }}>
+        <View style={sheet}>
           {session.autoStopped ? (
             <Text style={[t.type.footnote, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.4}>
               Die Aufnahme hat von selbst geendet (höchstens 5 Minuten am Stück).
@@ -98,16 +102,20 @@ export function RecitePanel({
       );
     case 'empty':
       return (
-        <GateMessage icon="ear" {...emptyMessage(state.reason, startVerse)}>
-          <Button label="Nochmal" icon="retry" onPress={reset} />
-        </GateMessage>
+        <View style={sheet}>
+          <GateMessage icon="ear" {...emptyMessage(state.reason, startVerse)}>
+            <Button label="Nochmal" icon="retry" onPress={reset} />
+          </GateMessage>
+        </View>
       );
     case 'error':
       return (
-        <GateMessage icon="warning" tone="warning" title="Das hat nicht geklappt" text={state.message}>
-          {state.canRetry ? <Button label="Nochmal auswerten" icon="retry" onPress={session.retry} /> : null}
-          <Button label={state.canRetry ? 'Neu aufnehmen' : 'Nochmal'} variant={state.canRetry ? 'plain' : undefined} icon="retry" onPress={reset} />
-        </GateMessage>
+        <View style={sheet}>
+          <GateMessage icon="warning" tone="warning" title="Das hat nicht geklappt" text={state.message}>
+            {state.canRetry ? <Button label="Nochmal auswerten" icon="retry" onPress={session.retry} /> : null}
+            <Button label={state.canRetry ? 'Neu aufnehmen' : 'Nochmal'} variant={state.canRetry ? 'plain' : undefined} icon="retry" onPress={reset} />
+          </GateMessage>
+        </View>
       );
     default: {
       const status: RecordButtonStatus =

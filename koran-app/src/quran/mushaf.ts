@@ -21,7 +21,7 @@ const { text, lines } = data as unknown as {
 
 export const LINES_PER_PAGE = 15;
 /** Kleinster Abstand zwischen zwei Wörtern in em */
-export const MIN_GAP = 0.16;
+export const MIN_GAP = 0.11;
 
 export interface MushafWord {
   surah: number;

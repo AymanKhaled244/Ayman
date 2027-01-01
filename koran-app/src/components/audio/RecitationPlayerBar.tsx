@@ -1,6 +1,6 @@
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { TIMING_NOTE, formatRate, reciterLabel, reciterShortLabel } from '@/audio';
+import { formatRate, reciterLabel, reciterShortLabel } from '@/audio';
 import type { RecitationPlayer } from '@/audio/useRecitationPlayer';
 import { useTheme } from '@/theme';
 
@@ -136,10 +136,6 @@ export function RecitationPlayerBar({ player, onChangeReciter }: RecitationPlaye
             {message}
           </Text>
         </Pressable>
-      ) : player.followAlong ? (
-        <Text style={[t.type.footnote, styles.note, { color: c.inkMuted }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>
-          {TIMING_NOTE}
-        </Text>
       ) : null}
     </View>
   );
@@ -168,13 +164,7 @@ const styles = StyleSheet.create({
   bar: {
     borderRadius: 18,
     paddingHorizontal: 10,
-    paddingTop: 8,
-    paddingBottom: 6,
-  },
-  note: {
-    fontSize: 12,
-    lineHeight: 16,
-    marginTop: 2,
+    paddingVertical: 5,
   },
   row: {
     flexDirection: 'row',
@@ -212,7 +202,7 @@ const styles = StyleSheet.create({
   },
   texts: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 46,
     justifyContent: 'center',
   },
   name: {

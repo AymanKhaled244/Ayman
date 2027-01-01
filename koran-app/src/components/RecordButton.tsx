@@ -4,7 +4,9 @@ import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View 
 import { formatDuration } from '@/state/format';
 import { useTheme } from '@/theme';
 import { Icon } from './Icon';
-import { ROUND_SIZE } from './RoundAction';
+import { BAR_HEIGHT } from './BarAction';
+
+const SIZE = 48;
 
 export type RecordButtonStatus = 'idle' | 'starting' | 'recording' | 'transcribing';
 
@@ -50,7 +52,7 @@ export function RecordButton({ status, level, durationMs, onPress, disabled, mes
     <View>
       {recording ? (
         <Animated.View
-          style={[styles.ring, { borderColor: c.recording, transform: [{ scale: levelAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.3] }) }] }]}
+          style={[styles.ring, { borderColor: c.recording, transform: [{ scale: levelAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.2] }) }] }]}
         />
       ) : null}
       <Pressable
@@ -65,11 +67,11 @@ export function RecordButton({ status, level, durationMs, onPress, disabled, mes
           { backgroundColor: busy ? c.sunken : c.recording, opacity: disabled ? 0.45 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] },
         ]}>
         {busy ? (
-          <ActivityIndicator color={c.accent} size="large" />
+          <ActivityIndicator color={c.accent} size="small" />
         ) : recording ? (
           <View style={[styles.stop, { backgroundColor: c.onRecording }]} />
         ) : (
-          <Icon name="mic" size={28} color={c.onRecording} />
+          <Icon name="mic" size={25} color={c.onRecording} />
         )}
       </Pressable>
     </View>
@@ -81,9 +83,6 @@ export function RecordButton({ status, level, durationMs, onPress, disabled, mes
         {before}
         <View style={styles.middle}>
           {button}
-          <Text style={[t.type.subhead, styles.label, { color: c.ink, fontFamily: t.fonts.bold }]} maxFontSizeMultiplier={1.2}>
-            Aufnehmen
-          </Text>
         </View>
         {after}
       </View>
@@ -111,41 +110,40 @@ export function RecordButton({ status, level, durationMs, onPress, disabled, mes
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
+    alignItems: 'center',
   },
   middle: {
     flex: 1,
     alignItems: 'center',
   },
   live: {
+    height: BAR_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
   },
   circle: {
-    width: ROUND_SIZE,
-    height: ROUND_SIZE,
-    borderRadius: ROUND_SIZE / 2,
+    width: SIZE,
+    height: SIZE,
+    borderRadius: SIZE / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
   ring: {
     position: 'absolute',
-    width: ROUND_SIZE,
-    height: ROUND_SIZE,
-    borderRadius: ROUND_SIZE / 2,
+    width: SIZE,
+    height: SIZE,
+    borderRadius: SIZE / 2,
     borderWidth: 3,
   },
   stop: {
-    width: 22,
-    height: 22,
-  },
-  label: {
-    lineHeight: 30,
+    width: 18,
+    height: 18,
   },
   /** Neben dem Knopf, damit über ihm der ganze Platz der Seite gehört */
   note: {
     position: 'absolute',
     left: '50%',
-    marginLeft: ROUND_SIZE / 2 + 16,
+    marginLeft: SIZE / 2 + 16,
     borderRadius: 12,
     paddingHorizontal: 10,
     paddingVertical: 4,

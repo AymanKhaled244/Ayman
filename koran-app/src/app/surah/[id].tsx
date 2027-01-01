@@ -9,17 +9,17 @@ import { useRecitationPlayer } from '@/audio/useRecitationPlayer';
 import { useWordAudio } from '@/audio/useWordAudio';
 import { AudioNotice } from '@/components/audio/AudioNotice';
 import { RecitationPlayerBar } from '@/components/audio/RecitationPlayerBar';
+import { BAR_HEIGHT, BarAction } from '@/components/BarAction';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { GateMessage } from '@/components/ModelGate';
-import { MushafPage, PAGE_FOOT, PAGE_HEAD } from '@/components/MushafPage';
+import { MushafPage } from '@/components/MushafPage';
 import { PagePager } from '@/components/PagePager';
 import { RecitePanel } from '@/components/RecitePanel';
 import { RecordButton } from '@/components/RecordButton';
 import { MemorizeSummary, ResultSummary } from '@/components/ResultSummary';
-import { RoundAction } from '@/components/RoundAction';
 import { getSurah, getVerseWords } from '@/quran';
-import { pageOf, pageParts } from '@/quran/pages';
+import { juzOf, pageOf, pageParts } from '@/quran/pages';
 import type { LiveFeedbackUpdate } from '@/recitation';
 import { isSpeechSupported, unsupportedReason, useModelState } from '@/speech';
 import { useProgress } from '@/state/progress';
@@ -44,9 +44,11 @@ import type { AlignmentResult } from '@/types';
 /** `memorize`: ab dem gewählten Vers ist alles verdeckt */
 type Mode = 'read' | 'memorize';
 
-const TOP_BAR = 48;
-/** Platz unter der Seite im Vollbild, für den Stopp-Knopf oder die Abspiel-Leiste */
-const LIVE_BAR = 92;
+const TOP_BAR = 44;
+/** Ohne Kopf: kleine Zeile mit Sure und Juz über der Seite */
+const HEAD = 24;
+/** Ohne Leiste: Seitenzahl unter der Seite, holt die Leiste zurück */
+const FOOT = 32;
 /** Kleiner wird die Seite nicht; ein hohes Ergebnis-Blatt verdeckt dann ihr unteres Ende. */
 const MIN_SCALE = 0.74;
 
@@ -58,6 +60,8 @@ export default function SurahScreen() {
   const verse = params.verse ? Number(params.verse) : NaN;
   const router = useRouter();
   const [mode, setMode] = useState<Mode>('read');
+  /** Kopf und Leiste weggetippt, zum Lesen */
+  const [tucked, setTucked] = useState(false);
 
   if (!Number.isInteger(surah) || surah < 1 || surah > 114) {
     return <SurahNotFound />;
@@ -69,6 +73,8 @@ export default function SurahScreen() {
       verseParam={Number.isInteger(verse) && verse > 0 ? verse : null}
       mode={mode}
       setMode={setMode}
+      tucked={tucked}
+      setTucked={setTucked}
       // Der Mushaf läuft über die Suren hinweg: dieselbe Seite, nur die nächste Sure.
       onOtherSurah={(id, v) => router.setParams({ id: String(id), verse: String(v) })}
     />
@@ -93,10 +99,12 @@ interface SurahViewProps {
   verseParam: number | null;
   mode: Mode;
   setMode: (mode: Mode) => void;
+  tucked: boolean;
+  setTucked: (tucked: boolean) => void;
   onOtherSurah: (surah: number, verse: number) => void;
 }
 
-function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahViewProps) {
+function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOtherSurah }: SurahViewProps) {
   const t = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -161,7 +169,7 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
   const turned = useRef<(page: number) => void>(() => {});
   const onTurn = useCallback((next: number) => turned.current(next), []);
 
-  // ----- Modus ---  // ----- Modus ---------------------------------------------------------------
+  // ----- Modus ---------------------------------------------------------------
   const resetMemorize = useCallback(() => {
     setRevealed(EMPTY_SET);
     setFlash(EMPTY_SET);
@@ -465,20 +473,26 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
     return v ? { verse: v, word: w } : null;
   }, [playingKey]);
 
-  // ----- Platz: Die Seite ist für das Vollbild eingepasst ---------------------------
+  // ----- Platz ------------------------------------------------------------------
   const { width, height } = useWindowDimensions();
-  const room = Math.round(height - insets.top - insets.bottom - LIVE_BAR);
-  /** Beim Rezitieren und Anhören verschwindet alles bis auf die Seite und einen Knopf. */
+  const allRevealed = mode === 'memorize' && !hintAvailable && checkVerse === null;
+  /** Beim Rezitieren und Anhören bleiben nur die Seite und eine schmale Leiste. */
   const immersive = busy || recitationActive;
-  const [dockHeight, setDockHeight] = useState(150);
-  // Sure, Juz und Seitenzahl am Rand der Seite liegen dann unter Kopf und Leiste, dort stehen sie ja schon.
-  const scale = immersive ? 1 : Math.min(1, Math.max(MIN_SCALE, (height - insets.top - TOP_BAR - dockHeight) / (room - PAGE_HEAD - PAGE_FOOT)));
-  const shift = immersive ? 0 : TOP_BAR - PAGE_HEAD * scale;
-  const [look] = useState(() => ({ scale: new Animated.Value(scale), shift: new Animated.Value(shift), bars: new Animated.Value(1) }));
+  /** Zum Lesen weggetippt. Eine Frage oder ein Ergebnis zeigt sich trotzdem. */
+  const reading = tucked && !immersive && checkVerse === null && !allRevealed;
+  const bare = immersive || reading;
+  // Der Strich am unteren Rand des iPhones braucht weniger Platz, als das System freihält.
+  const bottomInset = Math.max(4, insets.bottom - 12);
+  const top = insets.top + (bare ? HEAD : TOP_BAR);
+  const room = Math.round(height - top - (reading ? FOOT : BAR_HEIGHT) - bottomInset);
+  const [dockHeight, setDockHeight] = useState(0);
+  // Ein hohes Ergebnis-Blatt verdeckt sonst die Punkte: Dann wird die Seite kleiner gezeigt, aber nicht neu umbrochen.
+  const scale = bare ? 1 : Math.min(1, Math.max(MIN_SCALE, (height - top - dockHeight) / room));
+  const [look] = useState(() => ({ scale: new Animated.Value(1), bars: new Animated.Value(bare ? 0 : 1) }));
   useEffect(() => {
-    const to = (value: Animated.Value, toValue: number) => Animated.timing(value, { toValue, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true });
-    Animated.parallel([to(look.scale, scale), to(look.shift, shift), to(look.bars, immersive ? 0 : 1)]).start();
-  }, [immersive, look, scale, shift]);
+    const to = (value: Animated.Value, toValue: number) => Animated.timing(value, { toValue, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true });
+    Animated.parallel([to(look.scale, scale), to(look.bars, bare ? 0 : 1)]).start();
+  }, [bare, look, scale]);
 
   const renderPage = useCallback(
     (item: number) => (
@@ -501,50 +515,59 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
     [active, highlight?.verse, isLearned, marksFor, onVersePress, onWordPress, recitationActive, settings.fontScale, sounding, startVerse, surah, verseHint, width, room],
   );
 
+  const onPage = useMemo(() => {
+    const [first] = pageParts(page);
+    return { name: getSurah(first.surah).nameTransliterated, juz: juzOf(first.surah, first.from) };
+  }, [page]);
   const previewMessage = recitationActive ? null : recitation.error;
 
   // ----- Unterer Bereich ---------------------------------------------------------
   const readyModel = speechSupported && model.kind === 'ready' ? model.path : null;
   const noSpeech = !speechSupported || model.kind === 'unsupported';
-  const hide = (
-    <RoundAction
-      icon={mode === 'memorize' ? 'eyeOff' : 'eye'}
-      label={mode === 'memorize' ? 'Aufdecken' : 'Verdecken'}
-      on={mode === 'memorize'}
-      onPress={() => changeMode(mode === 'memorize' ? 'read' : 'memorize')}
-      accessibilityHint={mode === 'memorize' ? 'Zeigt den Text wieder' : 'Verdeckt ab dem gewählten Vers alles, zum Abfragen'}
-    />
+  const before = (
+    <>
+      {mode === 'memorize' ? (
+        <BarAction icon="hint" label="Tipp" onPress={giveHint} disabled={!hintAvailable} accessibilityHint="Deckt das nächste Wort auf" />
+      ) : (
+        <BarAction
+          icon="ear"
+          label="Anhören"
+          accessibilityLabel={`Ab Vers ${startVerse} anhören`}
+          accessibilityHint={`Rezitation von ${recitation.reciter.name}`}
+          onPress={() => void recitation.play(startVerse)}
+        />
+      )}
+      <BarAction
+        icon={mode === 'memorize' ? 'eyeOff' : 'eye'}
+        label={mode === 'memorize' ? 'Aufdecken' : 'Verdecken'}
+        on={mode === 'memorize'}
+        onPress={() => changeMode(mode === 'memorize' ? 'read' : 'memorize')}
+        accessibilityHint={mode === 'memorize' ? 'Zeigt den Text wieder' : 'Verdeckt ab dem gewählten Vers alles, zum Abfragen'}
+      />
+    </>
   );
-  const before =
-    mode === 'memorize' ? (
-      <RoundAction
-        icon="hint"
-        label="Tipp"
-        onPress={giveHint}
-        onLongPress={showNextVerse}
-        disabled={!hintAvailable}
-        accessibilityHint="Deckt das nächste Wort auf. Lange drücken: den ganzen Vers"
-      />
-    ) : (
-      <RoundAction
-        icon="ear"
-        tone="accent"
-        label={reciterShortLabel(recitation.reciter)}
-        accessibilityLabel={`Ab Vers ${startVerse} anhören`}
-        accessibilityHint={`Rezitation von ${recitation.reciter.name}`}
-        onPress={() => void recitation.play(startVerse)}
-        onLabel={() => router.push('/reciters')}
-        labelHint={`Rezitator ändern, jetzt ${recitation.reciter.name}`}
-      />
-    );
-  const allRevealed = mode === 'memorize' && !hintAvailable && checkVerse === null;
+  const after = (
+    <>
+      {mode === 'memorize' ? (
+        <BarAction icon="book" label="Vers zeigen" onPress={showNextVerse} disabled={!hintAvailable} accessibilityHint="Deckt den nächsten verdeckten Vers auf" />
+      ) : (
+        <BarAction
+          icon="person"
+          label={reciterShortLabel(recitation.reciter)}
+          accessibilityLabel={`Rezitator ändern, jetzt ${recitation.reciter.name}`}
+          onPress={() => router.push('/reciters')}
+        />
+      )}
+      <BarAction icon="chevronDown" label="Ausblenden" onPress={() => setTucked(true)} accessibilityHint="Zeigt nur noch die Seite. Die Seitenzahl unten holt die Leiste zurück" />
+    </>
+  );
 
   let panel: ReactNode;
   if (recitationActive) {
     panel = <RecitationPlayerBar player={{ ...recitation, stop: stopListening }} onChangeReciter={() => router.push('/reciters')} />;
   } else if (checkVerse !== null) {
     panel = (
-      <View style={{ gap: t.space.sm }}>
+      <View style={{ gap: t.space.sm, paddingHorizontal: t.space.lg, paddingVertical: t.space.sm }}>
         <Text style={[t.type.headline, styles.centered, { color: t.colors.ink }]} maxFontSizeMultiplier={1.3}>
           Vers {checkVerse}: Konntest du ihn?
         </Text>
@@ -556,10 +579,12 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
     );
   } else if (allRevealed && !busy && lastAttempt === null) {
     panel = (
-      <GateMessage icon="checkCircle" title="Alles aufgedeckt" text="">
-        <Button label="Wieder verdecken" icon="eyeOff" onPress={resetMemorize} />
-        <Button label="Fertig" variant="plain" onPress={() => changeMode('read')} />
-      </GateMessage>
+      <View style={{ paddingHorizontal: t.space.lg, paddingTop: t.space.sm }}>
+        <GateMessage icon="checkCircle" title="Alles aufgedeckt" text="">
+          <Button label="Wieder verdecken" icon="eyeOff" onPress={resetMemorize} />
+          <Button label="Fertig" variant="plain" onPress={() => changeMode('read')} />
+        </GateMessage>
+      </View>
     );
   } else if (readyModel === null) {
     // Anhören und Verdecken gehen immer. Das Mikrofon führt erst zum Laden der Spracherkennung.
@@ -570,7 +595,7 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
             {unsupportedReason()}
           </Text>
         ) : null}
-        <RecordButton status="idle" level={0} durationMs={0} disabled={noSpeech} onPress={() => router.push('/setup')} before={before} after={hide} />
+        <RecordButton status="idle" level={0} durationMs={0} disabled={noSpeech} onPress={() => router.push('/setup')} before={before} after={after} />
       </View>
     );
   } else if (mode === 'memorize') {
@@ -585,12 +610,12 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
         onLive={onMemorizeLive}
         onBusyChange={setBusy}
         before={before}
-        after={hide}
+        after={after}
         renderResult={(result, from, again) => {
           // Im ersten Bild nach dem Ergebnis ist `revealed` evtl. noch der alte Stand.
           const fresh = lastAttempt && lastAttempt.result === result;
           const attempt = fresh ? lastAttempt.attempt : applyMemorizeAttempt(revealed, result);
-          const after = fresh ? revealed : attempt.revealed;
+          const shown = fresh ? revealed : attempt.revealed;
           const helped = fresh ? lastAttempt.helped : [];
           return (
             <MemorizeSummary
@@ -598,7 +623,7 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
               helpedVerses={helped}
               newlyRevealed={attempt.newlyRevealed}
               startVerse={from}
-              nextVerse={firstHiddenVerse(wordCounts, from, after)}
+              nextVerse={firstHiddenVerse(wordCounts, from, shown)}
               onAgain={() => {
                 again();
                 if (helped.length > 0) hideHelped(helped);
@@ -626,7 +651,7 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
         onLive={onPracticeLive}
         onBusyChange={setBusy}
         before={before}
-        after={hide}
+        after={after}
         renderResult={(result, from, again, recordingUri) => (
           <ResultSummary
             summary={summarizeResult(result)}
@@ -655,14 +680,30 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
     <View style={[styles.flex, { backgroundColor: t.colors.bg }]}>
       <Stack.Screen options={{ title: `${info.nameTransliterated}, Seite ${page}`, headerShown: false }} />
       <Animated.View
-        style={[styles.pager, { top: insets.top, height: room, transform: [{ translateY: look.shift }, { scale: look.scale }] }]}>
+        style={[styles.pager, { top, height: room, transform: [{ scale: look.scale }] }]}>
         <PagePager page={page} onTurn={onTurn} renderPage={renderPage} width={width} enabled={!busy} />
       </Animated.View>
 
+      {bare ? (
+        <View style={[styles.head, { top: insets.top }]}>
+          <Text style={[styles.small, { color: t.colors.inkMuted, fontFamily: t.fonts.regular }]} allowFontScaling={false}>
+            {onPage.name}
+          </Text>
+          {immersive ? (
+            <Text style={[styles.small, { color: t.colors.inkMuted, fontFamily: t.fonts.regular }]} allowFontScaling={false}>
+              Seite {page}
+            </Text>
+          ) : null}
+          <Text style={[styles.small, { color: t.colors.inkMuted, fontFamily: t.fonts.regular }]} allowFontScaling={false}>
+            Juz {onPage.juz}
+          </Text>
+        </View>
+      ) : null}
+
       <Animated.View
-        pointerEvents={immersive ? 'none' : 'auto'}
-        accessibilityElementsHidden={immersive}
-        importantForAccessibility={immersive ? 'no-hide-descendants' : 'auto'}
+        pointerEvents={bare ? 'none' : 'auto'}
+        accessibilityElementsHidden={bare}
+        importantForAccessibility={bare ? 'no-hide-descendants' : 'auto'}
         style={[
           styles.top,
           {
@@ -681,7 +722,7 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
           <Icon name="chevronLeft" size={26} color={t.colors.onBand} />
         </Pressable>
         <Text style={[t.type.headline, styles.topTitle, { color: t.colors.onBand }]} accessibilityRole="header" maxFontSizeMultiplier={1.2} numberOfLines={1}>
-          {getSurah(pageParts(page)[0].surah).nameTransliterated} · Seite {page}
+          {onPage.name} · Seite {page}
         </Text>
         <Pressable
           onPress={() => router.push('/settings')}
@@ -694,19 +735,13 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
 
       <View
         onLayout={(e) => {
-          if (!immersive) setDockHeight(Math.round(e.nativeEvent.layout.height));
+          if (!bare) setDockHeight(Math.round(e.nativeEvent.layout.height));
         }}
         pointerEvents="box-none"
         style={[
           styles.dock,
-          immersive
-            ? { paddingBottom: insets.bottom + 6, paddingHorizontal: t.space.sm }
-            : {
-                backgroundColor: t.colors.band,
-                paddingHorizontal: t.space.lg,
-                paddingTop: t.space.sm,
-                paddingBottom: Math.max(insets.bottom, t.space.xs),
-              },
+          { paddingBottom: bottomInset },
+          bare ? { paddingHorizontal: t.space.sm } : { backgroundColor: t.colors.band },
         ]}>
         <View style={styles.notice}>
           <AudioNotice
@@ -714,7 +749,23 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
             onDismiss={ownAudio.error ? ownAudio.clearError : wordAudio.error ? wordAudio.clearError : recitation.clearMessages}
           />
         </View>
-        {panel}
+        {reading ? (
+          <Pressable
+            onPress={() => setTucked(false)}
+            accessibilityRole="button"
+            accessibilityLabel={`Seite ${page}, Leiste zeigen`}
+            hitSlop={{ top: 10, bottom: 16, left: 60, right: 60 }}
+            style={({ pressed }) => [styles.foot, { opacity: pressed ? 0.6 : 1 }]}>
+            <View style={[styles.pill, { backgroundColor: t.colors.band }]}>
+              <Text style={[styles.small, styles.digits, { color: t.colors.onBand, fontFamily: t.fonts.bold }]} allowFontScaling={false}>
+                {page}
+              </Text>
+              <Icon name="chevronUp" size={18} color={t.colors.onBand} />
+            </View>
+          </Pressable>
+        ) : (
+          panel
+        )}
       </View>
     </View>
   );
@@ -747,6 +798,36 @@ const styles = StyleSheet.create({
   topTitle: {
     flex: 1,
     textAlign: 'center',
+  },
+  head: {
+    position: 'absolute',
+    left: 14,
+    right: 14,
+    height: HEAD,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  small: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  digits: {
+    fontVariant: ['tabular-nums'],
+  },
+  foot: {
+    height: FOOT,
+    alignSelf: 'center',
+    justifyContent: 'center',
+  },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    height: 26,
+    borderRadius: 13,
+    paddingLeft: 14,
+    paddingRight: 9,
   },
   dock: {
     position: 'absolute',

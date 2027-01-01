@@ -1,25 +1,26 @@
-import { memo, useMemo } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Fragment, memo } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { getSurah } from '@/quran';
 import { LINES_PER_PAGE, MIN_GAP, MUSHAF_BASMALA, pageEm, pageLines, verseSign, type MushafLine, type MushafWord } from '@/quran/mushaf';
-import { juzOf } from '@/quran/pages';
 import type { WordMark } from '@/state/wordMarks';
 import { useTheme, type Palette } from '@/theme';
 
 import { MushafFlow, type MushafPageProps } from './MushafFlow';
 import { WordDot } from './WordDot';
 
-const SIDE = 13;
-/** Zeile mit Sure und Juz über dem Text, Seitenzahl darunter. Im Ruhezustand liegen sie unter Kopf und Leiste. */
-export const PAGE_HEAD = 28;
-export const PAGE_FOOT = 30;
-/** So viel größer darf eine kürzere Zeile sein als die längste der Seite, damit die Wörter nicht auseinanderreißen. */
-const STRETCH = 1.12;
+const SIDE = 10;
+/** So viel größer darf eine kürzere Zeile sein als die längste der Seite: So füllt jede Zeile die Breite, ohne Löcher zwischen den Wörtern. */
+const STRETCH = 1.18;
 /** Angenehmer Wortabstand in em */
-const GAP = 0.27;
-/** Ist eine Zeile kürzer, steht sie in der Mitte (Ende einer kurzen Sure), statt auseinandergezogen zu werden. */
-const SHORT_LINE = 0.72;
+const GAP = 0.22;
+/** Bräuchte eine Zeile größere Lücken (in em), steht sie in der Mitte. Am Ende einer Sure und auf Seiten mit mehreren kurzen Suren gilt das früher. */
+const WIDEST_GAP = 1.6;
+const WIDEST_GAP_END = 0.7;
+/** Zeilenhöhe in em, darunter stoßen die Zeichen aneinander. */
+const MIN_LINE = 1.42;
+/** So weit darf die Schrift für einen niedrigen Bildschirm schrumpfen. Reicht das nicht, lässt sich die Seite schieben. */
+const SHRINK = 0.85;
 
 /** Eine Seite wie im gedruckten Mushaf: 15 Zeilen mit genau denselben Wörtern. */
 function MushafPageBase(props: MushafPageProps) {
@@ -34,125 +35,155 @@ function PrintedPage(props: MushafPageProps) {
   const t = useTheme();
   const c = t.colors;
   const lines = pageLines(page);
-  const first = useMemo(() => lines.find((l) => l.kind === 'text')?.words[0] as MushafWord, [lines]);
-  const inner = width - 2 * SIDE;
+  // Auf Tablets und im Querformat bleibt die Seite so schmal, dass sie ganz zu sehen ist.
+  const sheet = Math.min(width, Math.max(480, room * 0.72));
+  const inner = sheet - 2 * SIDE;
   // Die ersten beiden Seiten haben nur 8 Zeilen und stehen größer in der Mitte.
   const opening = page <= 2;
-  const height = (room - PAGE_HEAD - PAGE_FOOT) / (opening ? 11 : LINES_PER_PAGE);
-  const size = Math.min(inner / pageEm(page), height / 1.75);
-  const largest = Math.min(size * STRETCH, height / 1.7);
+  const rows = opening ? 10 : LINES_PER_PAGE;
+  const full = inner / pageEm(page);
+  const size = opening ? Math.min(full, room / rows / 1.65) : Math.min(full, Math.max(full * SHRINK, room / rows / MIN_LINE));
+  const height = Math.max(room / rows, size * MIN_LINE);
 
-  return (
-    <View style={{ width, height: room }}>
-      <View style={[styles.head, { height: PAGE_HEAD }]}>
-        <Text style={[t.type.footnote, { color: c.inkMuted }]} allowFontScaling={false}>
-          {getSurah(first.surah).nameTransliterated}
-        </Text>
-        <Text style={[t.type.footnote, { color: c.inkMuted }]} allowFontScaling={false}>
-          Juz {juzOf(first.surah, first.verse)}
-        </Text>
-      </View>
-      <View style={opening ? styles.opening : null}>
+  const text = (
+    <View style={[styles.sheet, { width: inner, height: Math.max(room, height * rows) }]}>
+      {/* Die Tönung des gewählten Verses liegt hinter allen Zeilen: Buchstaben ragen in die Nachbarzeile und würden sonst angeschnitten. */}
+      <View style={[StyleSheet.absoluteFill, styles.behind]} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {lines.map((line) => (
-          <View key={line.line} style={[styles.line, { height, marginHorizontal: SIDE }]}>
-            {line.kind === 'text' ? (
-              <TextLine line={line} size={size} largest={largest} height={height} inner={inner} {...props} />
-            ) : line.kind === 'name' ? (
-              <View style={[styles.name, { backgroundColor: c.band, height: height * 0.84 }]}>
-                <Text
-                  accessibilityRole="header"
-                  accessibilityLabel={`Sure ${line.surah}, ${getSurah(line.surah).nameTransliterated}`}
-                  allowFontScaling={false}
-                  style={{ fontFamily: t.fonts.arabic, fontSize: size, lineHeight: height * 0.84, color: c.onBand }}>
-                  {getSurah(line.surah).nameArabic}
-                </Text>
-              </View>
-            ) : (
-              <Glyphs text={MUSHAF_BASMALA} size={size} color={c.ink} />
-            )}
+          <View key={line.line} style={[styles.line, { height }]}>
+            {line.kind === 'text' && line.words.some((w) => w.surah === props.surah && w.verse === props.start) ? (
+              <TextLine line={line} size={size} height={height} inner={inner} {...props} tint />
+            ) : null}
           </View>
         ))}
       </View>
-      <View style={[styles.foot, { height: PAGE_FOOT }]}>
-        <View style={[styles.number, { borderColor: c.hairline }]}>
-          <Text style={[t.type.footnote, styles.digits, { color: c.inkMuted, fontFamily: t.fonts.bold }]} allowFontScaling={false} accessibilityLabel={`Seite ${page}`}>
-            {page}
-          </Text>
+      {lines.map((line) => (
+        <View key={line.line} style={[styles.line, { height }]}>
+          {line.kind === 'text' ? (
+            <TextLine line={line} size={size} height={height} inner={inner} {...props} />
+          ) : line.kind === 'name' ? (
+            <View style={[styles.name, { backgroundColor: c.band, height: height * 0.84 }]}>
+              <Text
+                accessibilityRole="header"
+                accessibilityLabel={`Sure ${line.surah}, ${getSurah(line.surah).nameTransliterated}`}
+                allowFontScaling={false}
+                style={{ fontFamily: t.fonts.arabic, fontSize: size, lineHeight: height * 0.84, color: c.onBand }}>
+                {getSurah(line.surah).nameArabic}
+              </Text>
+            </View>
+          ) : (
+            <Glyphs text={MUSHAF_BASMALA} size={size} color={c.ink} />
+          )}
         </View>
-      </View>
+      ))}
     </View>
+  );
+  if (height * rows <= room + 1) return <View style={{ width, height: room }}>{text}</View>;
+  return (
+    <ScrollView style={{ width, height: room }} showsVerticalScrollIndicator={false}>
+      {text}
+    </ScrollView>
   );
 }
 
 interface TextLineProps extends MushafPageProps {
   line: Extract<MushafLine, { kind: 'text' }>;
+  /** Schriftgröße der längsten Zeile der Seite */
   size: number;
-  largest: number;
   height: number;
   inner: number;
+  /** Nur die Tönung zeichnen, die Wörter halten unsichtbar den Platz */
+  tint?: boolean;
 }
 
-type Cell = { kind: 'word'; word: MushafWord } | { kind: 'sign'; word: MushafWord };
+interface Cell {
+  kind: 'word' | 'sign';
+  word: MushafWord;
+}
 
-function TextLine({ line, size: smallest, largest, height, inner, surah, start, marksFor, active, sounding, isLearned, onWordPress, onVersePress, verseHint }: TextLineProps) {
+function TextLine({ page, line, size: smallest, height, inner, surah, start, marksFor, active, sounding, isLearned, onWordPress, onVersePress, verseHint, tint }: TextLineProps) {
   const t = useTheme();
   const c = t.colors;
   const cells = line.words.flatMap((word): Cell[] => (word.last ? [{ kind: 'word', word }, { kind: 'sign', word }] : [{ kind: 'word', word }]));
-  const short = (line.em + MIN_GAP * (cells.length - 1)) * smallest < inner * SHORT_LINE;
-  const size = short ? smallest : Math.max(smallest, Math.min(largest, inner / (line.em + GAP * (cells.length - 1))));
-  const chosen = (cell: Cell | undefined): boolean => !!cell && cell.word.surah === surah && cell.word.verse === start;
+  const gaps = Math.max(1, cells.length - 1);
+  const wide = Math.max(smallest, Math.min(smallest * STRETCH, height / MIN_LINE, inner / (line.em + GAP * gaps)));
+  const end = line.words[line.words.length - 1];
+  const ending = end.last && end.verse === getSurah(end.surah).verseCount;
+  const centered = (inner / wide - line.em) / gaps > (ending || pageLines(page).filter((l) => l.kind === 'name').length > 1 ? WIDEST_GAP_END : WIDEST_GAP);
+  const size = centered ? smallest : wide;
+  const chosen = ({ word }: Cell): boolean => word.surah === surah && word.verse === start;
+  const space = centered ? { width: size * 0.3 } : styles.grow;
 
+  const draw = (cell: Cell, on: boolean) => {
+    const { word } = cell;
+    if (tint) {
+      return (
+        <View style={[styles.cell, { height }]}>
+          <Glyphs text={cell.kind === 'sign' ? verseSign(word.surah, word.verse) : word.glyphs} size={size} color={INVISIBLE} />
+        </View>
+      );
+    }
+    if (cell.kind === 'sign') {
+      return (
+        <Pressable
+          onPress={() => onVersePress(word.surah, word.verse)}
+          accessibilityRole="button"
+          accessibilityLabel={`Vers ${word.verse}${on ? ', gewählt' : ''}`}
+          accessibilityHint={verseHint}
+          style={[styles.cell, { height }]}>
+          <Glyphs text={verseSign(word.surah, word.verse)} size={size} color={isLearned(word.surah, word.verse) ? c.correct : on ? c.accent : c.ornament} />
+        </Pressable>
+      );
+    }
+    const own = word.surah === surah;
+    const marks = own ? marksFor(word.verse) : null;
+    const speaking =
+      own &&
+      ((!!active && active.verse === word.verse && word.to >= active.words[0] && word.from <= active.words[1]) ||
+        (!!sounding && sounding.verse === word.verse && sounding.word >= word.from && sounding.word <= word.to));
+    return (
+      <Pressable
+        onPress={() => onWordPress(word.surah, word.verse, word.from)}
+        accessibilityLabel={isHidden(marks?.[word.from]) ? 'verdecktes Wort' : word.label}
+        style={[styles.cell, { height }]}>
+        {speaking ? <View style={[styles.speaking, { backgroundColor: c.accentSoft }]} /> : null}
+        <Word text={word.glyphs} mark={worst(marks, word)} size={size} height={height} />
+      </Pressable>
+    );
+  };
+
+  const run = (part: Cell[], on: boolean) =>
+    part.map((cell, i) => (
+      <Fragment key={`${cell.word.verse}:${cell.word.from}:${cell.kind}`}>
+        {i > 0 ? <View style={space} /> : null}
+        {draw(cell, on)}
+      </Fragment>
+    ));
+
+  // Der gewählte Vers liegt als ein Stück auf seiner Tönung. Es wächst mit so vielen Anteilen, wie es Lücken hat, dann sind alle Lücken gleich.
+  const from = cells.findIndex(chosen);
+  const to = cells.findLastIndex(chosen) + 1;
   return (
-    <View style={[styles.row, { justifyContent: short ? 'center' : 'space-between' }]}>
-      {cells.map((cell, i) => {
-        const { word } = cell;
-        const own = word.surah === surah;
-        const on = chosen(cell);
-        // Die Tönung läuft über die Lücken weg und ist nur an den Enden rund.
-        const begins = on && !chosen(cells[i - 1]);
-        const ends = on && !chosen(cells[i + 1]);
-        const key = `${word.verse}:${word.from}:${cell.kind}`;
-        const gap =
-          i === 0 ? null : (
-            <View
-              key={`${key}:luecke`}
-              style={[styles.gap, short ? { width: size * 0.3 } : styles.wide, { minWidth: size * MIN_GAP * 0.5, backgroundColor: on && !begins ? c.highlight : undefined }]}
-            />
-          );
-        const tint = on
-          ? { backgroundColor: c.highlight, ...(begins ? styles.begins : null), ...(ends ? styles.ends : null), ...(i === 0 ? styles.atStart : null), ...(i === cells.length - 1 ? styles.atEnd : null) }
-          : null;
-        if (cell.kind === 'sign') {
-          return [
-            gap,
-            <Pressable
-              key={key}
-              onPress={() => onVersePress(word.surah, word.verse)}
-              accessibilityRole="button"
-              accessibilityLabel={`Vers ${word.verse}${on ? ', gewählt' : ''}`}
-              accessibilityHint={verseHint}
-              style={[styles.cell, { height }, tint]}>
-              <Glyphs text={verseSign(word.surah, word.verse)} size={size} color={isLearned(word.surah, word.verse) ? c.correct : on ? c.accent : c.ornament} />
-            </Pressable>,
-          ];
-        }
-        const marks = own ? marksFor(word.verse) : null;
-        const speaking =
-          own &&
-          ((!!active && active.verse === word.verse && word.to >= active.words[0] && word.from <= active.words[1]) ||
-            (!!sounding && sounding.verse === word.verse && sounding.word >= word.from && sounding.word <= word.to));
-        return [
-          gap,
-          <Pressable
-            key={key}
-            onPress={() => onWordPress(word.surah, word.verse, word.from)}
-            accessibilityLabel={isHidden(marks?.[word.from]) ? 'verdecktes Wort' : word.label}
-            style={[styles.cell, { height }, tint]}>
-            {speaking ? <View style={[styles.speaking, { backgroundColor: c.accentSoft }]} /> : null}
-            <Word text={word.glyphs} mark={worst(marks, word)} size={size} height={height} />
-          </Pressable>,
-        ];
-      })}
+    <View style={[styles.row, { justifyContent: centered ? 'center' : 'space-between' }]}>
+      {from < 0 ? (
+        run(cells, false)
+      ) : (
+        <>
+          {run(cells.slice(0, from), false)}
+          {from > 0 ? <View style={space} /> : null}
+          <View
+            style={[
+              styles.chosen,
+              { backgroundColor: tint ? c.highlight : undefined, flexGrow: centered ? 0 : to - from - 1 },
+              from === 0 ? styles.atStart : null,
+              to === cells.length ? styles.atEnd : null,
+            ]}>
+            {run(cells.slice(from, to), true)}
+          </View>
+          {to < cells.length ? <View style={space} /> : null}
+          {run(cells.slice(to), false)}
+        </>
+      )}
     </View>
   );
 }
@@ -206,31 +237,13 @@ function Glyphs({ text, size, color }: { text: string; size: number; color: stri
 const RADIUS = 9;
 
 const styles = StyleSheet.create({
-  head: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: SIDE + 2,
-  },
-  foot: {
-    alignItems: 'center',
+  sheet: {
+    alignSelf: 'center',
     justifyContent: 'center',
   },
-  number: {
-    minWidth: 52,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 1,
-    alignItems: 'center',
+  behind: {
     justifyContent: 'center',
-  },
-  digits: {
-    fontVariant: ['tabular-nums'],
-    lineHeight: 18,
-  },
-  opening: {
-    flex: 1,
-    justifyContent: 'center',
+    pointerEvents: 'none',
   },
   line: {
     justifyContent: 'center',
@@ -245,32 +258,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row-reverse',
     alignItems: 'center',
   },
-  gap: {
-    alignSelf: 'stretch',
-  },
-  wide: {
+  grow: {
     flexGrow: 1,
   },
   cell: {
     justifyContent: 'center',
     alignItems: 'center',
   },
-  begins: {
-    borderTopRightRadius: RADIUS,
-    borderBottomRightRadius: RADIUS,
-  },
-  ends: {
-    borderTopLeftRadius: RADIUS,
-    borderBottomLeftRadius: RADIUS,
+  chosen: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    borderRadius: RADIUS,
   },
   /** Am Rand ragt die Tönung etwas über die Zeile hinaus, damit sie nicht an den Buchstaben klebt. */
   atStart: {
-    marginRight: -7,
-    paddingRight: 7,
+    marginRight: -6,
+    paddingRight: 6,
   },
   atEnd: {
-    marginLeft: -7,
-    paddingLeft: 7,
+    marginLeft: -6,
+    paddingLeft: 6,
   },
   speaking: {
     position: 'absolute',
