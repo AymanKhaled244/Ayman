@@ -91,6 +91,8 @@ fs.writeFileSync(
 );
 const git = (...args) => execFileSync('git', args, { cwd: app, encoding: 'utf8' }).trim();
 const version = git('rev-parse', '--short', 'HEAD') + (git('status', '--porcelain', '--', '.') ? '+lokal' : '');
+// Kommt beim Start eine Programmdatei nicht an (Funkloch), bliebe die Seite weiß: dann bis zu dreimal neu laden, danach Bescheid sagen.
+const RETRY = `addEventListener('error',(e)=>{const s=e.target;if(!s||s.tagName!=='SCRIPT'||window.__neu)return;window.__neu=1;const n=+(sessionStorage.neu||0);if(n<3){sessionStorage.neu=n+1;setTimeout(()=>location.reload(),400*(n+1))}else{sessionStorage.neu=0;addEventListener('DOMContentLoaded',()=>{document.body.innerHTML='<p style="font:17px system-ui;text-align:center;margin:40vh 24px 0">Die App konnte nicht laden. Ist das Internet an?<br><br><button style="font:600 17px system-ui;padding:14px 28px;border:0;border-radius:14px;background:#24473a;color:#fff" onclick="location.reload()">Nochmal laden</button></p>'})}},true);addEventListener('load',()=>{if(!window.__neu)sessionStorage.neu=0})`;
 const index = path.join(dist, 'index.html');
 let html = fs.readFileSync(index, 'utf8');
 html = html
@@ -103,6 +105,7 @@ html = html
 <meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Koran-App">
 <link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/icon.png">
 <style>html,body{background:#E6DAC0;overscroll-behavior:none;-webkit-touch-callout:none}body{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}input{-webkit-user-select:text;user-select:text}</style>
+<script>${RETRY}</script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))</script></head>`,
   );
 if (!html.includes('viewport-fit=cover')) throw new Error('index.html sieht anders aus als erwartet');

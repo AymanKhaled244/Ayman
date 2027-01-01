@@ -46,7 +46,7 @@ type Mode = 'read' | 'memorize';
 
 const TOP_BAR = 48;
 /** Platz unter der Seite im Vollbild, für den Stopp-Knopf oder die Abspiel-Leiste */
-const LIVE_BAR = 76;
+const LIVE_BAR = 92;
 /** Kleiner wird die Seite nicht; ein hohes Ergebnis-Blatt verdeckt dann ihr unteres Ende. */
 const MIN_SCALE = 0.74;
 
