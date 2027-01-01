@@ -32,7 +32,7 @@ interface MushafPageProps {
 }
 
 const FONT_MIN = 16;
-const FONT_MAX = 32;
+const FONT_MAX = 38;
 /** Genau genug: Ein Unterschied unter 0,4 pt ist nicht zu sehen. */
 const FIT_STEP = 0.4;
 const LINE = 2;

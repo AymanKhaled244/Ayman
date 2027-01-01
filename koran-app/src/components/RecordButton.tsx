@@ -4,6 +4,7 @@ import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View 
 import { formatDuration } from '@/state/format';
 import { useTheme } from '@/theme';
 import { Icon } from './Icon';
+import { ROUND_SIZE } from './RoundAction';
 
 export type RecordButtonStatus = 'idle' | 'starting' | 'recording' | 'transcribing';
 
@@ -14,19 +15,26 @@ interface RecordButtonProps {
   durationMs: number;
   onPress: () => void;
   disabled?: boolean;
-  size?: number;
-  /** Was jetzt zu tun ist */
-  hint?: ReactNode;
-  /** Gleich großer Knopf links daneben, solange nichts aufgenommen wird (Anhören) */
-  beside?: ReactNode;
+  /** Nur was gerade wichtig ist, z. B. „Vers 3 ausgelassen“ */
+  message?: string | null;
+  /** Knöpfe links und rechts, solange nichts aufgenommen wird */
+  before?: ReactNode;
+  after?: ReactNode;
 }
 
-/** Der rote Punkt: tippen und rezitieren. Während der Aufnahme mit Stopp-Quadrat und einem Ring, der der Stimme folgt. Text links, Knopf rechts. */
-export function RecordButton({ status, level, durationMs, onPress, disabled, hint, beside, size = beside && status === 'idle' ? 64 : 76 }: RecordButtonProps) {
+const LABELS: Record<RecordButtonStatus, string> = {
+  idle: 'Aufnahme starten',
+  starting: 'Aufnahme startet',
+  recording: 'Aufnahme beenden',
+  transcribing: 'Wird ausgewertet',
+};
+
+/** Der rote Punkt in der Mitte der Leiste. Beim Aufnehmen bleibt nur er übrig, mit einem Ring, der der Stimme folgt. */
+export function RecordButton({ status, level, durationMs, onPress, disabled, message, before, after }: RecordButtonProps) {
   const t = useTheme();
+  const c = t.colors;
   const recording = status === 'recording';
   const busy = status === 'transcribing' || status === 'starting';
-
   const [levelAnim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
@@ -38,98 +46,64 @@ export function RecordButton({ status, level, durationMs, onPress, disabled, hin
     }).start();
   }, [level, recording, levelAnim]);
 
-  const label =
-    status === 'recording'
-      ? 'Aufnahme beenden'
-      : status === 'transcribing'
-        ? 'Wird ausgewertet'
-        : status === 'starting'
-          ? 'Aufnahme startet'
-          : 'Aufnahme starten';
-
-  const title =
-    status === 'recording'
-      ? formatDuration(durationMs)
-      : status === 'transcribing'
-        ? 'Wird ausgewertet …'
-        : status === 'starting'
-          ? 'Einen Moment …'
-          : 'Aufnahme starten';
-
   const button = (
-    <View style={styles.button}>
+    <View>
       {recording ? (
         <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.ring,
-            {
-              width: size,
-              height: size,
-              borderRadius: size / 2,
-              borderColor: t.colors.recording,
-              transform: [{ scale: levelAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.2] }) }],
-            },
-          ]}
+          style={[styles.ring, { borderColor: c.recording, transform: [{ scale: levelAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.3] }) }] }]}
         />
       ) : null}
       <Pressable
         onPress={onPress}
         disabled={disabled || busy}
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={LABELS[status]}
         accessibilityState={{ disabled: !!disabled || busy, busy }}
         accessibilityHint={status === 'idle' ? 'Danach rezitieren und zum Beenden erneut tippen' : undefined}
-        style={({ pressed }) => ({
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          backgroundColor: busy ? t.colors.sunken : t.colors.recording,
-          alignItems: 'center',
-          justifyContent: 'center',
-          opacity: disabled ? 0.45 : 1,
-          transform: [{ scale: pressed ? 0.94 : 1 }],
-        })}>
+        style={({ pressed }) => [
+          styles.circle,
+          { backgroundColor: busy ? c.sunken : c.recording, opacity: disabled ? 0.45 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] },
+        ]}>
         {busy ? (
-          <ActivityIndicator color={t.colors.accent} size="large" />
+          <ActivityIndicator color={c.accent} size="large" />
         ) : recording ? (
-          <View style={[styles.stop, { backgroundColor: t.colors.onRecording }]} />
+          <View style={[styles.stop, { backgroundColor: c.onRecording }]} />
         ) : (
-          <Icon name="mic" size={size * 0.42} color={t.colors.onRecording} />
+          <Icon name="mic" size={28} color={c.onRecording} />
         )}
       </Pressable>
     </View>
   );
 
-  if (status === 'idle' && beside) {
+  if (status === 'idle') {
     return (
-      <View style={styles.pairWrap}>
-        {hint}
-        <View style={styles.pair}>
-          {beside}
-          <View style={styles.half}>
-            {button}
-            <Text style={[t.type.subhead, styles.halfLabel, { color: t.colors.ink, fontFamily: t.fonts.bold }]} maxFontSizeMultiplier={1.4} importantForAccessibility="no">
-              Aufnehmen
-            </Text>
-          </View>
+      <View style={styles.row}>
+        {before}
+        <View style={styles.middle}>
+          {button}
+          <Text style={[t.type.subhead, styles.label, { color: c.ink, fontFamily: t.fonts.bold }]} maxFontSizeMultiplier={1.2}>
+            Aufnehmen
+          </Text>
         </View>
+        {after}
       </View>
     );
   }
 
+  const text = message ?? (recording ? formatDuration(durationMs) : status === 'transcribing' ? 'Wird ausgewertet …' : '');
   return (
-    <View style={styles.row}>
-      <View style={styles.text}>
-        <Text
-          style={[recording ? styles.time : t.type.title3, { color: t.colors.ink, fontFamily: t.fonts.bold }]}
-          maxFontSizeMultiplier={1.4}
-          accessibilityLiveRegion={recording ? 'none' : 'polite'}>
-          {title}
-        </Text>
-        {hint}
-      </View>
+    <View style={styles.live}>
       {button}
+      {text ? (
+        <View style={[styles.note, { backgroundColor: c.bg }]}>
+          <Text
+            style={[t.type.subhead, styles.digits, { color: message ? c.missing : c.inkMuted, fontFamily: message ? t.fonts.bold : t.fonts.regular }]}
+            accessibilityLiveRegion={message || !recording ? 'polite' : 'none'}
+            maxFontSizeMultiplier={1.2}>
+            {text}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -137,44 +111,46 @@ export function RecordButton({ status, level, durationMs, onPress, disabled, hin
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 18,
   },
-  pairWrap: {
-    gap: 8,
-  },
-  pair: {
-    flexDirection: 'row',
-    gap: 16,
-  },
-  half: {
+  middle: {
     flex: 1,
     alignItems: 'center',
   },
-  halfLabel: {
-    marginTop: 2,
-    lineHeight: 32,
+  live: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  text: {
-    flex: 1,
-    gap: 2,
-  },
-  time: {
-    fontSize: 40,
-    lineHeight: 44,
-    letterSpacing: -0.8,
-    fontVariant: ['tabular-nums'],
-  },
-  button: {
+  circle: {
+    width: ROUND_SIZE,
+    height: ROUND_SIZE,
+    borderRadius: ROUND_SIZE / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
   ring: {
     position: 'absolute',
+    width: ROUND_SIZE,
+    height: ROUND_SIZE,
+    borderRadius: ROUND_SIZE / 2,
     borderWidth: 3,
   },
   stop: {
-    width: 24,
-    height: 24,
+    width: 22,
+    height: 22,
+  },
+  label: {
+    lineHeight: 30,
+  },
+  /** Neben dem Knopf, damit über ihm der ganze Platz der Seite gehört */
+  note: {
+    position: 'absolute',
+    left: '50%',
+    marginLeft: ROUND_SIZE / 2 + 16,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  digits: {
+    fontVariant: ['tabular-nums'],
   },
 });

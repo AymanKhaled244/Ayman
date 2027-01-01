@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { wordAudioKey } from '@/audio/verseHighlight';
@@ -73,6 +73,9 @@ export function ResultSummary({
   const t = useTheme();
   const { title, note } = headline(summary);
   const { mistakes, unsure, unheard } = summary;
+  /** Erst nur das Ergebnis, damit die Seite mit den Punkten zu sehen bleibt */
+  const [open, setOpen] = useState(false);
+  const places = (summary.correct > 0 ? mistakes.length : 0) + unsure.length;
   const showList = mistakes.length > 0 && summary.correct > 0;
   const canCompare = onPlayOwn !== undefined && [...mistakes, ...unsure].some((m) => m.clip);
   const line = (place: MarkedPlace) => {
@@ -111,6 +114,34 @@ export function ResultSummary({
         <Button label={again} variant="plain" icon="retry" onPress={onAgain} />
       </>
     );
+
+  if (!open) {
+    return (
+      <View style={{ gap: t.space.xs }}>
+        <View style={styles.short}>
+          <View style={styles.flex}>
+            <Text style={[t.type.title3, { color: t.colors.ink }]} maxFontSizeMultiplier={1.3} numberOfLines={2}>
+              {title}
+            </Text>
+            <Text style={[t.type.footnote, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.2}>
+              {unheard > 0 ? unheardText(unheard) : 'Kann sich irren, Tadschwid wird nicht geprüft.'}
+            </Text>
+          </View>
+          {places > 0 ? (
+            <Button
+              label={places === 1 ? '1 Stelle' : `${places} Stellen`}
+              variant="secondary"
+              icon="chevronRight"
+              onPress={() => setOpen(true)}
+              style={styles.places}
+              accessibilityHint="Zeigt, was falsch war, und spielt es ab"
+            />
+          ) : null}
+        </View>
+        <View style={{ gap: t.space.xxs }}>{buttons}</View>
+      </View>
+    );
+  }
 
   return (
     <SummarySheet buttons={buttons}>
@@ -259,7 +290,7 @@ export function MemorizeSummary({
         <Button label="Nochmal" icon="retry" onPress={onAgain} />
       )}
       <View style={styles.buttons}>
-        <Button label="Tipp" variant="plain" icon="hint" onPress={onHint} disabled={hintDisabled} style={styles.flex} />
+        {hintDisabled ? null : <Button label="Tipp" variant="plain" icon="hint" onPress={onHint} style={styles.flex} />}
         {goOn ? <Button label="Nochmal" variant="plain" icon="retry" onPress={onAgain} style={styles.flex} /> : null}
       </View>
     </>
@@ -306,4 +337,13 @@ const styles = StyleSheet.create({
     gap: 20,
   },
   flex: { flex: 1 },
+  places: {
+    alignSelf: 'center',
+    flexGrow: 0,
+  },
+  short: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
 });

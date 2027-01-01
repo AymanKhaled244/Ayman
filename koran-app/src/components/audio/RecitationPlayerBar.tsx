@@ -1,4 +1,4 @@
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { TIMING_NOTE, formatRate, reciterLabel, reciterShortLabel } from '@/audio';
 import type { RecitationPlayer } from '@/audio/useRecitationPlayer';
@@ -9,17 +9,8 @@ import { AudioIcon } from './AudioIcon';
 
 interface RecitationPlayerBarProps {
   player: RecitationPlayer;
-  /** Versanzahl der Sure (für „Vers 3 von 7“) */
-  verseCount: number;
-  /** Startvers, wenn aus dem Ruhezustand gestartet wird (z. B. der gewählte Vers) */
-  startVerse?: number;
-  /** Während einer Aufnahme ausgegraut */
-  disabled?: boolean;
   /** Rezitator wählen */
   onChangeReciter: () => void;
-  /** Leiser Hinweis unter der Leiste, solange nichts läuft (z. B. „Tippe auf ein Wort …“) */
-  idleHint?: string;
-  style?: StyleProp<ViewStyle>;
 }
 
 /**
@@ -27,33 +18,30 @@ interface RecitationPlayerBarProps {
  * leise Pillen für „Vers wiederholen“, Tempo und Schließen. Ohne eigene Karte – sie sitzt
  * im unteren Blatt der Sure. Nur Theme-Farben und -Schriften, alles ≥ 44 pt antippbar.
  */
-export function RecitationPlayerBar({ player, verseCount, startVerse, disabled, onChangeReciter, idleHint, style }: RecitationPlayerBarProps) {
+export function RecitationPlayerBar({ player, onChangeReciter }: RecitationPlayerBarProps) {
   const t = useTheme();
   const c = t.colors;
-  const active = player.phase !== 'idle';
   const playing = player.phase === 'playing';
   const loading = player.phase === 'loading';
   const verse = player.highlight?.verse ?? null;
 
   let status: string;
-  if (!active) status = startVerse && startVerse > 1 ? `Ab Vers ${startVerse} anhören` : 'Ganze Sure anhören';
-  else if (loading && verse === null) status = 'Wird geladen …';
-  else if (verse !== null) status = `Vers ${verse} von ${verseCount}${player.followAlong ? '' : ' · ohne Mitlesen'}`;
-  else status = player.followAlong ? 'Mitlesen bereit' : 'Ohne Mitlesen';
+  if (loading && verse === null) status = 'Wird geladen …';
+  else if (verse === null) status = player.followAlong ? 'Basmala' : 'Ohne Mitlesen';
+  else status = `Vers ${verse}`;
 
   const message = player.error ?? player.notice;
   const repeating = player.repeatVerse !== null;
 
   return (
-    <View style={[{ opacity: disabled ? 0.5 : 1 }, style]}>
+    <View style={[styles.bar, { backgroundColor: c.band }]}>
       <View style={styles.row}>
         <Pressable
-          onPress={() => player.toggle(startVerse)}
-          disabled={disabled}
+          onPress={() => player.toggle()}
           accessibilityRole="button"
           accessibilityLabel={playing || loading ? 'Pause' : 'Rezitation abspielen'}
           accessibilityHint={`Rezitation von ${player.reciter.name}`}
-          accessibilityState={{ disabled: !!disabled, busy: loading }}
+          accessibilityState={{ busy: loading }}
           style={({ pressed }) => [
             styles.playButton,
             {
@@ -71,14 +59,13 @@ export function RecitationPlayerBar({ player, verseCount, startVerse, disabled, 
 
         <Pressable
           onPress={onChangeReciter}
-          disabled={disabled}
           style={({ pressed }) => [styles.texts, { opacity: pressed ? 0.6 : 1 }]}
           accessibilityRole="button"
           accessibilityLabel={`${reciterLabel(player.reciter)}, ${status}`}
           accessibilityHint="Anderen Rezitator wählen">
           <View style={styles.name}>
             <Text style={[t.type.headline, styles.nameText, { color: c.ink }]} numberOfLines={1} maxFontSizeMultiplier={1.4}>
-              {active ? reciterShortLabel(player.reciter) : reciterLabel(player.reciter)}
+              {reciterShortLabel(player.reciter)}
             </Text>
             <Icon name="chevronRight" size={16} color={c.inkMuted} />
           </View>
@@ -90,15 +77,14 @@ export function RecitationPlayerBar({ player, verseCount, startVerse, disabled, 
           </Text>
         </Pressable>
 
-        {active ? (
+        {(
           <>
             <Pressable
               onPress={player.toggleRepeatVerse}
-              disabled={disabled}
-              hitSlop={2}
+                  hitSlop={2}
               accessibilityRole="switch"
               accessibilityLabel="Vers wiederholen"
-              accessibilityState={{ checked: repeating, disabled: !!disabled }}
+              accessibilityState={{ checked: repeating }}
               style={({ pressed }) => [
                 styles.smallButton,
                 {
@@ -111,8 +97,7 @@ export function RecitationPlayerBar({ player, verseCount, startVerse, disabled, 
             </Pressable>
             <Pressable
               onPress={player.cycleRate}
-              disabled={disabled}
-              hitSlop={2}
+                  hitSlop={2}
               accessibilityRole="button"
               accessibilityLabel={`Geschwindigkeit ${formatRate(player.rate)}`}
               accessibilityHint="Wechselt zwischen langsamer, normaler und schnellerer Wiedergabe"
@@ -139,7 +124,7 @@ export function RecitationPlayerBar({ player, verseCount, startVerse, disabled, 
               <AudioIcon name="close" size={18} color={c.inkMuted} />
             </Pressable>
           </>
-        ) : null}
+        )}
       </View>
 
       {message ? (
@@ -151,15 +136,9 @@ export function RecitationPlayerBar({ player, verseCount, startVerse, disabled, 
             {message}
           </Text>
         </Pressable>
-      ) : active ? (
-        player.followAlong ? (
-          <Text style={[t.type.footnote, { color: c.inkMuted, marginTop: t.space.xs }]} maxFontSizeMultiplier={1.4}>
-            {TIMING_NOTE}
-          </Text>
-        ) : null
-      ) : idleHint ? (
-        <Text style={[t.type.footnote, { color: c.inkMuted, marginTop: t.space.xs }]} maxFontSizeMultiplier={1.4}>
-          {idleHint}
+      ) : player.followAlong ? (
+        <Text style={[t.type.footnote, styles.note, { color: c.inkMuted }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>
+          {TIMING_NOTE}
         </Text>
       ) : null}
     </View>
@@ -186,14 +165,25 @@ function PlayPauseGlyph({ playing, color }: { playing: boolean; color: string })
 }
 
 const styles = StyleSheet.create({
+  bar: {
+    borderRadius: 18,
+    paddingHorizontal: 10,
+    paddingTop: 8,
+    paddingBottom: 6,
+  },
+  note: {
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: 2,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
   playButton: {
-    width: 56,
-    height: 56,
+    width: 46,
+    height: 46,
     alignItems: 'center',
     justifyContent: 'center',
   },

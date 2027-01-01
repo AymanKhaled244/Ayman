@@ -78,10 +78,28 @@ html = html
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Koran-App">
 <link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/icon.png">
-<style>html,body{background:#E6DAC0;overscroll-behavior:none;-webkit-touch-callout:none}body{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}input{-webkit-user-select:text;user-select:text}</style></head>`,
+<style>html,body{background:#E6DAC0;overscroll-behavior:none;-webkit-touch-callout:none}body{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}input{-webkit-user-select:text;user-select:text}</style>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))</script></head>`,
   );
 if (!html.includes('viewport-fit=cover')) throw new Error('index.html sieht anders aus als erwartet');
 fs.writeFileSync(index, html);
+// Einmal geöffnet, startet die App auch ohne Internet, und jede Adresse lässt sich neu laden.
+fs.writeFileSync(
+  path.join(dist, 'sw.js'),
+  `const CACHE = 'app-${version}-${Date.now()}';
+self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.add('/'))); });
+self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('app-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (e.request.mode === 'navigate') {
+    e.respondWith(fetch('/', { cache: 'no-cache' }).then((r) => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put('/', copy)); } return r; }).catch(() => caches.match('/')));
+  } else if (/^\\/(_expo|assets|engine)\\/|^\\/icon/.test(url.pathname)) {
+    e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then((r) => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); } return r; })));
+  }
+});
+`,
+);
 fs.copyFileSync(path.join(here, 'space-card.md'), path.join(dist, 'README.md'));
 fs.copyFileSync(path.join(app, 'src/quran/data/TANZIL-LICENSE.txt'), path.join(dist, 'TANZIL-LICENSE.txt'));
 console.log(`dist/ fertig, Stand ${version}`);

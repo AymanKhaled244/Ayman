@@ -30,7 +30,7 @@ export function SpeechStatus() {
     const title = 'Spracherkennung löschen?';
     const message = `Das gibt ${modelSizeText() || 'Speicher'} frei. Zum Üben musst du sie danach neu laden.`;
     if (Platform.OS === 'web') {
-      void run();
+      if (window.confirm(`${title} ${message}`)) void run();
       return;
     }
     Alert.alert(title, message, [

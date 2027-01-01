@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { FlatList, StyleSheet, Text, View, type LayoutChangeEvent, type ListViewToken } from 'react-native';
+import { Animated, Easing, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View, type ListViewToken } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { reciterShortLabel, setRecordingActive } from '@/audio';
@@ -8,17 +8,15 @@ import { useOwnAudio } from '@/audio/useOwnAudio';
 import { useRecitationPlayer } from '@/audio/useRecitationPlayer';
 import { useWordAudio } from '@/audio/useWordAudio';
 import { AudioNotice } from '@/components/audio/AudioNotice';
-import { ListenButton } from '@/components/audio/ListenButton';
 import { RecitationPlayerBar } from '@/components/audio/RecitationPlayerBar';
 import { Button } from '@/components/Button';
-import { GateMessage, ModelGate } from '@/components/ModelGate';
+import { Icon } from '@/components/Icon';
+import { GateMessage } from '@/components/ModelGate';
 import { MushafPage } from '@/components/MushafPage';
 import { RecitePanel } from '@/components/RecitePanel';
 import { RecordButton } from '@/components/RecordButton';
 import { MemorizeSummary, ResultSummary } from '@/components/ResultSummary';
-import { SegmentedControl, type SegmentOption } from '@/components/SegmentedControl';
-import { SelfCheckPanel } from '@/components/SelfCheckPanel';
-import { SmallAction } from '@/components/SmallAction';
+import { RoundAction } from '@/components/RoundAction';
 import { getSurah, getVerseWords } from '@/quran';
 import { PAGE_COUNT, pageOf, pageParts } from '@/quran/pages';
 import type { LiveFeedbackUpdate } from '@/recitation';
@@ -42,12 +40,14 @@ import { memorizeMarks, practiceMarks, type WordMark } from '@/state/wordMarks';
 import { useTheme } from '@/theme';
 import type { AlignmentResult } from '@/types';
 
+/** `memorize`: ab dem gewählten Vers ist alles verdeckt */
 type Mode = 'read' | 'memorize';
 
-const MODES: readonly SegmentOption<Mode>[] = [
-  { value: 'read', label: 'Lesen', accessibilityHint: 'Lesen, anhören und rezitieren' },
-  { value: 'memorize', label: 'Auswendig', accessibilityHint: 'Verse verdeckt aufsagen' },
-];
+const TOP_BAR = 48;
+/** Platz unter der Seite im Vollbild, für den Stopp-Knopf oder die Abspiel-Leiste */
+const LIVE_BAR = 76;
+/** Kleiner wird die Seite nicht; ein hohes Ergebnis-Blatt verdeckt dann ihr unteres Ende. */
+const MIN_SCALE = 0.74;
 
 const PAGES: readonly number[] = Array.from({ length: PAGE_COUNT }, (_, i) => i + 1);
 /** Eine Seite gilt als aufgeschlagen, wenn mehr als die Hälfte zu sehen ist. */
@@ -134,8 +134,6 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
   const [checkVerse, setCheckVerse] = useState<number | null>(null);
   /** Verse, bei denen „Tipp“ oder „Vers zeigen“ geholfen hat: zählen erst ohne Hilfe als gelernt. */
   const helpedVerses = useRef(new Set<number>());
-  const [preferSelfCheck, setPreferSelfCheck] = useState(false);
-  const [selfCheckActive, setSelfCheckActive] = useState(false);
 
   const revealedRef = useRef(revealed);
   useLayoutEffect(() => {
@@ -162,7 +160,6 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
   const listRef = useRef<FlatList<number>>(null);
   const [page, setPage] = useState(() => pageOf(surah, startVerse));
   const pageRef = useRef(page);
-  const [area, setArea] = useState<{ width: number; height: number } | null>(null);
 
   const goToPage = useCallback((next: number) => {
     const from = pageRef.current;
@@ -214,9 +211,9 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
   function handleVersePress(v: number) {
     if (busy) return;
     const count = wordCounts[v - 1] ?? 0;
-    if (mode === 'memorize' && selfCheckActive && v >= startVerse) {
-      // Selbst prüfen: verdeckten Vers zum Nachsehen aufdecken.
-      if (!isVerseRevealed(revealed, v, count) && checkVerse === null) {
+    if (mode === 'memorize' && v >= startVerse && !isVerseRevealed(revealed, v, count)) {
+      // Verdeckter Vers: zum Nachsehen aufdecken, dann sagt man selbst, ob man ihn konnte.
+      if (checkVerse === null) {
         setRevealed((prev) => revealVerse(prev, v, count));
         setCheckVerse(v);
       }
@@ -473,7 +470,7 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
   );
 
   // ----- Seite zeichnen --------------------------------------------------------
-  const verseHint = mode === 'memorize' && selfCheckActive ? 'Verdeckten Vers aufdecken oder hier beginnen' : 'Hier beginnen';
+  const verseHint = mode === 'memorize' ? 'Verdeckten Vers aufdecken oder hier beginnen' : 'Hier beginnen';
   const highlight = recitation.highlight;
   const playingKey = wordAudio.playingKey;
   const marksFor = useCallback(
@@ -490,22 +487,25 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
     return v ? { verse: v, word: w } : null;
   }, [playingKey]);
 
-  const idle = !busy && !recitationActive && !practiceResult && !lastAttempt;
-  /** Platz der Seite, solange nichts läuft. Sonst änderte sich die Schrift mit jeder Leiste. */
-  const onArea = useCallback(
-    (e: LayoutChangeEvent) => {
-      const { width, height } = e.nativeEvent.layout;
-      setArea((prev) => (prev && prev.width === width && (!idle || prev.height === height) ? prev : { width, height }));
-    },
-    [idle],
-  );
+  // ----- Platz: Die Seite ist für das Vollbild eingepasst ---------------------------
+  const { width, height } = useWindowDimensions();
+  const room = Math.round(height - insets.top - insets.bottom - LIVE_BAR);
+  /** Beim Rezitieren und Anhören verschwindet alles bis auf die Seite und einen Knopf. */
+  const immersive = busy || recitationActive;
+  const [dockHeight, setDockHeight] = useState(150);
+  const scale = immersive ? 1 : Math.min(1, Math.max(MIN_SCALE, (height - insets.top - TOP_BAR - dockHeight) / room));
+  const [look] = useState(() => ({ scale: new Animated.Value(scale), shift: new Animated.Value(TOP_BAR), bars: new Animated.Value(1) }));
+  useEffect(() => {
+    const to = (value: Animated.Value, toValue: number) => Animated.timing(value, { toValue, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true });
+    Animated.parallel([to(look.scale, scale), to(look.shift, immersive ? 0 : TOP_BAR), to(look.bars, immersive ? 0 : 1)]).start();
+  }, [immersive, look, scale]);
 
   const renderPage = useCallback(
     ({ item }: { item: number }) => (
       <MushafPage
         page={item}
-        width={area?.width ?? 0}
-        room={area?.height ?? 0}
+        width={width}
+        room={room}
         scale={settings.fontScale}
         surah={surah}
         start={recitationActive ? (highlight?.verse ?? startVerse) : startVerse}
@@ -518,46 +518,135 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
         verseHint={verseHint}
       />
     ),
-    [active, area, highlight?.verse, isLearned, marksFor, onVersePress, onWordPress, recitationActive, settings.fontScale, sounding, startVerse, surah, verseHint],
+    [active, highlight?.verse, isLearned, marksFor, onVersePress, onWordPress, recitationActive, settings.fontScale, sounding, startVerse, surah, verseHint, width, room],
   );
 
   const previewMessage = recitationActive ? null : recitation.error;
 
   // ----- Unterer Bereich ---------------------------------------------------------
-  let panel: ReactNode = null;
-  if (mode === 'read') {
-    const idleHint = `Ab Vers ${startVerse}. Für eine andere Stelle tippe den Vers an.`;
-    const listen = (
-      <ListenButton
-        verse={startVerse}
-        reciter={reciterShortLabel(recitation.reciter)}
+  const readyModel = speechSupported && model.kind === 'ready' ? model.path : null;
+  const noSpeech = !speechSupported || model.kind === 'unsupported';
+  const hide = (
+    <RoundAction
+      icon={mode === 'memorize' ? 'eyeOff' : 'eye'}
+      label={mode === 'memorize' ? 'Aufdecken' : 'Verdecken'}
+      on={mode === 'memorize'}
+      onPress={() => changeMode(mode === 'memorize' ? 'read' : 'memorize')}
+      accessibilityHint={mode === 'memorize' ? 'Zeigt den Text wieder' : 'Verdeckt ab dem gewählten Vers alles, zum Abfragen'}
+    />
+  );
+  const before =
+    mode === 'memorize' ? (
+      <RoundAction
+        icon="hint"
+        label="Tipp"
+        onPress={giveHint}
+        onLongPress={showNextVerse}
+        disabled={!hintAvailable}
+        accessibilityHint="Deckt das nächste Wort auf. Lange drücken: den ganzen Vers"
+      />
+    ) : (
+      <RoundAction
+        icon="ear"
+        tone="accent"
+        label={reciterShortLabel(recitation.reciter)}
+        accessibilityLabel={`Ab Vers ${startVerse} anhören`}
+        accessibilityHint={`Rezitation von ${recitation.reciter.name}`}
         onPress={() => void recitation.play(startVerse)}
-        onChangeReciter={() => router.push('/reciters')}
+        onLabel={() => router.push('/reciters')}
+        labelHint={`Rezitator ändern, jetzt ${recitation.reciter.name}`}
       />
     );
-    if (recitationActive) {
-      panel = (
-        <RecitationPlayerBar
-          player={{ ...recitation, stop: stopListening }}
-          verseCount={verseCount}
-          startVerse={startVerse}
-          onChangeReciter={() => router.push('/reciters')}
-        />
-      );
-    } else if (speechSupported && model.kind === 'ready') {
-      panel = (
+  const allRevealed = mode === 'memorize' && !hintAvailable && checkVerse === null;
+
+  let panel: ReactNode;
+  if (recitationActive) {
+    panel = <RecitationPlayerBar player={{ ...recitation, stop: stopListening }} onChangeReciter={() => router.push('/reciters')} />;
+  } else if (checkVerse !== null) {
+    panel = (
+      <View style={{ gap: t.space.sm }}>
+        <Text style={[t.type.headline, styles.centered, { color: t.colors.ink }]} maxFontSizeMultiplier={1.3}>
+          Vers {checkVerse}: Konntest du ihn?
+        </Text>
+        <View style={styles.pair}>
+          <Button label="Nochmal" variant="secondary" icon="retry" onPress={() => onAgainVerse(checkVerse)} style={styles.flex} />
+          <Button label="Konnte ich" icon="check" onPress={() => onKnew(checkVerse)} style={styles.flex} />
+        </View>
+      </View>
+    );
+  } else if (allRevealed && !busy && lastAttempt === null) {
+    panel = (
+      <GateMessage icon="checkCircle" title="Alles aufgedeckt" text="">
+        <Button label="Wieder verdecken" icon="eyeOff" onPress={resetMemorize} />
+        <Button label="Fertig" variant="plain" onPress={() => changeMode('read')} />
+      </GateMessage>
+    );
+  } else if (readyModel === null) {
+    // Anhören und Verdecken gehen immer. Das Mikrofon führt erst zum Laden der Spracherkennung.
+    panel = (
+      <View style={{ gap: t.space.xs }}>
+        {noSpeech ? (
+          <Text style={[t.type.footnote, styles.centered, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.3}>
+            {unsupportedReason()}
+          </Text>
+        ) : null}
+        <RecordButton status="idle" level={0} durationMs={0} disabled={noSpeech} onPress={() => router.push('/setup')} before={before} after={hide} />
+      </View>
+    );
+  } else if (mode === 'memorize') {
+    panel = (
+      <RecitePanel
         // Eigener `key` je Modus: sonst bliebe das Ergebnis des anderen Modus stehen.
-        <RecitePanel
-          key="read"
-surah={surah}
+        key="memorize"
+        surah={surah}
         startVerse={startVerse}
-        modelPath={model.path}
+        modelPath={readyModel}
+        onResult={onMemorizeResult}
+        onLive={onMemorizeLive}
+        onBusyChange={setBusy}
+        before={before}
+        after={hide}
+        renderResult={(result, from, again) => {
+          // Im ersten Bild nach dem Ergebnis ist `revealed` evtl. noch der alte Stand.
+          const fresh = lastAttempt && lastAttempt.result === result;
+          const attempt = fresh ? lastAttempt.attempt : applyMemorizeAttempt(revealed, result);
+          const after = fresh ? revealed : attempt.revealed;
+          const helped = fresh ? lastAttempt.helped : [];
+          return (
+            <MemorizeSummary
+              completedVerses={attempt.completedVerses}
+              helpedVerses={helped}
+              newlyRevealed={attempt.newlyRevealed}
+              startVerse={from}
+              nextVerse={firstHiddenVerse(wordCounts, from, after)}
+              onAgain={() => {
+                again();
+                if (helped.length > 0) hideHelped(helped);
+                else if (!hintAvailable) resetMemorize();
+              }}
+              onHint={giveHint}
+              hintDisabled={!hintAvailable}
+              onContinue={(v) => {
+                again();
+                continueFrom(v);
+              }}
+            />
+          );
+        }}
+      />
+    );
+  } else {
+    panel = (
+      <RecitePanel
+        key="read"
+        surah={surah}
+        startVerse={startVerse}
+        modelPath={readyModel}
         onResult={onPracticeResult}
         onLive={onPracticeLive}
         onBusyChange={setBusy}
-        idleHint={idleHint}
-        recordingHint="Lies einfach los. Unter jedem Wort erscheint ein Punkt."
-        listen={listen}
+        before={before}
+        after={hide}
         renderResult={(result, from, again, recordingUri) => (
           <ResultSummary
             summary={summarizeResult(result)}
@@ -579,209 +668,132 @@ surah={surah}
           />
         )}
       />
-      );
-    } else {
-      // Anhören geht immer. Das Mikrofon führt erst zum Laden der Spracherkennung.
-      const reason = !speechSupported || model.kind === 'unsupported';
-      panel = (
-        <RecordButton
-          status="idle"
-          level={0}
-          durationMs={0}
-          disabled={reason}
-          onPress={() => router.push('/setup')}
-          beside={listen}
-          hint={
-            <Text style={[t.type.footnote, styles.hint, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.4}>
-              {reason ? unsupportedReason() : `${idleHint} Zum Aufnehmen lädst du einmal die Spracherkennung.`}
-            </Text>
-          }
-        />
-      );
-    }
-  } else if (mode === 'memorize') {
-    const allRevealed = !hintAvailable && checkVerse === null;
-    // Mit der letzten Aufnahme selbst zu Ende gebracht, nicht über „Tipp“ oder „Vers zeigen“.
-    const recitedAll = lastAttempt !== null && lastAttempt.attempt.revealed === revealed && lastAttempt.helped.length === 0;
-    const selfCheck = (
-      <SelfCheckPanel
-        startVerse={startVerse}
-        checkVerse={checkVerse}
-        onKnew={onKnew}
-        onAgain={onAgainVerse}
-        onHint={giveHint}
-        hintDisabled={!hintAvailable}
-        note={speechSupported ? undefined : 'Hier ohne Spracherkennung – du prüfst dich selbst.'}
-        onActiveChange={setSelfCheckActive}
-        onUseSpeech={speechSupported ? () => setPreferSelfCheck(false) : undefined}
-      />
     );
-    if (allRevealed) {
-      panel = (
-        <GateMessage
-          icon="checkCircle"
-          title={recitedAll ? 'Geschafft, alles aufgesagt' : 'Alles aufgedeckt'}
-          text={startVerse >= verseCount ? 'Du bist am Ende der Sure.' : `Ab Vers ${startVerse} ist alles sichtbar.`}>
-          <Button label="Wieder verdecken" icon="eye" onPress={resetMemorize} />
-          {startVerse > 1 ? (
-            <Button
-              label="Von vorn beginnen"
-              variant="plain"
-              onPress={() => {
-                resetMemorize();
-                continueFrom(1);
-              }}
-            />
-          ) : null}
-        </GateMessage>
-      );
-    } else if (preferSelfCheck) {
-      panel = selfCheck;
-    } else {
-      panel = (
-        <ModelGate key="memorize" unsupportedFallback={selfCheck} onUseWithoutSpeech={() => setPreferSelfCheck(true)}>
-          {(modelPath) => (
-            <RecitePanel
-              surah={surah}
-              startVerse={startVerse}
-              modelPath={modelPath}
-              onResult={onMemorizeResult}
-              onLive={onMemorizeLive}
-              onBusyChange={setBusy}
-              idleHint={`Sag ab Vers ${startVerse} auswendig auf.`}
-              recordingHint="Sag einfach auf. Richtige Wörter werden aufgedeckt."
-              left={
-                <SmallAction
-                  icon="hint"
-                  label="Tipp"
-                  onPress={giveHint}
-                  disabled={!hintAvailable}
-                  accessibilityHint="Deckt das nächste Wort auf"
-                />
-              }
-              right={
-                <SmallAction
-                  icon="eye"
-                  label="Vers zeigen"
-                  onPress={showNextVerse}
-                  disabled={!hintAvailable}
-                  accessibilityHint="Deckt den nächsten verdeckten Vers ganz auf"
-                />
-              }
-              renderResult={(result, from, again) => {
-                // Im ersten Bild nach dem Ergebnis ist `revealed` evtl. noch der alte Stand.
-                const fresh = lastAttempt && lastAttempt.result === result;
-                const attempt = fresh ? lastAttempt.attempt : applyMemorizeAttempt(revealed, result);
-                const after = fresh ? revealed : attempt.revealed;
-                const helped = fresh ? lastAttempt.helped : [];
-                return (
-                  <MemorizeSummary
-                    completedVerses={attempt.completedVerses}
-                    helpedVerses={helped}
-                    newlyRevealed={attempt.newlyRevealed}
-                    startVerse={from}
-                    nextVerse={firstHiddenVerse(wordCounts, from, after)}
-                    onAgain={() => {
-                      again();
-                      if (helped.length > 0) hideHelped(helped);
-                    }}
-                    onHint={giveHint}
-                    hintDisabled={!hintAvailable}
-                    onContinue={(v) => {
-                      again();
-                      continueFrom(v);
-                    }}
-                  />
-                );
-              }}
-            />
-          )}
-        </ModelGate>
-      );
-    }
   }
 
   return (
     <View style={[styles.flex, { backgroundColor: t.colors.bg }]}>
-      <Stack.Screen options={{ title: `${info.nameTransliterated}, Seite ${page}` }} />
-      <View
-        style={{
-          paddingHorizontal: t.space.lg,
-          paddingBottom: t.space.xs,
-          paddingTop: t.space.xxs,
-          backgroundColor: t.colors.band,
-        }}>
-        <SegmentedControl
-          options={MODES}
-          value={mode}
-          onChange={changeMode}
-          disabled={busy}
-          accessibilityLabel="Modus wählen"
-          onBand
+      <Stack.Screen options={{ title: `${info.nameTransliterated}, Seite ${page}`, headerShown: false }} />
+      <Animated.View
+        style={[styles.pager, { top: insets.top, height: room, transform: [{ translateY: look.shift }, { scale: look.scale }] }]}>
+        <FlatList
+          ref={listRef}
+          data={PAGES}
+          keyExtractor={String}
+          renderItem={renderPage}
+          horizontal
+          pagingEnabled
+          // Wie im Buch: Die nächste Seite liegt links.
+          inverted
+          scrollEnabled={!busy}
+          showsHorizontalScrollIndicator={false}
+          initialScrollIndex={page - 1}
+          getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+          onScrollBeginDrag={() => (swiping.current = true)}
+          onMomentumScrollEnd={() => (swiping.current = false)}
+          onViewableItemsChanged={onViewableItemsChanged}
+          viewabilityConfig={VIEWABILITY_CONFIG}
+          initialNumToRender={1}
+          maxToRenderPerBatch={1}
+          windowSize={3}
         />
-      </View>
+      </Animated.View>
 
-      <View style={styles.flex} onLayout={onArea}>
-        {area ? (
-          <FlatList
-            ref={listRef}
-            data={PAGES}
-            keyExtractor={String}
-            renderItem={renderPage}
-            horizontal
-            pagingEnabled
-            // Wie im Buch: Die nächste Seite liegt links.
-            inverted
-            scrollEnabled={!busy}
-            showsHorizontalScrollIndicator={false}
-            initialScrollIndex={page - 1}
-            getItemLayout={(_, index) => ({ length: area.width, offset: area.width * index, index })}
-            onScrollBeginDrag={() => (swiping.current = true)}
-            onMomentumScrollEnd={() => (swiping.current = false)}
-            onViewableItemsChanged={onViewableItemsChanged}
-            viewabilityConfig={VIEWABILITY_CONFIG}
-            initialNumToRender={1}
-            maxToRenderPerBatch={1}
-            windowSize={3}
+      <Animated.View
+        pointerEvents={immersive ? 'none' : 'auto'}
+        accessibilityElementsHidden={immersive}
+        importantForAccessibility={immersive ? 'no-hide-descendants' : 'auto'}
+        style={[
+          styles.top,
+          {
+            paddingTop: insets.top,
+            height: insets.top + TOP_BAR,
+            backgroundColor: t.colors.band,
+            opacity: look.bars,
+            transform: [{ translateY: look.bars.interpolate({ inputRange: [0, 1], outputRange: [-TOP_BAR, 0] }) }],
+          },
+        ]}>
+        <Pressable
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          accessibilityRole="button"
+          accessibilityLabel="Zur Suren-Liste"
+          style={({ pressed }) => [styles.topButton, { opacity: pressed ? 0.6 : 1 }]}>
+          <Icon name="chevronLeft" size={26} color={t.colors.onBand} />
+        </Pressable>
+        <Text style={[t.type.headline, styles.topTitle, { color: t.colors.onBand }]} accessibilityRole="header" maxFontSizeMultiplier={1.2} numberOfLines={1}>
+          {info.nameTransliterated} · Seite {page}
+        </Text>
+        <Pressable
+          onPress={() => router.push('/settings')}
+          accessibilityRole="button"
+          accessibilityLabel="Einstellungen"
+          style={({ pressed }) => [styles.topButton, { opacity: pressed ? 0.6 : 1 }]}>
+          <Icon name="settings" size={23} color={t.colors.onBand} />
+        </Pressable>
+      </Animated.View>
+
+      <View
+        onLayout={(e) => {
+          if (!immersive) setDockHeight(Math.round(e.nativeEvent.layout.height));
+        }}
+        pointerEvents="box-none"
+        style={[
+          styles.dock,
+          immersive
+            ? { paddingBottom: insets.bottom + 6, paddingHorizontal: t.space.sm }
+            : {
+                backgroundColor: t.colors.band,
+                paddingHorizontal: t.space.lg,
+                paddingTop: t.space.sm,
+                paddingBottom: Math.max(insets.bottom, t.space.xs),
+              },
+        ]}>
+        <View style={styles.notice}>
+          <AudioNotice
+            message={ownAudio.error ?? wordAudio.error ?? previewMessage}
+            onDismiss={ownAudio.error ? ownAudio.clearError : wordAudio.error ? wordAudio.clearError : recitation.clearMessages}
           />
-        ) : null}
+        </View>
+        {panel}
       </View>
-
-      {panel ? (
-        <Dock bottomInset={insets.bottom}>
-          <View style={styles.notice}>
-            <AudioNotice
-              message={ownAudio.error ?? wordAudio.error ?? previewMessage}
-              onDismiss={ownAudio.error ? ownAudio.clearError : wordAudio.error ? wordAudio.clearError : recitation.clearMessages}
-            />
-          </View>
-          {panel}
-        </Dock>
-      ) : null}
     </View>
   );
 }
 
-/** Die Leiste unten, im selben Beige wie der Kopf. */
-function Dock({ children, bottomInset }: { children: ReactNode; bottomInset: number }) {
-  const t = useTheme();
-  return (
-    <View
-      style={{
-        backgroundColor: t.colors.band,
-        paddingHorizontal: t.space.lg,
-        paddingTop: t.space.md,
-        paddingBottom: Math.max(bottomInset, t.space.sm) + t.space.xs,
-      }}>
-      {children}
-    </View>
-  );
-}
-
-/** Kleinster und größter sichtbarer Vers, `null` = keiner. */
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  hint: { textAlign: 'center' },
+  centered: { textAlign: 'center' },
+  pair: { flexDirection: 'row', gap: 12 },
+  pager: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    transformOrigin: 'top',
+  },
+  top: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  topButton: {
+    width: 52,
+    height: TOP_BAR,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topTitle: {
+    flex: 1,
+    textAlign: 'center',
+  },
+  dock: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
   /** Schwebt über dem Dock, ohne dessen Höhe zu ändern. */
   notice: {
     position: 'absolute',

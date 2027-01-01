@@ -16,11 +16,13 @@ from pathlib import Path
 from huggingface_hub import HfApi
 
 SPACE = os.environ.get("SPACE_ID", "KoranApp/koran-test")
-DIST = Path(__file__).resolve().parent / "dist"
+# Ordner als erstes Argument, sonst die alte Testseite (dist/ hier)
+FOLDERS = [a for a in sys.argv[1:] if not a.startswith("--")]
+DIST = Path(FOLDERS[0]).resolve() if FOLDERS else Path(__file__).resolve().parent / "dist"
 
 
 def main() -> int:
-    if not (DIST / "app" / "logic.cjs").exists():
+    if not (DIST / "index.html").exists():
         print("dist/ fehlt – zuerst `npm run build` ausführen.", file=sys.stderr)
         return 1
     api = HfApi(token=os.environ.get("HF_TOKEN") or None)
@@ -29,7 +31,7 @@ def main() -> int:
         repo_id=SPACE,
         repo_type="space",
         folder_path=str(DIST),
-        commit_message="Testseite aktualisieren",
+        commit_message="Aktualisiert",
         ignore_patterns=["app/*"],  # Node-Bündel nur für lokale Werkzeuge
         delete_patterns=["*"],  # alte Dateien entfernen, die es in dist/ nicht mehr gibt
     )

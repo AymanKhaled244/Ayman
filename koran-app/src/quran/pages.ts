@@ -1,9 +1,10 @@
 /**
  * Seiten des Madina-Mushaf (604 Seiten, 15 Zeilen), wie ihn die meisten zum Auswendiglernen benutzen.
- * Seitenanfänge: Tanzil-Projekt, Quran Metadata 1.0 (CC BY 3.0). Jede Seite beginnt mit einem neuen Vers.
+ * Seiten- und Juz-Anfänge: Tanzil-Projekt, Quran Metadata 1.0 (CC BY 3.0). Jede Seite beginnt mit einem neuen Vers.
  * Die Zeilen innerhalb einer Seite brechen je nach Bildschirm anders um als im gedruckten Mushaf.
  */
 import { getSurah } from './index';
+import juzStarts from './data/juz.json';
 import starts from './data/pages.json';
 
 const STARTS = starts as [number, number][];
@@ -33,11 +34,10 @@ export function pageOf(surah: number, verse: number): number {
   return lo + 1;
 }
 
-/** Was auf einer Seite steht, der Reihe nach (kurze Suren teilen sich eine Seite). */
-export function pageParts(page: number): PagePart[] {
-  if (!Number.isInteger(page) || page < 1 || page > PAGE_COUNT) throw new RangeError(`Seite ${page} gibt es nicht (1 bis ${PAGE_COUNT}).`);
-  const [firstSurah, firstVerse] = STARTS[page - 1];
-  const next = STARTS[page];
+/** Was von `list[index]` bis zum nächsten Anfang steht, je Sure ein Teil. */
+function partsFrom(list: readonly [number, number][], index: number): PagePart[] {
+  const [firstSurah, firstVerse] = list[index];
+  const next = list[index + 1];
   const parts: PagePart[] = [];
   for (let surah = firstSurah; surah <= 114; surah++) {
     const from = surah === firstSurah ? firstVerse : 1;
@@ -47,4 +47,20 @@ export function pageParts(page: number): PagePart[] {
     if (next && next[0] === surah) break;
   }
   return parts;
+}
+
+/** Was auf einer Seite steht, der Reihe nach (kurze Suren teilen sich eine Seite). */
+export function pageParts(page: number): PagePart[] {
+  if (!Number.isInteger(page) || page < 1 || page > PAGE_COUNT) throw new RangeError(`Seite ${page} gibt es nicht (1 bis ${PAGE_COUNT}).`);
+  return partsFrom(STARTS, page - 1);
+}
+
+const JUZ = juzStarts as [number, number][];
+
+export const JUZ_COUNT = JUZ.length;
+
+/** Suren (oder Teile davon) in einem Juz (1 bis 30). */
+export function juzParts(juz: number): PagePart[] {
+  if (!Number.isInteger(juz) || juz < 1 || juz > JUZ_COUNT) throw new RangeError(`Juz ${juz} gibt es nicht (1 bis ${JUZ_COUNT}).`);
+  return partsFrom(JUZ, juz - 1);
 }

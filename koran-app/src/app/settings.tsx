@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { getReciter, reciterLabel } from '@/audio';
 import { Button } from '@/components/Button';
@@ -41,6 +41,73 @@ export default function SettingsScreen() {
 
   return (
     <ScreenContainer>
+      <Section title="Aufnahmen" footer="Gespeichert wird nur auf diesem Gerät. Eine Minute braucht etwa 2 MB.">
+        <View style={{ gap: t.space.md }}>
+          <SettingSwitch
+            label="Aufnahmen speichern"
+            detail="Jede ausgewertete Rezitation behalten, um sie und deine Fehler später nochmal anzuhören."
+            value={settings.saveRecordings}
+            onChange={(saveRecordings) => update({ saveRecordings })}
+          />
+          <Button label="Meine Aufnahmen" variant="secondary" icon="ear" onPress={() => router.push('/recordings')} />
+        </View>
+      </Section>
+
+      <Section title="Rezitator zum Anhören">
+        <Pressable
+          onPress={() => router.push('/reciters')}
+          accessibilityRole="button"
+          accessibilityLabel={`Rezitator ändern, jetzt ${reciterLabel(getReciter(settings.reciterId))}`}
+          style={({ pressed }) => [styles.choice, { opacity: pressed ? 0.6 : 1 }]}>
+          <Text style={[t.type.headline, styles.flex, { color: t.colors.ink }]} maxFontSizeMultiplier={1.5}>
+            {reciterLabel(getReciter(settings.reciterId))}
+          </Text>
+          <Icon name="chevronRight" size={18} color={t.colors.inkMuted} />
+        </Pressable>
+      </Section>
+
+      <Section
+        title="Beim Rezitieren"
+        footer="Ein Fehler wird erst markiert, wenn du danach schon weiterrezitiert hast – so wird nichts zu früh rot.">
+        <View style={{ gap: t.space.md }}>
+          <SettingSwitch
+            label="Live-Rückmeldung"
+            detail="Fehler schon beim Rezitieren zeigen. Ist dein Handy dafür zu langsam, kommt die Auswertung nach dem Stopp."
+            value={settings.liveFeedback}
+            onChange={(liveFeedback) => update({ liveFeedback })}
+          />
+          <SettingSwitch
+            label="Töne"
+            detail="Sanfter, tiefer Ton bei einem Fehler, leiser Klang bei einem fehlerfreien Vers."
+            value={settings.sounds}
+            onChange={(sounds) => update({ sounds })}
+          />
+          {settings.sounds ? (
+            <SegmentedControl
+              options={SOUND_OPTIONS}
+              value={`${settings.mistakeSound}`}
+              onChange={(v) => {
+                const mistakeSound = Number(v) as MistakeSound;
+                update({ mistakeSound });
+                previewMistakeSound(mistakeSound);
+              }}
+              accessibilityLabel="Fehler-Ton wählen"
+            />
+          ) : null}
+          {Platform.OS === 'web' ? null : (
+            <SettingSwitch
+              label="Vibration"
+              detail="Leichtes Tippen bei einem Fehler."
+              value={settings.haptics}
+              onChange={(haptics) => {
+                update({ haptics });
+                if (haptics) previewHaptic();
+              }}
+            />
+          )}
+        </View>
+      </Section>
+
       <Section title="Schriftgröße im Koran">
         <View style={{ gap: t.space.md }}>
           <View style={styles.stepper}>
@@ -107,71 +174,6 @@ export default function SettingsScreen() {
           onChange={(theme) => update({ theme })}
           accessibilityLabel="Hell oder dunkel"
         />
-      </Section>
-
-      <Section title="Rezitator zum Anhören">
-        <Pressable
-          onPress={() => router.push('/reciters')}
-          accessibilityRole="button"
-          accessibilityLabel={`Rezitator ändern, jetzt ${reciterLabel(getReciter(settings.reciterId))}`}
-          style={({ pressed }) => [styles.choice, { opacity: pressed ? 0.6 : 1 }]}>
-          <Text style={[t.type.headline, styles.flex, { color: t.colors.ink }]} maxFontSizeMultiplier={1.5}>
-            {reciterLabel(getReciter(settings.reciterId))}
-          </Text>
-          <Icon name="chevronRight" size={18} color={t.colors.inkMuted} />
-        </Pressable>
-      </Section>
-
-      <Section
-        title="Beim Rezitieren"
-        footer="Ein Fehler wird erst markiert, wenn du danach schon weiterrezitiert hast – so wird nichts zu früh rot.">
-        <View style={{ gap: t.space.md }}>
-          <SettingSwitch
-            label="Live-Rückmeldung"
-            detail="Fehler schon beim Rezitieren zeigen. Ist dein Handy dafür zu langsam, kommt die Auswertung nach dem Stopp."
-            value={settings.liveFeedback}
-            onChange={(liveFeedback) => update({ liveFeedback })}
-          />
-          <SettingSwitch
-            label="Töne"
-            detail="Sanfter, tiefer Ton bei einem Fehler, leiser Klang bei einem fehlerfreien Vers."
-            value={settings.sounds}
-            onChange={(sounds) => update({ sounds })}
-          />
-          {settings.sounds ? (
-            <SegmentedControl
-              options={SOUND_OPTIONS}
-              value={`${settings.mistakeSound}`}
-              onChange={(v) => {
-                const mistakeSound = Number(v) as MistakeSound;
-                update({ mistakeSound });
-                previewMistakeSound(mistakeSound);
-              }}
-              accessibilityLabel="Fehler-Ton wählen"
-            />
-          ) : null}
-          <SettingSwitch
-            label="Vibration"
-            detail="Leichtes Tippen bei einem Fehler."
-            value={settings.haptics}
-            onChange={(haptics) => {
-              update({ haptics });
-              if (haptics) previewHaptic();
-            }}
-          />
-        </View>
-      </Section>
-
-      <Section title="Aufnahmen" footer="Gespeichert wird nur auf diesem Gerät. Eine Minute braucht etwa 2 MB.">
-        <View style={{ gap: t.space.md }}>
-          <SettingSwitch
-            label="Aufnahmen speichern"
-            detail="Jede ausgewertete Rezitation behalten, um sie und deine Fehler später nochmal anzuhören."
-            value={settings.saveRecordings}
-            onChange={(saveRecordings) => update({ saveRecordings })}
-          />
-          <Button label="Meine Aufnahmen" variant="secondary" icon="ear" onPress={() => router.push('/recordings')} />
-        </View>
       </Section>
 
       <Section

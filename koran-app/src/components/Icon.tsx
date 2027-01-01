@@ -24,6 +24,8 @@ const ICONS = {
   book: { ios: 'book', android: 'menu_book', web: 'menu_book' },
   warning: { ios: 'exclamationmark.triangle', android: 'warning', web: 'warning' },
   eye: { ios: 'eye', android: 'visibility', web: 'visibility' },
+  eyeOff: { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' },
+  chevronLeft: { ios: 'chevron.left', android: 'chevron_left', web: 'chevron_left' },
   ear: { ios: 'ear', android: 'hearing', web: 'hearing' },
 } as const;
 

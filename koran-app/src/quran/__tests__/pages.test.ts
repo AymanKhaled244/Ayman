@@ -1,6 +1,6 @@
 /// <reference types="jest" />
 import { getSurahs } from '../index';
-import { PAGE_COUNT, pageOf, pageParts } from '../pages';
+import { JUZ_COUNT, juzParts, PAGE_COUNT, pageOf, pageParts } from '../pages';
 
 describe('mushaf pages', () => {
   it('covers every verse exactly once, in order', () => {
@@ -31,5 +31,22 @@ describe('mushaf pages', () => {
   it('rejects pages that do not exist', () => {
     expect(() => pageParts(0)).toThrow(RangeError);
     expect(() => pageParts(605)).toThrow(RangeError);
+  });
+});
+
+describe('juz', () => {
+  it('covers every verse exactly once, in order', () => {
+    const seen = Array.from({ length: JUZ_COUNT }, (_, i) => juzParts(i + 1)).flatMap((parts) =>
+      parts.flatMap(({ surah, from, to }) => Array.from({ length: to - from + 1 }, (_, i) => `${surah}:${from + i}`)),
+    );
+    expect(seen).toEqual(getSurahs().flatMap((s) => Array.from({ length: s.verseCount }, (_, i) => `${s.number}:${i + 1}`)));
+  });
+
+  it('starts where everybody expects it', () => {
+    expect(JUZ_COUNT).toBe(30);
+    expect(juzParts(15)).toEqual([{ surah: 17, from: 1, to: 111 }, { surah: 18, from: 1, to: 74 }]);
+    expect(juzParts(16).map((x) => [x.surah, pageOf(x.surah, x.from)])).toEqual([[18, 302], [19, 305], [20, 312]]);
+    expect(juzParts(30)[0]).toEqual({ surah: 78, from: 1, to: 40 });
+    expect(() => juzParts(31)).toThrow(RangeError);
   });
 });

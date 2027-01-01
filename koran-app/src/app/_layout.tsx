@@ -123,7 +123,7 @@ function AppShell({ fontsReady }: { fontsReady: boolean }) {
           contentStyle: { backgroundColor: t.colors.bg },
         }}>
         <Stack.Screen name="index" options={{ title: 'Suren', headerShown: false }} />
-        <Stack.Screen name="surah/[id]" options={{ title: 'Sure' }} />
+        <Stack.Screen name="surah/[id]" options={{ title: 'Sure', headerShown: false }} />
         <Stack.Screen name="settings" options={{ title: 'Einstellungen' }} />
         <Stack.Screen
           name="reciters"

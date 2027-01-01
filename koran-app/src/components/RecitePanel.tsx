@@ -1,5 +1,5 @@
 import { useEffect, useMemo, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import type { CueSettings } from '@/feedback/cues';
 import type { LiveFeedbackUpdate } from '@/recitation';
@@ -23,15 +23,9 @@ interface RecitePanelProps {
   onBusyChange: (busy: boolean) => void;
   /** Inhalt nach der Auswertung; `again` setzt auf „bereit“ zurück, `recordingUri` ist die Aufnahme zum Anhören. */
   renderResult: (result: AlignmentResult, startVerse: number, again: () => void, recordingUri: string | null) => ReactNode;
-  /** Text über dem Knopf, solange nicht aufgenommen wird. */
-  idleHint: string;
-  /** Text während der Aufnahme. */
-  recordingHint: string;
-  /** Optionale Knöpfe links/rechts neben dem Aufnahmeknopf (z. B. Tipp). */
-  left?: ReactNode;
-  right?: ReactNode;
-  /** Gleich großer Knopf neben der Aufnahme (Vers anhören) */
-  listen?: ReactNode;
+  /** Runde Knöpfe links und rechts neben der Aufnahme, solange nichts läuft */
+  before?: ReactNode;
+  after?: ReactNode;
 }
 
 /** Unterer Bereich zum Rezitieren: Hinweis, großer Knopf, danach das Ergebnis. */
@@ -43,11 +37,8 @@ export function RecitePanel({
   onLive,
   onBusyChange,
   renderResult,
-  idleHint,
-  recordingHint,
-  left,
-  right,
-  listen,
+  before,
+  after,
 }: RecitePanelProps) {
   const t = useTheme();
   const { settings } = useSettings();
@@ -122,49 +113,18 @@ export function RecitePanel({
       const status: RecordButtonStatus =
         state.phase === 'recording' ? 'recording' : state.phase === 'transcribing' ? 'transcribing' : state.phase === 'starting' ? 'starting' : 'idle';
       const omitted = state.phase === 'recording' ? omittedHint(state.live) : null;
-      const hint =
-        omitted ??
-        (status === 'recording'
-          ? session.liveStatus === 'paused'
-            ? 'Lies einfach weiter. Die Fehler siehst du nach dem Stopp.'
-            : recordingHint
-          : status === 'transcribing'
-            ? 'Ich höre mir deine Rezitation an.'
-            : idleHint);
+      const message = omitted ?? (status === 'recording' && session.liveStatus === 'paused' ? 'Punkte nach dem Stopp' : null);
       return (
-        <View style={{ gap: t.space.sm }}>
-          <RecordButton
-            status={status}
-            beside={listen}
-            level={session.level}
-            durationMs={session.durationMs}
-            onPress={status === 'recording' || status === 'starting' ? stop : start}
-            hint={
-              <Text
-                style={[omitted ? t.type.headline : t.type.subhead, listen && status === 'idle' ? styles.centered : null, { color: omitted ? t.colors.missing : t.colors.inkMuted }]}
-                maxFontSizeMultiplier={1.5}
-                accessibilityLiveRegion="polite">
-                {hint}
-              </Text>
-            }
-          />
-          {status === 'idle' && (left || right) ? (
-            <View style={[styles.row, { gap: t.space.xl }]}>
-              {left}
-              {right}
-            </View>
-          ) : null}
-        </View>
+        <RecordButton
+          status={status}
+          level={session.level}
+          durationMs={session.durationMs}
+          onPress={status === 'recording' || status === 'starting' ? stop : start}
+          message={message}
+          before={before}
+          after={after}
+        />
       );
     }
   }
 }
-
-const styles = StyleSheet.create({
-  centered: {
-    textAlign: 'center',
-  },
-  row: {
-    flexDirection: 'row',
-  },
-});
