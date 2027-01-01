@@ -121,6 +121,8 @@ export const fonts = {
   regular: 'AlbertSans_400Regular',
   bold: 'AlbertSans_600SemiBold',
   arabic: 'Amiri_700Bold',
+  /** Schrift des gedruckten Madina-Mushaf; nur für `src/quran/mushaf.ts` */
+  mushaf: 'HafsSmart',
 } as const;
 
 /**

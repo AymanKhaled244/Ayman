@@ -31,7 +31,7 @@ Im Ergebnis steht dieselbe Reihe noch einmal, ein Zeichen je Wort, in Leserichtu
 
 ## Schriften
 
-- Koran: Amiri Quran, sonst nichts.
+- Mushaf-Seite: KFGQPC Hafs Smart, die Schrift des gedruckten Madina-Mushaf, unverändert. Große Schrift und einzelne Verse: Amiri Quran.
 - Suren-Namen groß: Amiri Bold, dieselbe Hand wie der Koran-Text.
 - Alles Lateinische: Albert Sans 400 und 600.
 
@@ -45,7 +45,7 @@ Im Ergebnis steht dieselbe Reihe noch einmal, ein Zeichen je Wort, in Leserichtu
 ## In der App
 
 - Farben und Schriften nur aus `src/theme/tokens.ts`; die Testseite hat dieselben Werte oben in `tools/test-space/public/style.css`.
-- Mushaf-Seite: `MushafPage`. Eine Seite füllt den Platz zwischen Kopf und Leiste, die Schrift wird eingepasst (16 bis 32 pt). Der gewählte Vers ist in `highlight` getönt, das klingende Wort in `accentSoft`.
+- Mushaf-Seite: `MushafPage`. 15 Zeilen mit genau den Wörtern des gedruckten Madina-Mushaf (Vorlage: Aymans Screenshot), klein Sure und Juz darüber, Seitenzahl darunter. Kürzere Zeilen dürfen bis 12 % größer sein als die längste, damit keine Löcher entstehen. Ab Schriftgröße über 1,0 bricht die Seite frei um und lässt sich scrollen (`MushafFlow`). Der gewählte Vers ist in `highlight` getönt, das klingende Wort in `accentSoft`.
 - Leiste unter der Seite: drei gleich große Kreise (`RoundAction`, `RecordButton`), Ohr (Anhören), Mikrofon (rot), Auge (Verdecken).
 - Vollbild: Die Seite ist für den ganzen Bildschirm eingepasst und im Ruhezustand verkleinert. Beim Rezitieren oder Anhören wächst sie, Kopf und Leiste gehen weg. Die Zeilen brechen dabei nie um.
 - Ergebnis zuerst eingeklappt, damit die Punkte auf der Seite zu sehen bleiben.

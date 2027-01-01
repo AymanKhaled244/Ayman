@@ -12,9 +12,10 @@ Diese App nutzt Inhalte und Werkzeuge anderer. Danke an alle, die sie frei zur V
 
 ## Schriften
 
-- **Amiri Quran** (Koran-Text) von Khaled Hosny – <https://github.com/aliftype/amiri>
+- **KFGQPC Hafs Smart 0.8** (Mushaf-Seiten) vom König-Fahd-Komplex, Medina – <https://qurancomplex.gov.sa/techquran/dev/>. Eigene Lizenz, Wortlaut in `assets/fonts/LICENSE-KFGQPC.txt`: kostenlos benutzen, kopieren und weitergeben erlaubt; **nicht verkaufen, nicht verändern, nicht umwandeln**. Die Datei liegt deshalb unverändert im Repo (kein Verkleinern, kein WOFF). Vor einer kostenpflichtigen Fassung der App beim Komplex nachfragen.
+- **Amiri Quran** (Koran-Text bei großer Schrift, einzelne Verse) von Khaled Hosny – <https://github.com/aliftype/amiri>
 - **Amiri**, **Albert Sans** (Oberfläche) – über Google Fonts, <https://fonts.google.com>
-- **Lizenz:** alle SIL Open Font License 1.1 (OFL-1.1)
+- **Lizenz:** Amiri Quran, Amiri und Albert Sans SIL Open Font License 1.1 (OFL-1.1)
 - **Material Symbols** (Symbole auf Android) von Google – <https://github.com/google/material-design-icons>, Apache License 2.0
 
 ## Spracherkennung
@@ -57,7 +58,9 @@ Pflicht-Hinweis laut Quran Muaalem License 1.1, Abschnitt 2.1 (in der App beim E
 
 ## Seiteneinteilung des Mushaf
 
-- Tanzil-Projekt, Quran Metadata 1.0, CC BY 3.0 – <https://tanzil.net/docs/quran_metadata>. Übernommen sind nur die 604 Seitenanfänge (`src/quran/data/pages.json`).
+- König-Fahd-Komplex, Entwickler-Dateien „Hafs Smart“ 0.8 – <https://qurancomplex.gov.sa/techquran/dev/>, ausdrücklich für Apps bereitgestellt. Übernommen: Text der Seiten, Seitenanfänge (`mushaf.json`, `pages.json`).
+- Quran.ws, quran-text, CC BY 4.0 – <https://github.com/quran-ws/quran-text>. Übernommen: mit welchem Wort jede Zeile beginnt.
+- Tanzil-Projekt, Quran Metadata 1.0, CC BY 3.0 – <https://tanzil.net/docs/quran_metadata>. Übernommen: 30 Juz-Anfänge (`juz.json`).
 
 ## Rezitationen und Wort-Aussprache
 

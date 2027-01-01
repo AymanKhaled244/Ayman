@@ -44,7 +44,7 @@ Eine App zum Koran-Lernen: Man rezitiert, die App hört zu und zeigt Wort für W
 
 | Bereich | Stand |
 |---|---|
-| Suren-Liste, Mushaf-Seiten (`src/quran/pages.ts`, `src/components/MushafPage.tsx`), Auswendig, Einstellungen, Über die App | fertig |
+| Suren-Liste, Mushaf-Seiten (`src/quran/mushaf.ts`, `pages.ts`, `src/components/MushafPage.tsx`, große Schrift `MushafFlow.tsx`, Daten `tools/mushaf/`), Auswendig, Einstellungen, Über die App | fertig |
 | Design „Papier und Grün“ hell und dunkel, Symbol, Startbild (`tools/icon/build.mjs`) | fertig, im Browser und im Android-Emulator geprüft, auf echten Handys noch nicht |
 | Aufnahme, Modell-Download, Erkennung, Live-Rückmeldung mit Ton und Vibration | programmiert, **nie auf einem echten Handy als App gelaufen** |
 | Wort-Audio, 33 Rezitationen, durchlaufendes Anhören mit Umblättern | fertig, im Browser mit echtem Ton getestet, als App auf keinem Handy |

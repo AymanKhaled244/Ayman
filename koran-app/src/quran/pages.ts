@@ -1,7 +1,7 @@
 /**
- * Seiten des Madina-Mushaf (604 Seiten, 15 Zeilen), wie ihn die meisten zum Auswendiglernen benutzen.
- * Seiten- und Juz-Anfänge: Tanzil-Projekt, Quran Metadata 1.0 (CC BY 3.0). Jede Seite beginnt mit einem neuen Vers.
- * Die Zeilen innerhalb einer Seite brechen je nach Bildschirm anders um als im gedruckten Mushaf.
+ * Seiten des Madina-Mushaf (604 Seiten, 15 Zeilen), wie ihn die meisten zum Auswendiglernen benutzen. Jede Seite beginnt mit einem neuen Vers.
+ * Seitenanfänge: heutige Ausgabe des König-Fahd-Komplexes (kfgqpc_hafs_v30). In 25 Seiten, meist am Ende, weicht sie um wenige Verse von der
+ * älteren Ausgabe ab, die Tanzil beschreibt. Juz-Anfänge: Tanzil-Projekt, Quran Metadata 1.0 (CC BY 3.0).
  */
 import { getSurah } from './index';
 import juzStarts from './data/juz.json';
@@ -63,4 +63,9 @@ export const JUZ_COUNT = JUZ.length;
 export function juzParts(juz: number): PagePart[] {
   if (!Number.isInteger(juz) || juz < 1 || juz > JUZ_COUNT) throw new RangeError(`Juz ${juz} gibt es nicht (1 bis ${JUZ_COUNT}).`);
   return partsFrom(JUZ, juz - 1);
+}
+
+/** Juz, in dem ein Vers steht. */
+export function juzOf(surah: number, verse: number): number {
+  return JUZ.findLastIndex((start) => before(start, surah, verse)) + 1;
 }

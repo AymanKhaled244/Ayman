@@ -28,6 +28,7 @@ export default function RootLayout() {
     AlbertSans_400Regular,
     AlbertSans_600SemiBold,
     Amiri_700Bold,
+    HafsSmart: require('../../assets/fonts/HafsSmart_08.ttf') as number,
   });
   // Abgelaufene Wortzeiten löschen (Regeln je Quelle: src/audio/sources.ts).
   useEffect(() => {

@@ -61,7 +61,14 @@ export default function AboutScreen() {
 
       <Section title="Quellen und Lizenzen">
         <View style={{ gap: t.space.lg }}>
-          <Source title="Koran-Text" text={`${TANZIL_ATTRIBUTION}\nDer Text wird unverändert angezeigt. Die Seiten entsprechen dem Madina-Mushaf (Tanzil, CC BY 3.0), die Zeilen brechen hier anders um.`} links={[['tanzil.net öffnen', 'https://tanzil.net']]} />
+          <Source
+            title="Koran-Text"
+            text={`${TANZIL_ATTRIBUTION}\nDer Text wird unverändert angezeigt. Seiten und Zeilen entsprechen dem gedruckten Madina-Mushaf: Text und Schrift der Seiten vom König-Fahd-Komplex für den Druck des edlen Korans, Zeilenanfänge von Quran.ws (CC BY 4.0), Juz-Einteilung von Tanzil (CC BY 3.0).`}
+            links={[
+              ['tanzil.net öffnen', 'https://tanzil.net'],
+              ['qurancomplex.gov.sa öffnen', 'https://qurancomplex.gov.sa'],
+            ]}
+          />
           <Source
             title="Rezitationen und Wort-Aussprache"
             text={`${AUDIO_ATTRIBUTION}\n${reciterCredits()}\n${TIMING_NOTE}`}
@@ -72,7 +79,7 @@ export default function AboutScreen() {
           />
           <Source
             title="Schriften"
-            text="Amiri Quran von Khaled Hosny, Amiri (ebenfalls Khaled Hosny) und Albert Sans (Andreas Rasmussen), alle SIL Open Font License 1.1. Symbole: Material Symbols von Google, Apache License 2.0."
+            text="KFGQPC Hafs Smart (Mushaf-Seiten), © König-Fahd-Komplex, kostenlose Nutzung und Weitergabe erlaubt, unverändert. Amiri Quran von Khaled Hosny, Amiri (ebenfalls Khaled Hosny) und Albert Sans (Andreas Rasmussen), die letzten drei unter SIL Open Font License 1.1. Symbole: Material Symbols von Google, Apache License 2.0."
           />
           <Source
             title="Spracherkennung"

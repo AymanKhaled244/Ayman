@@ -26,7 +26,7 @@ Die Erkennung läuft komplett auf dem Gerät, kostenlos und ohne Konto. Aufnahme
 
 ## Capabilities and Constraints
 
-- 114 Suren im Uthmani-Text (Tanzil). Der Text wird nie verändert. Schrift: Amiri Quran, Größe einstellbar 0,8 bis 2,0.
+- 114 Suren im Uthmani-Text (Tanzil). Der Text wird nie verändert. Seiten wie im gedruckten Madina-Mushaf (15 Zeilen, Schrift des König-Fahd-Komplexes); mit größerer Schrift (bis 2,0) freier Umbruch in Amiri Quran.
 - Mushaf-Seiten zum Wischen: anhören, rezitieren mit Rückmeldung, ab dem gewählten Vers verdecken und abfragen.
 - Wort-Zustände: richtig, falsch, Aussprache prüfen, ausgelassen, nicht sicher, noch nicht dran. Nie nur über Farbe unterscheidbar.
 - Einmaliger Download der Spracherkennung, 352 MB.

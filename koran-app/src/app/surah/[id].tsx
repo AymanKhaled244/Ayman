@@ -12,7 +12,7 @@ import { RecitationPlayerBar } from '@/components/audio/RecitationPlayerBar';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { GateMessage } from '@/components/ModelGate';
-import { MushafPage } from '@/components/MushafPage';
+import { MushafPage, PAGE_FOOT, PAGE_HEAD } from '@/components/MushafPage';
 import { PagePager } from '@/components/PagePager';
 import { RecitePanel } from '@/components/RecitePanel';
 import { RecordButton } from '@/components/RecordButton';
@@ -471,12 +471,14 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
   /** Beim Rezitieren und Anhören verschwindet alles bis auf die Seite und einen Knopf. */
   const immersive = busy || recitationActive;
   const [dockHeight, setDockHeight] = useState(150);
-  const scale = immersive ? 1 : Math.min(1, Math.max(MIN_SCALE, (height - insets.top - TOP_BAR - dockHeight) / room));
-  const [look] = useState(() => ({ scale: new Animated.Value(scale), shift: new Animated.Value(TOP_BAR), bars: new Animated.Value(1) }));
+  // Sure, Juz und Seitenzahl am Rand der Seite liegen dann unter Kopf und Leiste, dort stehen sie ja schon.
+  const scale = immersive ? 1 : Math.min(1, Math.max(MIN_SCALE, (height - insets.top - TOP_BAR - dockHeight) / (room - PAGE_HEAD - PAGE_FOOT)));
+  const shift = immersive ? 0 : TOP_BAR - PAGE_HEAD * scale;
+  const [look] = useState(() => ({ scale: new Animated.Value(scale), shift: new Animated.Value(shift), bars: new Animated.Value(1) }));
   useEffect(() => {
     const to = (value: Animated.Value, toValue: number) => Animated.timing(value, { toValue, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true });
-    Animated.parallel([to(look.scale, scale), to(look.shift, immersive ? 0 : TOP_BAR), to(look.bars, immersive ? 0 : 1)]).start();
-  }, [immersive, look, scale]);
+    Animated.parallel([to(look.scale, scale), to(look.shift, shift), to(look.bars, immersive ? 0 : 1)]).start();
+  }, [immersive, look, scale, shift]);
 
   const renderPage = useCallback(
     (item: number) => (
@@ -679,7 +681,7 @@ function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahView
           <Icon name="chevronLeft" size={26} color={t.colors.onBand} />
         </Pressable>
         <Text style={[t.type.headline, styles.topTitle, { color: t.colors.onBand }]} accessibilityRole="header" maxFontSizeMultiplier={1.2} numberOfLines={1}>
-          {info.nameTransliterated} · Seite {page}
+          {getSurah(pageParts(page)[0].surah).nameTransliterated} · Seite {page}
         </Text>
         <Pressable
           onPress={() => router.push('/settings')}
