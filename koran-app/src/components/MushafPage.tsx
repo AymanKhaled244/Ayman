@@ -47,6 +47,8 @@ function MushafPageBase({ page, width, room, scale, surah, start, marksFor, acti
   const parts = useMemo(() => pageParts(page), [page]);
   const { size, ready, ref } = useFittedSize(`${page}:${width}:${room}`, room);
   const font = size * scale;
+  // Feste Höhe: Sonst rechnet Android für jede Versnummer eine leere Zeile dazu.
+  const row = font * LINE;
 
   return (
     <ScrollView
@@ -106,14 +108,14 @@ function MushafPageBase({ page, width, room, scale, surah, start, marksFor, acti
                   // Die Versnummer bleibt beim letzten Wort, sonst stünde sie manchmal allein in der nächsten Zeile.
                   return [
                     ...cells.slice(0, -1),
-                    <View key={`${verse}:ende`} style={styles.last}>
+                    <View key={`${verse}:ende`} style={[styles.last, { height: row }]}>
                       {cells.at(-1)}
                       <Pressable
                         onPress={() => onVersePress(part.surah, verse)}
                         accessibilityRole="button"
                         accessibilityLabel={`Vers ${verse}${chosen ? ', gewählt' : ''}`}
                         accessibilityHint={verseHint}
-                        style={[styles.marker, chosen ? { backgroundColor: c.highlight } : null]}>
+                        style={[styles.marker, { height: row, backgroundColor: chosen ? c.highlight : undefined }]}>
                         <Glyphs
                           text={`${RTL_MARK}${verseMarker(verse)}${RTL_MARK}`}
                           font={font}
@@ -189,7 +191,7 @@ const Word = memo(function Word({ surah, verse, index, text, mark, font, chosen,
     <Pressable
       onPress={() => onPress(surah, verse, index)}
       accessibilityLabel={hidden ? 'verdecktes Wort' : text}
-      style={[styles.word, { backgroundColor: speaking ? c.accentSoft : chosen ? c.highlight : undefined }]}>
+      style={[styles.word, { height: font * LINE, backgroundColor: speaking ? c.accentSoft : chosen ? c.highlight : undefined }]}>
       <Glyphs text={text} font={font} color={wordColor(mark, c)} family={t.quran.fontFamily} />
       {hidden ? (
         <View style={[styles.gap, { bottom: font * 0.35, backgroundColor: mark === 'hidden' ? c.inkFaint : c.wrong }]} />
@@ -213,7 +215,10 @@ interface Fit {
   tries: number;
 }
 
-const firstTry = (key: string): Fit => ({ key, size: 21, low: FONT_MIN, high: FONT_MAX, tries: 0 });
+/** Die meisten Seiten sind ähnlich voll: Mit der zuletzt gefundenen Größe anfangen spart Versuche. */
+let lastSize = 19;
+
+const firstTry = (key: string): Fit => ({ key, size: lastSize, low: FONT_MIN, high: FONT_MAX, tries: 0 });
 
 function nextTry(fit: Fit, height: number, room: number): Fit | 'done' {
   const fits = height <= room;
@@ -221,6 +226,7 @@ function nextTry(fit: Fit, height: number, room: number): Fit | 'done' {
   const high = fits ? fit.high : fit.size;
   if (high - low <= FIT_STEP || fit.tries >= 8) {
     fittedSizes.set(fit.key, low);
+    lastSize = low;
     return 'done';
   }
   // Die Höhe wächst etwa mit dem Quadrat der Schriftgröße.
