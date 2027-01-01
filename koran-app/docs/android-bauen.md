@@ -58,3 +58,7 @@ Nach neuem Symbol, Startbild oder neuer Farbe in `app.json` erst `expo prebuild`
 (Image `system-images;android-30;aosp_atd;x86_64`; ohne die Variable verweigert der Emulator 37 den Start.)
 Start etwa 7 Minuten, eine Auswertung von 13 s Rezitation 10 bis 18 Minuten. Nicht gleichzeitig bauen.
 Bleiben Bildschirmfotos schwarz: `adb shell setprop debug.hwui.drawing_enabled 1` und die App neu starten.
+
+## Emulator zeigt nur Schwarz
+
+Das Image `aosp_atd` zeichnet von Haus aus nichts. Nach dem Start einmal: `adb root`, dann `adb shell setprop debug.hwui.drawing_enabled 1` und die App neu öffnen.

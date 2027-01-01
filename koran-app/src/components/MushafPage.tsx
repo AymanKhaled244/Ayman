@@ -1,5 +1,5 @@
-import { memo, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { memo, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BISMILLAH, getSurah, getVerseWords } from '@/quran';
 import { pageParts } from '@/quran/pages';
@@ -45,7 +45,7 @@ function MushafPageBase({ page, width, room, scale, surah, start, marksFor, acti
   const t = useTheme();
   const c = t.colors;
   const parts = useMemo(() => pageParts(page), [page]);
-  const { size, ready, onLayout } = useFittedSize(`${page}:${width}:${room}`, room);
+  const { size, ready, ref } = useFittedSize(`${page}:${width}:${room}`, room);
   const font = size * scale;
 
   return (
@@ -55,7 +55,7 @@ function MushafPageBase({ page, width, room, scale, surah, start, marksFor, acti
       showsVerticalScrollIndicator={false}
       alwaysBounceVertical={false}
       nestedScrollEnabled>
-      <View onLayout={onLayout} style={[styles.page, { opacity: ready ? 1 : 0 }]}>
+      <View ref={ref} style={[styles.page, { opacity: ready ? 1 : 0 }]}>
         {parts.map((part) => {
           const own = part.surah === surah;
           const verses = getVerseWords(part.surah);
@@ -204,31 +204,64 @@ const Word = memo(function Word({ surah, verse, index, text, mark, font, chosen,
   );
 });
 
-/** Sucht die größte Schrift, mit der die Seite in `room` passt. Bis dahin bleibt die Seite unsichtbar. */
-function useFittedSize(key: string, room: number) {
-  const fresh = (): { key: string; size: number; low: number; high: number; tries: number } => ({ key, size: 21, low: FONT_MIN, high: FONT_MAX, tries: 0 });
-  const [fit, setFit] = useState(fresh);
-  const known = fittedSizes.get(key);
-  const current = fit.key === key ? fit : fresh();
+interface Fit {
+  key: string;
+  size: number;
+  /** größte Schrift, die sicher passt, und kleinste, die sicher zu groß ist */
+  low: number;
+  high: number;
+  tries: number;
+}
 
-  const onLayout = (e: LayoutChangeEvent) => {
-    if (fittedSizes.has(key)) return;
-    const { height } = e.nativeEvent.layout;
-    if (height <= 0) return;
-    const fits = height <= room;
-    const low = fits ? current.size : current.low;
-    const high = fits ? current.high : current.size;
-    if (high - low <= FIT_STEP || current.tries >= 7) {
-      fittedSizes.set(key, low);
-      setFit({ ...current, key, size: low, low, high });
-      return;
-    }
-    // Die Höhe wächst etwa mit dem Quadrat der Schriftgröße.
-    const guess = current.size * Math.sqrt(room / height);
-    const size = guess > low + FIT_STEP / 2 && guess < high - FIT_STEP / 2 ? guess : (low + high) / 2;
-    setFit({ key, size, low, high, tries: current.tries + 1 });
-  };
-  return { size: known ?? current.size, ready: known !== undefined, onLayout };
+const firstTry = (key: string): Fit => ({ key, size: 21, low: FONT_MIN, high: FONT_MAX, tries: 0 });
+
+function nextTry(fit: Fit, height: number, room: number): Fit | 'done' {
+  const fits = height <= room;
+  const low = fits ? fit.size : fit.low;
+  const high = fits ? fit.high : fit.size;
+  if (high - low <= FIT_STEP || fit.tries >= 8) {
+    fittedSizes.set(fit.key, low);
+    return 'done';
+  }
+  // Die Höhe wächst etwa mit dem Quadrat der Schriftgröße.
+  const guess = fit.size * Math.sqrt(room / height);
+  const size = guess > low + FIT_STEP / 2 && guess < high - FIT_STEP / 2 ? guess : (low + high) / 2;
+  return { key: fit.key, size, low, high, tries: fit.tries + 1 };
+}
+
+/**
+ * Sucht die größte Schrift, mit der die Seite in `room` passt. Bis dahin bleibt die Seite unsichtbar.
+ * Gemessen wird gleich nach jedem Zeichnen. `onLayout` meldet sich auf Android verspätet, dann gehörte die Höhe zur vorigen Größe.
+ */
+function useFittedSize(key: string, room: number) {
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  const [fit, setFit] = useState(() => firstTry(key));
+  const known = fittedSizes.get(key);
+  const current = fit.key === key ? fit : firstTry(key);
+  const size = known ?? current.size;
+
+  useLayoutEffect(() => {
+    if (known !== undefined || room <= 0) return undefined;
+    let active = true;
+    const measure = () =>
+      ref.current?.measure((_x, _y, _width, height) => {
+        if (!active) return;
+        if (!height) {
+          requestAnimationFrame(measure);
+          return;
+        }
+        const next = nextTry(current, height, room);
+        setFit(next === 'done' ? { ...current } : next);
+      });
+    measure();
+    return () => {
+      active = false;
+    };
+    // `current` gehört zu `key` und `size`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, known, room, size]);
+
+  return { size, ready: known !== undefined, ref };
 }
 
 const styles = StyleSheet.create({
