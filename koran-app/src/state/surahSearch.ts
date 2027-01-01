@@ -101,3 +101,10 @@ export function filterSurahs(surahs: readonly SurahInfo[], query: string): Surah
   const sound = soundLatin(stripArticle(trimmed));
   return sound.length >= 3 ? surahs.filter((s) => soundLatin(stripArticle(s.nameTransliterated)).includes(sound)) : [];
 }
+
+/** „Seite 42“, „S. 42“ oder nur „42“ → Seite im Mushaf, sonst `null`. */
+export function pageFromQuery(query: string, pageCount: number): number | null {
+  const m = /^(?:seite|s\.?|صفحة)?\s*(\d{1,3})$/i.exec(toWesternDigits(query.trim()));
+  const page = m ? Number(m[1]) : 0;
+  return page >= 1 && page <= pageCount ? page : null;
+}

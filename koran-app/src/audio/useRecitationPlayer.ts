@@ -5,7 +5,6 @@
  *   rec.play(3)          // ab Vers 3
  *   rec.highlight        // { verse, words: [erstes, letztes] | null } – für die Hervorhebung
  *
- *   rec.play(3, 3)       // nur Vers 3 (Vorhören)
  *
  * Audio: Stream der ganzen Sure (expo-audio `useAudioPlayer`). Woher, steht in `sources.ts`. Wortzeiten
  * kommen aus dem Zwischenspeicher oder dem Netz. Fehlen sie, läuft die Rezitation ohne Mitlesen.
@@ -42,8 +41,8 @@ export interface RecitationPlayer {
   /** Vers, der gerade wiederholt wird (null = aus) */
   repeatVerse: number | null;
   rate: PlaybackRate;
-  /** Abspielen (optional ab Vers, optional nur bis zum Ende von `untilVerse`). Während einer Aufnahme: nichts, `error` = busy. */
-  play(fromVerse?: number, untilVerse?: number): Promise<void>;
+  /** Abspielen (optional ab Vers). Während einer Aufnahme: nichts, `error` = busy. */
+  play(fromVerse?: number): Promise<void>;
   pause(): void;
   /** Play/Pause umschalten; aus `idle` ab `fromVerse` starten */
   toggle(fromVerse?: number): void;
@@ -90,8 +89,6 @@ export function useRecitationPlayer({ surah, reciterId, timingDeps }: Recitation
   const phaseRef = useRef<RecitationPhase>('idle');
   const pendingRef = useRef<{ seekMs: number } | null>(null);
   const repeatRef = useRef<{ fromMs: number; toMs: number } | null>(null);
-  /** Hier aufhören (Vorhören eines Verses) */
-  const endRef = useRef<number | null>(null);
   const lastRepeatSeekRef = useRef(0);
   const positionRef = useRef(0);
   const mountedRef = useRef(true);
@@ -126,7 +123,6 @@ export function useRecitationPlayer({ surah, reciterId, timingDeps }: Recitation
     // Beim nächsten Start Quelle und Zeitmarken frisch setzen (Zeitmarken kommen dann aus dem Cache).
     loadedKeyRef.current = null;
     repeatRef.current = null;
-    endRef.current = null;
     try {
       player.pause();
       player.clearLockScreenControls();
@@ -170,10 +166,6 @@ export function useRecitationPlayer({ surah, reciterId, timingDeps }: Recitation
       }
       const pos = status.currentTime * 1000;
       positionRef.current = pos;
-      if (endRef.current !== null && status.playing && pos >= endRef.current) {
-        stop();
-        return;
-      }
       const target = repeatSeekTarget(repeatRef.current, pos);
       const now = Date.now();
       if (target !== null && status.playing && now - lastRepeatSeekRef.current > REPEAT_COOLDOWN_MS) {
@@ -217,7 +209,7 @@ export function useRecitationPlayer({ surah, reciterId, timingDeps }: Recitation
   }, [interrupt]);
 
   const play = useCallback(
-    async (fromVerse?: number, untilVerse?: number) => {
+    async (fromVerse?: number) => {
       if (isRecordingActive()) {
         setError(AUDIO_MESSAGES.busy);
         return;
@@ -260,10 +252,6 @@ export function useRecitationPlayer({ surah, reciterId, timingDeps }: Recitation
       if (fromVerse && fromVerse > 1) {
         const ms = timing ? verseStartMs(timing, fromVerse) : null;
         if (ms !== null) seekMs = ms;
-      }
-      // Ein neuer Start legt das Ende neu fest, Fortsetzen nach einer Pause lässt es.
-      if (fromVerse !== undefined || untilVerse !== undefined) {
-        endRef.current = (untilVerse && timing && verseWindow(timing, untilVerse)?.toMs) || null;
       }
 
       await enterPlaybackMode('recitation');

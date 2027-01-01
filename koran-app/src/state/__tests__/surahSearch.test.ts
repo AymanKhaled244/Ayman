@@ -1,7 +1,7 @@
 /// <reference types="jest" />
 import type { SurahInfo } from '@/types';
 import { getSurahs } from '@/quran';
-import { filterSurahs, normalizeArabicName, toWesternDigits } from '../surahSearch';
+import { filterSurahs, pageFromQuery, normalizeArabicName, toWesternDigits } from '../surahSearch';
 
 const S = (
   number: number,
@@ -90,5 +90,14 @@ describe('helpers', () => {
 
   it('normalizes Arabic names', () => {
     expect(normalizeArabicName('ٱلْفَاتِحَة')).toBe('الفاتحه');
+  });
+});
+
+describe('pageFromQuery', () => {
+  it('understands page numbers the way people type them', () => {
+    expect(pageFromQuery('Seite 42', 604)).toBe(42);
+    expect(pageFromQuery(' s. 604 ', 604)).toBe(604);
+    expect(pageFromQuery('٤٢', 604)).toBe(42);
+    for (const q of ['605', '0', 'Baqara', 'Seite', '']) expect(pageFromQuery(q, 604)).toBeNull();
   });
 });

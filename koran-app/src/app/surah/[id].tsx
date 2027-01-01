@@ -1,19 +1,9 @@
-import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { FlatList, StyleSheet, Text, View, type ListViewToken } from 'react-native';
+import { FlatList, StyleSheet, Text, View, type LayoutChangeEvent, type ListViewToken } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import {
-  activeWordsFor,
-  setRecordingActive,
-  shouldFollowVerse,
-  soundingWordFor,
-  verseNeedsScroll,
-  longVerseScroll,
-  verseOutOfView,
-  reciterShortLabel,
-  TIMING_NOTE,
-} from '@/audio';
+import { reciterShortLabel, setRecordingActive } from '@/audio';
 import { useOwnAudio } from '@/audio/useOwnAudio';
 import { useRecitationPlayer } from '@/audio/useRecitationPlayer';
 import { useWordAudio } from '@/audio/useWordAudio';
@@ -22,16 +12,17 @@ import { ListenButton } from '@/components/audio/ListenButton';
 import { RecitationPlayerBar } from '@/components/audio/RecitationPlayerBar';
 import { Button } from '@/components/Button';
 import { GateMessage, ModelGate } from '@/components/ModelGate';
+import { MushafPage } from '@/components/MushafPage';
 import { RecitePanel } from '@/components/RecitePanel';
+import { RecordButton } from '@/components/RecordButton';
 import { MemorizeSummary, ResultSummary } from '@/components/ResultSummary';
 import { SegmentedControl, type SegmentOption } from '@/components/SegmentedControl';
 import { SelfCheckPanel } from '@/components/SelfCheckPanel';
 import { SmallAction } from '@/components/SmallAction';
-import { SurahHeader } from '@/components/SurahHeader';
-import { VerseRow } from '@/components/VerseRow';
-import { BISMILLAH, getSurah, getVerseWords } from '@/quran';
+import { getSurah, getVerseWords } from '@/quran';
+import { PAGE_COUNT, pageOf, pageParts } from '@/quran/pages';
 import type { LiveFeedbackUpdate } from '@/recitation';
-import { isSpeechSupported } from '@/speech';
+import { isSpeechSupported, unsupportedReason, useModelState } from '@/speech';
 import { useProgress } from '@/state/progress';
 import { useSettings } from '@/state/settings';
 import {
@@ -51,33 +42,40 @@ import { memorizeMarks, practiceMarks, type WordMark } from '@/state/wordMarks';
 import { useTheme } from '@/theme';
 import type { AlignmentResult } from '@/types';
 
-type Mode = 'read' | 'practice' | 'memorize';
+type Mode = 'read' | 'memorize';
 
 const MODES: readonly SegmentOption<Mode>[] = [
-  { value: 'read', label: 'Lesen', accessibilityHint: 'Nur lesen' },
-  { value: 'practice', label: 'Üben', accessibilityHint: 'Rezitieren und Fehler sehen' },
+  { value: 'read', label: 'Lesen', accessibilityHint: 'Lesen, anhören und rezitieren' },
   { value: 'memorize', label: 'Auswendig', accessibilityHint: 'Verse verdeckt aufsagen' },
 ];
 
+const PAGES: readonly number[] = Array.from({ length: PAGE_COUNT }, (_, i) => i + 1);
+/** Eine Seite gilt als aufgeschlagen, wenn mehr als die Hälfte zu sehen ist. */
+const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 60 };
+
 const EMPTY_SET: ReadonlySet<string> = new Set();
 const FLASH_MS = 1800;
-/** Leseposition: Vers gilt als sichtbar ab 40 %. */
-const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 40 };
-/** Mitlesen: jeder Vers, von dem etwas zu sehen ist (auch sehr lange Verse wie 2:282). */
-const FOLLOW_VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 1 };
-
-/** So lange nach der letzten Messung rückt die Liste noch nach. */
-const SETTLE_MS = 1200;
-
 export default function SurahScreen() {
   const params = useLocalSearchParams<{ id?: string; verse?: string }>();
   const surah = Number(params.id);
   const verse = params.verse ? Number(params.verse) : NaN;
+  const router = useRouter();
+  const [mode, setMode] = useState<Mode>('read');
 
   if (!Number.isInteger(surah) || surah < 1 || surah > 114) {
     return <SurahNotFound />;
   }
-  return <SurahView key={surah} surah={surah} verseParam={Number.isInteger(verse) && verse > 0 ? verse : null} />;
+  return (
+    <SurahView
+      key={surah}
+      surah={surah}
+      verseParam={Number.isInteger(verse) && verse > 0 ? verse : null}
+      mode={mode}
+      setMode={setMode}
+      // Der Mushaf läuft über die Suren hinweg: dieselbe Seite, nur die nächste Sure.
+      onOtherSurah={(id, v) => router.setParams({ id: String(id), verse: String(v) })}
+    />
+  );
 }
 
 function SurahNotFound() {
@@ -93,31 +91,37 @@ function SurahNotFound() {
   );
 }
 
-function SurahView({ surah, verseParam }: { surah: number; verseParam: number | null }) {
+interface SurahViewProps {
+  surah: number;
+  verseParam: number | null;
+  mode: Mode;
+  setMode: (mode: Mode) => void;
+  onOtherSurah: (surah: number, verse: number) => void;
+}
+
+function SurahView({ surah, verseParam, mode, setMode, onOtherSurah }: SurahViewProps) {
   const t = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const progress = useProgress();
-  const { markLearned, unmarkLearned, setLastPosition, isLearned, learnedCount } = progress;
+  const { markLearned, unmarkLearned, setLastPosition, isLearned } = progress;
   const { settings } = useSettings();
 
   const info = useMemo(() => getSurah(surah), [surah]);
   const words = useMemo(() => getVerseWords(surah), [surah]);
   const wordCounts = useMemo(() => words.map((w) => w.length), [words]);
-  const verseNumbers = useMemo(() => words.map((_, i) => i + 1), [words]);
   const verseCount = words.length;
   const clampVerse = useCallback((v: number) => Math.min(Math.max(1, Math.trunc(v)), verseCount), [verseCount]);
 
   const speechSupported = isSpeechSupported();
+  const { state: model } = useModelState();
 
   // ----- Zustand -------------------------------------------------------------
-  const [mode, setMode] = useState<Mode>('read');
   const [startVerse, setStartVerse] = useState(() =>
     clampVerse(
       verseParam ?? (progress.lastPosition && progress.lastPosition.surah === surah ? progress.lastPosition.verse : 1),
     ),
   );
-  const [hasSelection, setHasSelection] = useState(verseParam !== null);
   const [busy, setBusy] = useState(false);
   // Üben
   const [practiceResult, setPracticeResult] = useState<AlignmentResult | null>(null);
@@ -134,11 +138,9 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
   const [selfCheckActive, setSelfCheckActive] = useState(false);
 
   const revealedRef = useRef(revealed);
-  const modeRef = useRef(mode);
   useLayoutEffect(() => {
     revealedRef.current = revealed;
-    modeRef.current = mode;
-  }, [revealed, mode]);
+  }, [revealed]);
 
   // ----- Hören: Wort antippen, ganze Sure vom Scheich, Mitlesen ----------------
   const wordAudio = useWordAudio();
@@ -156,117 +158,33 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
   }, [busy]);
   useEffect(() => () => setRecordingActive(false), []);
 
-  // ----- Scrollen ------------------------------------------------------------
+  // ----- Seiten ----------------------------------------------------------------
   const listRef = useRef<FlatList<number>>(null);
-  const scrollRetries = useRef(0);
+  const [page, setPage] = useState(() => pageOf(surah, startVerse));
+  const pageRef = useRef(page);
+  const [area, setArea] = useState<{ width: number; height: number } | null>(null);
 
-  /** Vers, den die Liste gerade im Bild hält (`settleOn`); `null` = nichts zu halten. */
-  const settling = useRef<{ verse: number; until: number; ticking: boolean } | null>(null);
-  const scrollToVerse = useCallback(
-    (v: number, animated = true, viewPosition = 0.1) => {
-      settling.current = null;
-      const index = v - 1;
-      if (index < 0 || index >= verseCount) return;
-      scrollRetries.current = 0;
-      listRef.current?.scrollToIndex({ index, animated, viewPosition });
-    },
-    [verseCount],
-  );
-
-  const onScrollToIndexFailed = useCallback((e: { index: number; averageItemLength: number }) => {
-    listRef.current?.scrollToOffset({ offset: Math.max(0, e.averageItemLength * e.index), animated: false });
-    if (scrollRetries.current++ < 5) {
-      setTimeout(() => listRef.current?.scrollToIndex({ index: e.index, animated: true, viewPosition: 0.1 }), 120);
-    }
+  const goToPage = useCallback((next: number) => {
+    const from = pageRef.current;
+    if (next === from) return;
+    pageRef.current = next;
+    setPage(next);
+    // Nur zur Nachbarseite wird geblättert. Ein weiter Sprung liefe sichtbar durch alle Seiten dazwischen.
+    listRef.current?.scrollToIndex({ index: next - 1, animated: Math.abs(next - from) === 1 });
   }, []);
+  const goToVerse = useCallback((v: number) => goToPage(pageOf(surah, v)), [goToPage, surah]);
 
-  /**
-   * Beim Öffnen und nach einem Moduswechsel sind die Zeilenhöhen noch unbekannt oder veraltet, ein einzelner Sprung landet
-   * daneben. Deshalb rückt die Liste nach jeder Messung nach, auch wenn ein langsames Handy dafür Sekunden braucht.
-   * Eigenes Scrollen, Antippen, Abspielen, eine Aufnahme oder ein anderer Sprung beendet das.
-   */
-  const keepInView = useCallback(() => {
-    const run = settling.current;
-    if (!run) return;
-    run.until = Date.now() + SETTLE_MS;
-    if (run.ticking) return;
-    run.ticking = true;
-    const tick = () => {
-      if (settling.current !== run) return;
-      scrollRetries.current = 0;
-      // Beim ersten Vers gehört der Kopf mit dem Namen dazu, sonst wäre er angeschnitten.
-      if (run.verse === 1) listRef.current?.scrollToOffset({ offset: 0, animated: false });
-      else listRef.current?.scrollToIndex({ index: run.verse - 1, animated: false, viewPosition: 0.1 });
-      if (Date.now() < run.until) setTimeout(tick, 120);
-      else run.ticking = false;
-    };
-    requestAnimationFrame(tick);
-  }, []);
-  const stopSettling = useCallback(() => {
-    settling.current = null;
-  }, []);
-  const settleOn = useCallback(
-    (verse: number) => {
-      settling.current = { verse, until: 0, ticking: false };
-      keepInView();
-    },
-    [keepInView],
-  );
-  useEffect(() => stopSettling, [stopSettling]);
-
-  useEffect(() => {
-    if (busy || recitationActive) settling.current = null;
-  }, [busy, recitationActive]);
-
-  // Von „Weiterlesen“ kommend: einmalig zum Vers springen.
-  const initialVerse = useRef(verseParam);
-  useEffect(() => {
-    const v = initialVerse.current;
-    if (!v || v <= 1) return undefined;
-    settleOn(clampVerse(v));
-    return undefined;
-  }, [clampVerse, settleOn]);
-
-  // ----- Leseposition merken ---------------------------------------------------
-  const topVerse = useRef<number | null>(null);
-  const userScrolled = useRef(false);
-  const tappedAfterScroll = useRef(false);
-  /** Zeitpunkt des letzten eigenen Scrollens (Mitlesen pausiert danach kurz). */
-  const lastManualScroll = useRef(0);
-  /** Sichtbare Verse [erster, letzter] – fürs ruhige Mitscrollen. */
-  const visibleVerses = useRef<readonly [number, number] | null>(null);
+  /** Blättert beim Anhören mit, bis man selbst blättert, und wieder, sobald die Stelle im Bild ist. */
+  const following = useRef(true);
+  const turned = useRef<(page: number) => void>(() => {});
   const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
-    const range = verseRange(viewableItems);
-    if (range) topVerse.current = range[0];
+    const shown = viewableItems.length === 1 ? (viewableItems[0].item as number) : null;
+    if (shown !== null && shown !== pageRef.current) turned.current(shown);
   }, []);
-  const onFollowItemsChanged = useCallback(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
-    visibleVerses.current = verseRange(viewableItems);
-  }, []);
-  const viewabilityPairs = useMemo(
-    () => [
-      { viewabilityConfig: VIEWABILITY_CONFIG, onViewableItemsChanged },
-      { viewabilityConfig: FOLLOW_VIEWABILITY_CONFIG, onViewableItemsChanged: onFollowItemsChanged },
-    ],
-    [onFollowItemsChanged, onViewableItemsChanged],
-  );
-  const setLastPositionRef = useRef(setLastPosition);
-  useLayoutEffect(() => {
-    setLastPositionRef.current = setLastPosition;
-  }, [setLastPosition]);
+  /** Erst ab dem eigenen Wischen zählt eine andere Seite als geblättert. */
+  const swiping = useRef(false);
 
-  useFocusEffect(
-    useCallback(
-      () => () => {
-        // Beim Verlassen: im Lese-Modus die oberste sichtbare Stelle merken.
-        if (modeRef.current === 'read' && userScrolled.current && !tappedAfterScroll.current && topVerse.current) {
-          setLastPositionRef.current(surah, topVerse.current);
-        }
-      },
-      [surah],
-    ),
-  );
-
-  // ----- Modus ---------------------------------------------------------------
+  // ----- Modus ---  // ----- Modus ---------------------------------------------------------------
   const resetMemorize = useCallback(() => {
     setRevealed(EMPTY_SET);
     setFlash(EMPTY_SET);
@@ -282,21 +200,17 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
       stopRecitation();
       stopWord();
       stopOwn();
-      settling.current = null;
       setMode(next);
       setPracticeResult(null);
       setLiveResult(null);
       resetMemorize();
-      if (next !== 'read') {
-        setHasSelection(true);
-        settleOn(startVerse);
-      }
     },
-    [busy, resetMemorize, settleOn, startVerse, stopOwn, stopRecitation, stopWord],
+    [busy, resetMemorize, setMode, stopOwn, stopRecitation, stopWord],
   );
 
   // ----- Vers antippen ---------------------------------------------------------
   const pressHandler = useRef<(v: number) => void>(() => {});
+  const otherSurah = useRef<(surah: number, verse: number) => void>(() => {});
   function handleVersePress(v: number) {
     if (busy) return;
     const count = wordCounts[v - 1] ?? 0;
@@ -309,95 +223,100 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
       return;
     }
     setStartVerse(v);
-    setHasSelection(true);
     setLastPosition(surah, v);
-    tappedAfterScroll.current = true;
-    if (mode === 'practice') {
+    if (mode === 'read') {
       setPracticeResult(null);
       setLiveResult(null);
     }
     if (mode === 'memorize') resetMemorize();
-    // Lesen: Läuft schon eine Rezitation, springt sie zum angetippten Vers.
-    if (mode === 'read' && recitationActive) seekToVerse(v);
-    if (mode === 'practice' && recitationActive) stopRecitation();
+    // Läuft schon eine Rezitation, springt sie zum angetippten Vers.
+    if (recitationActive) seekToVerse(v);
   }
   useLayoutEffect(() => {
     pressHandler.current = handleVersePress;
+    otherSurah.current = (s, v) => {
+      if (busy) return;
+      setLastPosition(s, v);
+      onOtherSurah(s, v);
+    };
+    turned.current = (next) => {
+      if (!swiping.current) return;
+      pageRef.current = next;
+      setPage(next);
+      following.current = false;
+      // Solange etwas läuft oder ein Ergebnis dasteht, ist es nur Nachschlagen.
+      if (busy || recitationActive || practiceResult || liveResult) return;
+      const parts = pageParts(next);
+      const own = parts.find((x) => x.surah === surah);
+      if (mode === 'memorize' && (own || revealed.size > 0)) return;
+      if (!own) otherSurah.current(parts[0].surah, parts[0].from);
+      else if (pageOf(surah, startVerse) !== next) {
+        setStartVerse(own.from);
+        setLastPosition(surah, own.from);
+      }
+    };
   });
-  const onVersePress = useCallback((v: number) => pressHandler.current(v), []);
+  const onVersePress = useCallback(
+    (s: number, v: number) => {
+      if (s === surah) pressHandler.current(v);
+      else otherSurah.current(s, v);
+    },
+    [surah],
+  );
 
   // ----- Wort antippen -----------------------------------------------------------
   const wordPressHandler = useRef<(v: number, i: number) => void>(() => {});
   function handleWordPress(v: number, i: number) {
     if (busy) return;
+    // Auswendig: Das Wort zu hören verriete die Lösung. Beim Anhören springt der Scheich zum Vers.
+    if (mode === 'memorize' || recitationActive) {
+      pressHandler.current(v);
+      return;
+    }
     playWord({ surah, verse: v, wordIndex: i });
-    // Üben ohne Ergebnis: das Wort zeigt auch, wo man beginnen will (nichts geht verloren).
-    if (mode === 'practice' && !liveResult && !practiceResult && v !== startVerse) pressHandler.current(v);
+    // Ohne Ergebnis zeigt das Wort auch, wo man beginnen will (sonst ginge das Ergebnis verloren).
+    if (!liveResult && !practiceResult && v !== startVerse) pressHandler.current(v);
   }
   useLayoutEffect(() => {
     wordPressHandler.current = handleWordPress;
   });
   /** Für alle Zeilen dieselbe Funktion – sonst würde jede Zeile bei jeder Änderung neu gezeichnet. */
-  const onWordPress = useCallback((v: number, i: number) => wordPressHandler.current(v, i), []);
+  const onWordPress = useCallback(
+    (s: number, v: number, i: number) => {
+      if (s === surah) wordPressHandler.current(v, i);
+      else otherSurah.current(s, v);
+    },
+    [surah],
+  );
   const playMistake = useCallback((v: number, i: number) => playWord({ surah, verse: v, wordIndex: i }), [playWord, surah]);
 
-  const onScrollBeginDrag = useCallback(() => {
-    userScrolled.current = true;
-    tappedAfterScroll.current = false;
-    lastManualScroll.current = Date.now();
-  }, []);
-
-  // ----- Mitlesen: zum rezitierten Vers scrollen (nicht, wenn gerade selbst gescrollt) ----
-  // Bei neuem Vers: scrollen, sobald er unten ankommt. Bei jedem Wort: nur, wenn der Vers gar nicht
-  // im Bild ist (z. B. nach eigenem Scrollen oder einem ungenauen Sprung in langen Suren).
+  // ----- Anhören: Die Seite blättert mit -----------------------------------------
   const followVerse = recitation.highlight?.verse ?? null;
-  const followWord = recitation.highlight?.words?.[0] ?? -1;
-  const recitationPlaying = recitation.phase === 'playing';
-  const lastFollowedVerse = useRef<number | null>(null);
   useEffect(() => {
-    if (mode !== 'read' || followVerse === null) {
-      lastFollowedVerse.current = null;
+    if (followVerse === null) {
+      following.current = true;
       return;
     }
-    if (!shouldFollowVerse(recitationPlaying, lastManualScroll.current, Date.now())) return;
-    const newVerse = lastFollowedVerse.current !== followVerse;
-    lastFollowedVerse.current = followVerse;
-    const visible = visibleVerses.current;
-    if (newVerse ? verseNeedsScroll(followVerse, visible) : verseOutOfView(followVerse, visible)) {
-      scrollToVerse(followVerse, true, 0.2);
+    if (pageOf(surah, followVerse) === pageRef.current) following.current = true;
+    else if (following.current) goToVerse(followVerse);
+  }, [followVerse, goToVerse, page, surah]);
+
+  /** Angehalten: Hier geht es weiter. */
+  const stopListening = useCallback(() => {
+    if (followVerse !== null) {
+      setStartVerse(followVerse);
+      setLastPosition(surah, followVerse);
+      goToVerse(followVerse);
     }
-  }, [followVerse, followWord, mode, recitationPlaying, scrollToVerse]);
+    stopRecitation();
+  }, [followVerse, goToVerse, setLastPosition, stopRecitation, surah]);
 
   // ----- Live-Rückmeldung (beide Rezitier-Modi) -----------------------------------
-  /** Vers, zu dem zuletzt automatisch gescrollt wurde (nur bei Wechsel erneut scrollen). */
-  const liveScrolledVerse = useRef<number | null>(null);
-  /** Höhe jeder gezeichneten Zeile und der Liste, um auch mitten in langen Versen mitzulaufen. */
-  const rowHeights = useRef(new Map<number, number>());
-  const listHeight = useRef(0);
-  const liveStep = useRef(0);
   const followLiveVerse = useCallback(
-    (update: LiveFeedbackUpdate | null, from: number) => {
-      if (!update) {
-        liveScrolledVerse.current = null;
-        return;
-      }
-      const v = update.currentVerse;
-      if (v === null) return;
-      if (v !== liveScrolledVerse.current) {
-        liveScrolledVerse.current = v;
-        liveStep.current = 0;
-        // Erst ab dem zweiten Vers mitscrollen – der Startvers ist schon im Bild.
-        if (v > from) scrollToVerse(v, true, 0.25);
-      }
-      const words = update.display.words.filter((w) => w.verse === v);
-      const read = words.findLastIndex((w) => w.status === 'correct') + 1;
-      const { step, offset } = longVerseScroll(read / Math.max(1, words.length), rowHeights.current.get(v) ?? 0, listHeight.current);
-      if (step <= liveStep.current) return;
-      liveStep.current = step;
-      settling.current = null;
-      listRef.current?.scrollToIndex({ index: v - 1, animated: true, viewPosition: 0, viewOffset: -offset });
+    (update: LiveFeedbackUpdate | null) => {
+      if (update && update.currentVerse !== null) goToVerse(update.currentVerse);
     },
-    [scrollToVerse],
+    [goToVerse],
   );
 
   // ----- Üben ------------------------------------------------------------------
@@ -413,9 +332,9 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
     [stopOwn],
   );
   const onPracticeLive = useCallback(
-    (update: LiveFeedbackUpdate | null, from: number) => {
+    (update: LiveFeedbackUpdate | null) => {
       setLiveResult(update ? update.display : null);
-      followLiveVerse(update, from);
+      followLiveVerse(update);
     },
     [followLiveVerse],
   );
@@ -425,9 +344,9 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
       const target = clampVerse(v);
       setStartVerse(target);
       setLastPosition(surah, target);
-      scrollToVerse(target);
+      goToVerse(target);
     },
-    [clampVerse, scrollToVerse, setLastPosition, surah],
+    [clampVerse, goToVerse, setLastPosition, surah],
   );
 
   // ----- Auswendig ---------------------------------------------------------------
@@ -454,8 +373,8 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
   const roundBase = useRef<ReadonlySet<string> | null>(null);
 
   const onMemorizeLive = useCallback(
-    (update: LiveFeedbackUpdate | null, from: number) => {
-      followLiveVerse(update, from);
+    (update: LiveFeedbackUpdate | null) => {
+      followLiveVerse(update);
       if (!update) {
         roundBase.current = null;
         return;
@@ -501,9 +420,9 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
     if (!next) return;
     helpedVerses.current.add(next.verse);
     setRevealed((prev) => new Set(prev).add(wordKey(next.verse, next.wordIndex)));
-    if (next.verse !== startVerse && next.verse !== lastHintVerse.current) scrollToVerse(next.verse);
+    if (next.verse !== startVerse && next.verse !== lastHintVerse.current) goToVerse(next.verse);
     lastHintVerse.current = next.verse;
-  }, [scrollToVerse, startVerse, wordCounts]);
+  }, [goToVerse, startVerse, wordCounts]);
 
   const showNextVerse = useCallback(() => {
     const v = firstHiddenVerse(wordCounts, startVerse, revealedRef.current);
@@ -526,11 +445,11 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
         if (next !== null) {
           setStartVerse(next);
           setLastPosition(surah, next);
-          scrollToVerse(next);
+          goToVerse(next);
         }
       }
     },
-    [markLearned, scrollToVerse, setLastPosition, startVerse, surah, wordCounts],
+    [markLearned, goToVerse, setLastPosition, startVerse, surah, wordCounts],
   );
 
   /** Mit Hilfe geschaffte Verse wieder verdecken, damit man sie ohne Hilfe aufsagt. */
@@ -553,173 +472,133 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
     [surah, unmarkLearned, wordCounts],
   );
 
-  // ----- Verse zeichnen --------------------------------------------------------
-  const verseHint =
-    mode === 'read'
-      ? 'Merkt sich diese Stelle'
-      : mode === 'practice'
-        ? 'Hier mit dem Rezitieren beginnen'
-        : selfCheckActive
-          ? 'Verdeckten Vers aufdecken oder hier beginnen'
-          : 'Hier mit dem Aufsagen beginnen';
-
+  // ----- Seite zeichnen --------------------------------------------------------
+  const verseHint = mode === 'memorize' && selfCheckActive ? 'Verdeckten Vers aufdecken oder hier beginnen' : 'Hier beginnen';
   const highlight = recitation.highlight;
   const playingKey = wordAudio.playingKey;
-  // Lesen: Mitlesen + Antippen. Üben: Antippen, wenn nicht aufgenommen wird.
-  // Auswendig: kein Antippen (verdeckte Wörter würden die Lösung verraten, Antippen deckt dort Verse auf).
-  const wordsTappable = !busy && mode !== 'memorize';
-  /** Üben: gewählten Vers vorhören, das Wort läuft mit */
-  const previewing = mode === 'practice' && (recitation.phase === 'playing' || recitation.phase === 'loading');
-  const showActiveWords = mode === 'read' || previewing;
-
-  const renderItem = useCallback(
-    ({ item: v }: { item: number }) => {
+  const marksFor = useCallback(
+    (v: number): WordMark[] | null => {
       const count = wordCounts[v - 1] ?? 0;
-      let marks: WordMark[] | null = null;
-      if (mode === 'practice' && statusMap) marks = practiceMarks(statusMap.get(v), count);
-      else if (mode === 'memorize') marks = memorizeMarks(v, count, startVerse, revealed, flash);
-      // Lesen während der Rezitation: der gerade rezitierte Vers ist hinterlegt.
-      const selected =
-        mode === 'read'
-          ? recitationActive && highlight
-            ? v === highlight.verse
-            : hasSelection && v === startVerse
-          : v === startVerse;
-      return (
-        <View onLayout={(e) => rowHeights.current.set(v, e.nativeEvent.layout.height)}>
-          <VerseRow
-            verse={v}
-            words={words[v - 1]}
-            marks={marks}
-            selected={selected}
-            learned={isLearned(surah, v)}
-            fontSize={t.quran.fontSize}
-            lineHeight={t.quran.lineHeight}
-            dots={mode !== 'read'}
-            onPress={onVersePress}
-            accessibilityHint={verseHint}
-            activeWords={showActiveWords ? activeWordsFor(highlight, v) : null}
-            soundingWord={soundingWordFor(playingKey, v)}
-            onWordPress={wordsTappable ? onWordPress : undefined}
-          />
-        </View>
-      );
+      if (mode === 'memorize') return memorizeMarks(v, count, startVerse, revealed, flash);
+      return statusMap ? practiceMarks(statusMap.get(v), count) : null;
     },
-    [
-      flash,
-      hasSelection,
-      highlight,
-      onWordPress,
-      playingKey,
-      recitationActive,
-      showActiveWords,
-      wordsTappable,
-      isLearned,
-      mode,
-      onVersePress,
-      revealed,
-      startVerse,
-      statusMap,
-      surah,
-      t.quran.fontSize,
-      t.quran.lineHeight,
-      verseHint,
-      wordCounts,
-      words,
-    ],
+    [flash, mode, revealed, startVerse, statusMap, wordCounts],
+  );
+  const active = useMemo(() => (highlight?.words ? { verse: highlight.verse, words: highlight.words } : null), [highlight]);
+  const sounding = useMemo(() => {
+    const [v, w] = playingKey?.split(':').map(Number) ?? [];
+    return v ? { verse: v, word: w } : null;
+  }, [playingKey]);
+
+  const idle = !busy && !recitationActive && !practiceResult && !lastAttempt;
+  /** Platz der Seite, solange nichts läuft. Sonst änderte sich die Schrift mit jeder Leiste. */
+  const onArea = useCallback(
+    (e: LayoutChangeEvent) => {
+      const { width, height } = e.nativeEvent.layout;
+      setArea((prev) => (prev && prev.width === width && (!idle || prev.height === height) ? prev : { width, height }));
+    },
+    [idle],
   );
 
-  const learned = learnedCount(surah);
-  const header = useMemo(
-    () => <SurahHeader info={info} learned={learned} basmala={surah !== 1 && surah !== 9 ? BISMILLAH : null} />,
-    [info, learned, surah],
+  const renderPage = useCallback(
+    ({ item }: { item: number }) => (
+      <MushafPage
+        page={item}
+        width={area?.width ?? 0}
+        room={area?.height ?? 0}
+        scale={settings.fontScale}
+        surah={surah}
+        start={recitationActive ? (highlight?.verse ?? startVerse) : startVerse}
+        marksFor={marksFor}
+        active={active}
+        sounding={sounding}
+        isLearned={isLearned}
+        onWordPress={onWordPress}
+        onVersePress={onVersePress}
+        verseHint={verseHint}
+      />
+    ),
+    [active, area, highlight?.verse, isLearned, marksFor, onVersePress, onWordPress, recitationActive, settings.fontScale, sounding, startVerse, surah, verseHint],
   );
 
-  const footer = useMemo(() => {
-    // Das weiße Blatt läuft bis zum unteren Rand (auch bei kurzen Suren).
-    if (mode !== 'read')
-      return <View style={[styles.flex, { minHeight: t.space.xl, backgroundColor: t.colors.surface }]} />;
-    const next = surah < 114 ? getSurah(surah + 1) : null;
-    return (
-      <View
-        style={[
-          styles.flex,
-          { padding: t.space.lg, paddingBottom: t.space.xl, backgroundColor: t.colors.surface },
-        ]}>
-        {next ? (
-          <Button
-            label={`Weiter: Sure ${next.number} · ${next.nameTransliterated}`}
-            variant="secondary"
-            icon="forward"
-            onPress={() => router.replace(`/surah/${next.number}`)}
-          />
-        ) : null}
-      </View>
-    );
-  }, [mode, router, surah, t.colors.surface, t.space.lg, t.space.xl]);
-
-  const previewMessage = mode === 'practice' ? (recitation.error ?? recitation.notice) : null;
+  const previewMessage = recitationActive ? null : recitation.error;
 
   // ----- Unterer Bereich ---------------------------------------------------------
   let panel: ReactNode = null;
   if (mode === 'read') {
-    panel = (
-      <RecitationPlayerBar
-        player={recitation}
-        verseCount={verseCount}
-        startVerse={hasSelection ? startVerse : 1}
-        disabled={busy}
+    const idleHint = `Ab Vers ${startVerse}. Für eine andere Stelle tippe den Vers an.`;
+    const listen = (
+      <ListenButton
+        verse={startVerse}
+        reciter={reciterShortLabel(recitation.reciter)}
+        onPress={() => void recitation.play(startVerse)}
         onChangeReciter={() => router.push('/reciters')}
-        idleHint="Tippe auf ein Wort, um es einzeln zu hören."
       />
     );
-  } else if (mode === 'practice') {
-    panel = (
-      // Eigener `key` je Modus: sonst bliebe das Ergebnis des anderen Modus stehen.
-      <ModelGate key="practice">
-        {(modelPath) => (
-          <RecitePanel
-            surah={surah}
-            startVerse={startVerse}
-            modelPath={modelPath}
-            onResult={onPracticeResult}
-            onLive={onPracticeLive}
-            onBusyChange={setBusy}
-            idleHint={previewing ? TIMING_NOTE : `Hör dir Vers ${startVerse} an oder rezitiere ab hier. Für einen anderen Vers tippe ihn an.`}
-            recordingHint="Lies einfach los. Unter jedem Wort erscheint ein Punkt."
-            listen={
-              <ListenButton
-                status={!previewing ? 'idle' : recitation.phase === 'loading' ? 'loading' : 'playing'}
-                verse={startVerse}
-                reciter={reciterShortLabel(recitation.reciter)}
-                onPress={() => (previewing ? stopRecitation() : void recitation.play(startVerse, startVerse))}
-                onChangeReciter={() => router.push('/reciters')}
-              />
-            }
-            renderResult={(result, from, again, recordingUri) => (
-              <ResultSummary
-                summary={summarizeResult(result)}
-                statuses={result.words.map((w) => w.status)}
-                startVerse={from}
-                nextVerse={nextStartVerse(result, verseCount)}
-                skipToVerse={nextStartVerse(result, verseCount, from)}
-                onAgain={() => {
-                  again();
-                  scrollToVerse(from);
-                }}
-                onContinue={continueFrom}
-                onRestart={() => continueFrom(1)}
-                onPlayWord={playMistake}
-                soundingKey={playingKey}
-                onPlayOwn={recordingUri ? (clip, key) => playOwn(recordingUri, key, clip) : undefined}
-                onStopOwn={stopOwn}
-                ownKey={ownAudio.playingKey}
-              />
-            )}
+    if (recitationActive) {
+      panel = (
+        <RecitationPlayerBar
+          player={{ ...recitation, stop: stopListening }}
+          verseCount={verseCount}
+          startVerse={startVerse}
+          onChangeReciter={() => router.push('/reciters')}
+        />
+      );
+    } else if (speechSupported && model.kind === 'ready') {
+      panel = (
+        // Eigener `key` je Modus: sonst bliebe das Ergebnis des anderen Modus stehen.
+        <RecitePanel
+          key="read"
+surah={surah}
+        startVerse={startVerse}
+        modelPath={model.path}
+        onResult={onPracticeResult}
+        onLive={onPracticeLive}
+        onBusyChange={setBusy}
+        idleHint={idleHint}
+        recordingHint="Lies einfach los. Unter jedem Wort erscheint ein Punkt."
+        listen={listen}
+        renderResult={(result, from, again, recordingUri) => (
+          <ResultSummary
+            summary={summarizeResult(result)}
+            statuses={result.words.map((w) => w.status)}
+            startVerse={from}
+            nextVerse={nextStartVerse(result, verseCount)}
+            skipToVerse={nextStartVerse(result, verseCount, from)}
+            onAgain={() => {
+              again();
+              goToVerse(from);
+            }}
+            onContinue={continueFrom}
+            onRestart={() => continueFrom(1)}
+            onPlayWord={playMistake}
+            soundingKey={playingKey}
+            onPlayOwn={recordingUri ? (clip, key) => playOwn(recordingUri, key, clip) : undefined}
+            onStopOwn={stopOwn}
+            ownKey={ownAudio.playingKey}
           />
         )}
-      </ModelGate>
-    );
+      />
+      );
+    } else {
+      // Anhören geht immer. Das Mikrofon führt erst zum Laden der Spracherkennung.
+      const reason = !speechSupported || model.kind === 'unsupported';
+      panel = (
+        <RecordButton
+          status="idle"
+          level={0}
+          durationMs={0}
+          disabled={reason}
+          onPress={() => router.push('/setup')}
+          beside={listen}
+          hint={
+            <Text style={[t.type.footnote, styles.hint, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.4}>
+              {reason ? unsupportedReason() : `${idleHint} Zum Aufnehmen lädst du einmal die Spracherkennung.`}
+            </Text>
+          }
+        />
+      );
+    }
   } else if (mode === 'memorize') {
     const allRevealed = !hintAvailable && checkVerse === null;
     // Mit der letzten Aufnahme selbst zu Ende gebracht, nicht über „Tipp“ oder „Vers zeigen“.
@@ -824,7 +703,7 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
 
   return (
     <View style={[styles.flex, { backgroundColor: t.colors.bg }]}>
-      <Stack.Screen options={{ title: info.nameTransliterated }} />
+      <Stack.Screen options={{ title: `${info.nameTransliterated}, Seite ${page}` }} />
       <View
         style={{
           paddingHorizontal: t.space.lg,
@@ -842,26 +721,31 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
         />
       </View>
 
-      <FlatList
-        ref={listRef}
-        data={verseNumbers}
-        keyExtractor={String}
-        renderItem={renderItem}
-        onLayout={(e) => (listHeight.current = e.nativeEvent.layout.height)}
-        ListHeaderComponent={header}
-        ListFooterComponent={footer}
-        onScrollToIndexFailed={onScrollToIndexFailed}
-        onContentSizeChange={keepInView}
-        onTouchStart={stopSettling}
-        viewabilityConfigCallbackPairs={viewabilityPairs}
-        onScrollBeginDrag={onScrollBeginDrag}
-        initialNumToRender={6}
-        maxToRenderPerBatch={6}
-        windowSize={9}
-        style={styles.flex}
-        contentContainerStyle={styles.grow}
-        ListFooterComponentStyle={styles.flex}
-      />
+      <View style={styles.flex} onLayout={onArea}>
+        {area ? (
+          <FlatList
+            ref={listRef}
+            data={PAGES}
+            keyExtractor={String}
+            renderItem={renderPage}
+            horizontal
+            pagingEnabled
+            // Wie im Buch: Die nächste Seite liegt links.
+            inverted
+            scrollEnabled={!busy}
+            showsHorizontalScrollIndicator={false}
+            initialScrollIndex={page - 1}
+            getItemLayout={(_, index) => ({ length: area.width, offset: area.width * index, index })}
+            onScrollBeginDrag={() => (swiping.current = true)}
+            onMomentumScrollEnd={() => (swiping.current = false)}
+            onViewableItemsChanged={onViewableItemsChanged}
+            viewabilityConfig={VIEWABILITY_CONFIG}
+            initialNumToRender={1}
+            maxToRenderPerBatch={1}
+            windowSize={3}
+          />
+        ) : null}
+      </View>
 
       {panel ? (
         <Dock bottomInset={insets.bottom}>
@@ -895,20 +779,9 @@ function Dock({ children, bottomInset }: { children: ReactNode; bottomInset: num
 }
 
 /** Kleinster und größter sichtbarer Vers, `null` = keiner. */
-function verseRange(tokens: readonly ListViewToken[]): readonly [number, number] | null {
-  let min: number | null = null;
-  let max: number | null = null;
-  for (const token of tokens) {
-    if (!token.isViewable || typeof token.item !== 'number') continue;
-    if (min === null || token.item < min) min = token.item;
-    if (max === null || token.item > max) max = token.item;
-  }
-  return min !== null && max !== null ? [min, max] : null;
-}
-
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  grow: { flexGrow: 1 },
+  hint: { textAlign: 'center' },
   /** Schwebt über dem Dock, ohne dessen Höhe zu ändern. */
   notice: {
     position: 'absolute',

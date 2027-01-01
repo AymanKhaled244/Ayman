@@ -136,13 +136,12 @@ export function RecitePanel({
           <RecordButton
             status={status}
             beside={listen}
-            caption={`ab Vers ${startVerse}`}
             level={session.level}
             durationMs={session.durationMs}
             onPress={status === 'recording' || status === 'starting' ? stop : start}
             hint={
               <Text
-                style={[omitted ? t.type.headline : t.type.subhead, { color: omitted ? t.colors.missing : t.colors.inkMuted }]}
+                style={[omitted ? t.type.headline : t.type.subhead, listen && status === 'idle' ? styles.centered : null, { color: omitted ? t.colors.missing : t.colors.inkMuted }]}
                 maxFontSizeMultiplier={1.5}
                 accessibilityLiveRegion="polite">
                 {hint}
@@ -162,6 +161,9 @@ export function RecitePanel({
 }
 
 const styles = StyleSheet.create({
+  centered: {
+    textAlign: 'center',
+  },
   row: {
     flexDirection: 'row',
   },

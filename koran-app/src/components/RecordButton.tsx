@@ -19,12 +19,10 @@ interface RecordButtonProps {
   hint?: ReactNode;
   /** Gleich großer Knopf links daneben, solange nichts aufgenommen wird (Anhören) */
   beside?: ReactNode;
-  /** Kleine Zeile unter „Aufnehmen“, nur mit `beside` */
-  caption?: string;
 }
 
 /** Der rote Punkt: tippen und rezitieren. Während der Aufnahme mit Stopp-Quadrat und einem Ring, der der Stimme folgt. Text links, Knopf rechts. */
-export function RecordButton({ status, level, durationMs, onPress, disabled, hint, beside, caption, size = 76 }: RecordButtonProps) {
+export function RecordButton({ status, level, durationMs, onPress, disabled, hint, beside, size = beside && status === 'idle' ? 64 : 76 }: RecordButtonProps) {
   const t = useTheme();
   const recording = status === 'recording';
   const busy = status === 'transcribing' || status === 'starting';
@@ -111,14 +109,9 @@ export function RecordButton({ status, level, durationMs, onPress, disabled, hin
           {beside}
           <View style={styles.half}>
             {button}
-            <Text style={[t.type.headline, styles.halfLabel, { color: t.colors.ink }]} maxFontSizeMultiplier={1.4} importantForAccessibility="no">
+            <Text style={[t.type.subhead, styles.halfLabel, { color: t.colors.ink, fontFamily: t.fonts.bold }]} maxFontSizeMultiplier={1.4} importantForAccessibility="no">
               Aufnehmen
             </Text>
-            {caption ? (
-              <Text style={[t.type.subhead, styles.caption, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.4}>
-                {caption}
-              </Text>
-            ) : null}
           </View>
         </View>
       </View>
@@ -148,7 +141,7 @@ const styles = StyleSheet.create({
     gap: 18,
   },
   pairWrap: {
-    gap: 14,
+    gap: 8,
   },
   pair: {
     flexDirection: 'row',
@@ -159,11 +152,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   halfLabel: {
-    marginTop: 8,
-  },
-  caption: {
-    minHeight: 32,
-    paddingTop: 5,
+    marginTop: 2,
+    lineHeight: 32,
   },
   text: {
     flex: 1,

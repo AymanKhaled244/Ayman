@@ -1,10 +1,9 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '@/theme';
 import { Icon } from '../Icon';
 
 interface ListenButtonProps {
-  status: 'idle' | 'loading' | 'playing';
   verse: number;
   /** Kurzer Name des Rezitators, darunter antippbar */
   reciter: string;
@@ -13,34 +12,23 @@ interface ListenButtonProps {
   size?: number;
 }
 
-/** Der grüne Punkt mit Ohr, Gegenstück zum roten Aufnahmeknopf: den Vers vorhören. */
-export function ListenButton({ status, verse, reciter, onPress, onChangeReciter, size = 76 }: ListenButtonProps) {
+/** Der grüne Punkt mit Ohr, Gegenstück zum roten Aufnahmeknopf: anhören ab dem gewählten Vers. */
+export function ListenButton({ verse, reciter, onPress, onChangeReciter, size = 64 }: ListenButtonProps) {
   const t = useTheme();
   const c = t.colors;
-  const active = status !== 'idle';
   return (
     <View style={styles.wrap}>
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={active ? 'Anhören beenden' : `Vers ${verse} anhören`}
+        accessibilityLabel={`Ab Vers ${verse} anhören`}
         accessibilityHint={`Rezitation von ${reciter}`}
-        accessibilityState={{ busy: status === 'loading' }}
         style={({ pressed }) => [
           styles.circle,
           { width: size, height: size, borderRadius: size / 2, backgroundColor: c.accent, transform: [{ scale: pressed ? 0.94 : 1 }] },
         ]}>
-        {status === 'loading' ? (
-          <ActivityIndicator color={c.onAccent} size="large" />
-        ) : status === 'playing' ? (
-          <View style={[styles.stop, { backgroundColor: c.onAccent }]} />
-        ) : (
-          <Icon name="ear" size={size * 0.46} color={c.onAccent} />
-        )}
+        <Icon name="ear" size={size * 0.5} color={c.onAccent} />
       </Pressable>
-      <Text style={[t.type.headline, { color: c.ink }]} maxFontSizeMultiplier={1.4} importantForAccessibility="no">
-        {active ? 'Stopp' : 'Anhören'}
-      </Text>
       <Pressable
         onPress={onChangeReciter}
         accessibilityRole="button"
@@ -64,11 +52,7 @@ const styles = StyleSheet.create({
   circle: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
-  },
-  stop: {
-    width: 24,
-    height: 24,
+    marginBottom: 2,
   },
   reciter: {
     flexDirection: 'row',

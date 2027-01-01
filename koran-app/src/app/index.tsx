@@ -7,9 +7,10 @@ import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { SurahRow } from '@/components/SurahRow';
 import { getSurah, getSurahs } from '@/quran';
+import { PAGE_COUNT, pageParts } from '@/quran/pages';
 import { plural } from '@/state/format';
 import { useProgress } from '@/state/progress';
-import { filterSurahs } from '@/state/surahSearch';
+import { filterSurahs, pageFromQuery } from '@/state/surahSearch';
 import { useTheme } from '@/theme';
 import type { SurahInfo } from '@/types';
 
@@ -34,6 +35,7 @@ export default function SurahListScreen() {
     [surahs, learnedCount],
   );
   const searching = query.trim().length > 0;
+  const page = pageFromQuery(query, PAGE_COUNT);
 
   // Ganz oben steht, womit es weitergeht; beim ersten Mal die Fatiha.
   const feature = continueSurah ?? surahs[0];
@@ -91,7 +93,7 @@ export default function SurahListScreen() {
           onBlur={() => setFocused(false)}
           selectionColor={t.colors.vowel}
           cursorColor={t.colors.ink}
-          placeholder="Name oder Nummer suchen"
+          placeholder="Sure oder Seite suchen"
           placeholderTextColor={t.colors.inkMuted}
           style={[t.type.body, styles.searchInput, webNoOutline, { color: t.colors.ink }]}
           autoCorrect={false}
@@ -110,6 +112,19 @@ export default function SurahListScreen() {
           <Icon name="search" size={24} color={t.colors.ink} />
         )}
       </View>
+
+      {page ? (
+        <View style={{ paddingHorizontal: t.space.lg, paddingTop: t.space.md }}>
+          <Button
+            label={`Seite ${page} öffnen`}
+            icon="book"
+            onPress={() => {
+              const [first] = pageParts(page);
+              router.push(`/surah/${first.surah}?verse=${first.from}`);
+            }}
+          />
+        </View>
+      ) : null}
 
       {!searching ? (
         <View style={[styles.popular, { paddingHorizontal: t.space.lg, paddingTop: t.space.sm }]}>

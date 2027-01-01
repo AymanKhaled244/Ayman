@@ -48,15 +48,4 @@ export { AUDIO_MESSAGES, AudioError, type AudioErrorKind } from './errors';
 export { claimAudio, releaseAudio, setRecordingActive, isRecordingActive } from './audioFocus';
 export { PLAYBACK_RATES, formatRate, isWordInRange, verseWordCounts, type PlaybackRate } from './playback';
 export { AUDIO_ATTRIBUTION, AUDIO_PRIVACY_NOTE, TIMING_NOTE, reciterCredits } from './credits';
-export {
-  FOLLOW_PAUSE_AFTER_SCROLL_MS,
-  activeWordsFor,
-  sameRange,
-  shouldFollowVerse,
-  soundingWordFor,
-  verseNeedsScroll,
-  longVerseScroll,
-  verseOutOfView,
-  wordAudioKey,
-  type WordRangeTuple,
-} from './verseHighlight';
+export { sameRange, wordAudioKey, type WordRangeTuple } from './verseHighlight';
