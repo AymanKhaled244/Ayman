@@ -4,7 +4,8 @@
  * Hier wird NICHTS nachprogrammiert: alles kommt direkt aus dem App-Quelltext (src/), damit die
  * Testseite genau so auswertet wie die App.
  */
-export { getRefWords, getSurahs, getVerses } from '@/quran';
+export { BISMILLAH, getRefWords, getSurahs, getVerses } from '@/quran';
+export { PAGE_COUNT, pageOf, pageParts } from '@/quran/pages';
 export { CHUNK_MAX_MS, CHUNK_TAIL_MIN_MS, frameRms, isQuiet, msToSamples, planChunks, PCM_SAMPLE_RATE, samplesToMs } from '@/speech/pcm';
 export { to16k } from '@/speech/resample';
 export { LiveTranscriber } from '@/speech/liveTranscriber';
@@ -15,9 +16,9 @@ export { emptyMessage, headline, nextStartVerse, RESULT_CAVEAT, summarizeResult,
 export { savedMistakes } from '@/recordings/logic';
 export { wordAudioUrl } from '@/audio/urls';
 export { TIMING_NOTE } from '@/audio/credits';
-export { getReciter, knownReciterId, reciterLabel, RECITER_GROUPS, RECITERS } from '@/audio/reciters';
+export { getReciter, knownReciterId, reciterLabel, reciterShortLabel, RECITER_GROUPS, RECITERS } from '@/audio/reciters';
 export { verseWordCounts } from '@/audio/playback';
-export { buildTimeline, highlightAt, verseWindow } from '@/audio/segments';
+export { buildTimeline, highlightAt, verseStartMs } from '@/audio/segments';
 export { sourceFor } from '@/audio/sources';
 export { loadChapterTiming, pruneTimingCache } from '@/audio/timingCache';
 export { verseMarker } from '@/state/format';

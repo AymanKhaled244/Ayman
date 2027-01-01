@@ -29,7 +29,10 @@ Wortzeiten, Lesen der Antwort, Wortzählung, Regeln für den Zwischenspeicher. P
 - **Pflicht laut Doku:** neben den Zeiten darauf hinweisen, dass sie automatisch entstehen und falsch sein können → `TIMING_NOTE` in `credits.ts`, sichtbar beim Abspielen.
 - **Zwischenspeicher:** 1 Tag ohne Nachfrage, bis 7 Tage sofort benutzen und im Hintergrund mit ETag nachfragen, ohne Internet höchstens 30 Tage.
   Höchstens 40 Suren bleiben auf dem Handy. Quran Foundation weiterhin höchstens 7 Tage.
-- **Offenes Risiko:** Die Doku nennt keine Lizenz und keine Nutzungsbedingungen, auch nicht für die Aufnahmen selbst. Vor der Veröffentlichung dort nachfragen.
+- **Erlaubnis:** Auf <https://www.mp3quran.net/eng/privacy> (gelesen 01.01.2027) steht wörtlich: „Copyrights: All rights are available to everyone, and we allow
+  any visitor or developer to copy any material or use any link on the websites.“ Arabisch ebenso: „الحقوق: جميع الحقوق متاحة للجميع و يحق لأي زائر أو مطور
+  استخدام اي مادة أو رابط من الموقع“. Das ist die Erlaubnis des Betreibers. Ob jeder Rezitator oder Verlag ihm alle Rechte gegeben hat, steht dort nicht;
+  dieses Restrisiko gibt es bei jeder Quelle, auch bei der Quran Foundation („non-infringement“ ausgeschlossen).
 - Wortzählung: am ganzen Text verglichen, nur 15:7 weicht ab („law mā“ ist dort ein Wort) → `MP3QURAN_WORDS` in `wordMap.ts`.
 
 ### Auswahl der Rezitatoren

@@ -11,12 +11,14 @@ import {
   verseNeedsScroll,
   longVerseScroll,
   verseOutOfView,
+  reciterShortLabel,
   TIMING_NOTE,
 } from '@/audio';
 import { useOwnAudio } from '@/audio/useOwnAudio';
 import { useRecitationPlayer } from '@/audio/useRecitationPlayer';
 import { useWordAudio } from '@/audio/useWordAudio';
 import { AudioNotice } from '@/components/audio/AudioNotice';
+import { ListenButton } from '@/components/audio/ListenButton';
 import { RecitationPlayerBar } from '@/components/audio/RecitationPlayerBar';
 import { Button } from '@/components/Button';
 import { GateMessage, ModelGate } from '@/components/ModelGate';
@@ -683,14 +685,15 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
             onResult={onPracticeResult}
             onLive={onPracticeLive}
             onBusyChange={setBusy}
-            idleHint={previewing ? TIMING_NOTE : `Rezitiere ab Vers ${startVerse}. Tippe einen anderen Vers an, um dort zu beginnen.`}
+            idleHint={previewing ? TIMING_NOTE : `Hör dir Vers ${startVerse} an oder rezitiere ab hier. Für einen anderen Vers tippe ihn an.`}
             recordingHint="Lies einfach los. Unter jedem Wort erscheint ein Punkt."
-            left={
-              <SmallAction
-                icon={previewing ? 'stop' : 'ear'}
-                label={previewing ? 'Stopp' : `Vers ${startVerse} vorhören`}
+            listen={
+              <ListenButton
+                status={!previewing ? 'idle' : recitation.phase === 'loading' ? 'loading' : 'playing'}
+                verse={startVerse}
+                reciter={reciterShortLabel(recitation.reciter)}
                 onPress={() => (previewing ? stopRecitation() : void recitation.play(startVerse, startVerse))}
-                accessibilityHint={`Rezitation von ${recitation.reciter.name}`}
+                onChangeReciter={() => router.push('/reciters')}
               />
             }
             renderResult={(result, from, again, recordingUri) => (

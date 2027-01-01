@@ -177,5 +177,4 @@ Android-App (APK) mit allem gebaut am 29.12. (Commit f2a37e8), noch nicht gestar
 - Kaum fremde Stimmen: Kinder, Frauen, Anfänger, laute Räume und weitere Suren sind ungetestet.
 - Bei 1 % Fehlalarm und wenigen echten Fehlern ist ein großer Teil der roten Wörter zu Unrecht rot. Texte in der App dürfen nicht sicherer klingen, als die Erkennung ist.
 - Tadschwid und Dehnung prüft die App nicht.
-- MP3Quran.net nennt keine Lizenz für Aufnahmen und Wortzeiten. Vor der Veröffentlichung nachfragen.
 - Die Schnittstelle für Wortzeiten ist bei quran.com als veraltet markiert (betrifft Abdul Basit). Fällt sie weg, fehlt dort nur das Aufleuchten.

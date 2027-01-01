@@ -55,12 +55,16 @@ Pflicht-Hinweis laut Quran Muaalem License 1.1, Abschnitt 2.1 (in der App beim E
 >
 > هذا المعلّم القرآني نموذج ذكاء اصطناعي قد يخطئ؛ فهو للإعانة فقط ولا يُعتمد عليه، وليس بديلاً عن معلّمٍ مُتقِنٍ مُجاز؛ لأنّ القرآن لا يُؤخذ إلا بالمشافهة.
 
+## Seiteneinteilung des Mushaf
+
+- Tanzil-Projekt, Quran Metadata 1.0, CC BY 3.0 – <https://tanzil.net/docs/quran_metadata>. Übernommen sind nur die 604 Seitenanfänge (`src/quran/data/pages.json`).
+
 ## Rezitationen und Wort-Aussprache
 
 Pflicht-Hinweis laut Quran Foundation: Quran Foundation **und** die Rezitatoren werden genannt
 (in der App unter „Über die App“ → „Quellen und Lizenzen“).
 
-- **Rezitationen und Wortzeiten:** MP3Quran.net – <https://mp3quran.net> (keine Lizenz angegeben, vor der Veröffentlichung klären)
+- **Rezitationen und Wortzeiten:** MP3Quran.net – <https://mp3quran.net> (Erlaubnis für alle Besucher und Entwickler: <https://www.mp3quran.net/eng/privacy>, Wortlaut in `docs/audio-sources.md`)
 - **Einzelne Rezitationen und Wort-Aussprache:** Quran Foundation (QuranicAudio, quran.com) – <https://quran.foundation>
   - Ganze Suren von `download.quranicaudio.com`, Wort-Aussprache von `audio.qurancdn.com`.
   - Die Aufnahmen werden **gestreamt, nicht kopiert** und nicht verändert.

@@ -30,6 +30,8 @@ interface RecitePanelProps {
   /** Optionale Knöpfe links/rechts neben dem Aufnahmeknopf (z. B. Tipp). */
   left?: ReactNode;
   right?: ReactNode;
+  /** Gleich großer Knopf neben der Aufnahme (Vers anhören) */
+  listen?: ReactNode;
 }
 
 /** Unterer Bereich zum Rezitieren: Hinweis, großer Knopf, danach das Ergebnis. */
@@ -45,6 +47,7 @@ export function RecitePanel({
   recordingHint,
   left,
   right,
+  listen,
 }: RecitePanelProps) {
   const t = useTheme();
   const { settings } = useSettings();
@@ -132,6 +135,8 @@ export function RecitePanel({
         <View style={{ gap: t.space.sm }}>
           <RecordButton
             status={status}
+            beside={listen}
+            caption={`ab Vers ${startVerse}`}
             level={session.level}
             durationMs={session.durationMs}
             onPress={status === 'recording' || status === 'starting' ? stop : start}

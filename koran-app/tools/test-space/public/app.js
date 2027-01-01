@@ -14,7 +14,9 @@ const state = {
   surah: 1,
   verse: 1,
   verses: [], // Wörter je Vers (Index 0 = Vers 1)
-  shownUntil: 0,
+  page: 1,
+  /** Blättert beim Anhören mit, bis man selbst blättert */
+  following: true,
   marks: null, // Map verse → statuses[]
   phase: 'idle',
   status: null,
@@ -331,80 +333,132 @@ function renderModelStatus() {
     box.append(engine.error || 'Modell konnte nicht geladen werden.');
     btn.textContent = 'Nochmal';
   } else {
-    box.append(`Einmalig laden: ${mb(USED_SIZE)} (am besten im WLAN, danach gespeichert)`);
+    box.append(`Zum Aufnehmen einmalig ${mb(USED_SIZE)} laden, am besten im WLAN.`);
     btn.textContent = 'Laden';
   }
+  if (state.page && state.phase === 'idle') fitPage();
 }
 
-function loadSurah(n) {
-  state.surah = n;
-  state.verses = [];
-  for (const w of L.getRefWords(n, 1, Infinity)) {
-    (state.verses[w.verse - 1] ??= [])[w.wordIndex] = w.display;
-  }
+/** Wörter aller Verse einer Sure, [Vers - 1][Wort]. */
+const wordsOf = (() => {
+  const cache = new Map();
+  return (surah) => {
+    if (!cache.has(surah)) {
+      const verses = [];
+      for (const w of L.getRefWords(surah, 1, Infinity)) (verses[w.verse - 1] ??= [])[w.wordIndex] = w.display;
+      cache.set(surah, verses);
+    }
+    return cache.get(surah);
+  };
+})();
+
+/** Startstelle wählen: Ab hier wird angehört und aufgenommen. Die passende Seite erscheint. */
+function select(surah, verse) {
+  state.surah = surah;
+  state.verses = wordsOf(surah);
+  state.verse = Math.min(Math.max(1, Math.round(verse) || 1), state.verses.length);
   state.marks = null;
-  clampVerse();
-  state.shownUntil = defaultShownUntil();
-  renderSurahHead();
+  state.page = L.pageOf(state.surah, state.verse);
   renderVerses();
 }
 
-function defaultShownUntil() {
-  // Ab dem Startvers einige Verse zeigen (mind. ~40 Wörter, höchstens 7 Verse).
-  let words = 0;
-  let v = state.verse;
-  for (; v <= state.verses.length; v++) {
-    words += state.verses[v - 1].length;
-    if (words >= 40 || v - state.verse >= 6) break;
-  }
-  return Math.min(v, state.verses.length);
-}
-
-function clampVerse() {
-  const max = state.verses.length || 1;
-  state.verse = Math.min(Math.max(1, Math.round(state.verse) || 1), max);
-  const input = $('#verse');
-  input.max = String(max);
-  input.value = String(state.verse);
-}
-
 // ---------------------------------------------------------------------------
-// Darstellung
+// Mushaf-Seite
 // ---------------------------------------------------------------------------
 
-function renderSurahHead() {
-  const s = state.surahs[state.surah - 1];
-  if (!s) return;
-  $('#surah-ar').textContent = s.nameArabic;
-  const de = $('#surah-de');
-  de.textContent = '';
-  de.append(el('b', { text: s.nameTransliterated }), `${s.nameGerman}, ${s.verseCount} Verse`);
-}
+const surahName = (n) => state.surahs[n - 1].nameTransliterated;
 
 function renderVerses() {
   const box = $('#verses');
+  const parts = L.pageParts(state.page);
   box.textContent = '';
-  for (let v = state.verse; v <= state.shownUntil; v++) {
-    const words = state.verses[v - 1];
-    const statuses = state.marks?.get(v);
-    const text = el('p', { class: 'vtext', lang: 'ar', dir: 'rtl' });
-    words.forEach((w, i) => {
-      const st = statuses?.[i];
-      const cls = st && st !== 'pending' ? `w ${st}` : 'w';
-      text.append(el('span', { class: cls, text: w }), ' ');
-    });
-    text.append(el('span', { class: 'marker', text: L.verseMarker(v) }));
-    const start = v === state.verse;
-    box.append(
-      el('div', { class: start ? 'verse start' : 'verse' },
-        el('div', { class: 'vnum', 'aria-label': `Vers ${v}` }, String(v)),
-        el('div', { class: 'vbody' }, text)),
-    );
+  for (const { surah, from, to } of parts) {
+    if (from === 1) {
+      box.append(el('h2', { class: 'opening', text: state.surahs[surah - 1].nameArabic }));
+      if (surah !== 1 && surah !== 9) box.append(el('p', { class: 'basmala', text: L.BISMILLAH }));
+    }
+    const text = el('p', { class: 'vtext' });
+    for (let v = from; v <= to; v++) {
+      const own = surah === state.surah;
+      const statuses = own ? state.marks?.get(v) : null;
+      const verse = el('span', { class: own && v === state.verse ? 'v start' : 'v', 'data-surah': surah, 'data-verse': v });
+      const words = wordsOf(surah)[v - 1].map((w, i) => {
+        const st = statuses?.[i];
+        return el('span', { class: st && st !== 'pending' ? `w ${st}` : 'w', text: w });
+      });
+      for (const w of words.slice(0, -1)) verse.append(w, ' ');
+      // Die Versnummer steht nie allein in einer Zeile.
+      verse.append(el('span', { class: 'nb' }, words.at(-1), ' ', el('span', { class: 'marker', text: L.verseMarker(v) })));
+      text.append(verse, ' ');
+    }
+    box.append(text);
   }
-  $('#more').hidden = state.shownUntil >= state.verses.length;
+  const shown = parts.some((x) => x.surah === state.surah) ? state.surah : parts[0].surah;
+  $('#surah-name').textContent = surahName(shown);
+  $('#surah').value = String(shown);
+  $('#page-name').textContent = `Seite ${state.page}`;
+  $('#page').value = String(state.page);
+  $('#page-next').disabled = state.page >= L.PAGE_COUNT || $('#page').disabled;
+  $('#page-back').disabled = state.page <= 1 || $('#page').disabled;
+  fitPage();
+}
+
+/** Schriftgröße in px: so groß, dass die ganze Seite ohne Scrollen passt, aber nie kleiner als lesbar. */
+const FONT_MIN = 16;
+const FONT_MAX = 32;
+let fitted = '';
+
+function fitPage() {
+  const box = $('#verses');
+  const probe = el('div', { style: 'position:fixed;top:0;height:100svh;width:0;visibility:hidden' });
+  document.body.append(probe);
+  const screen = probe.offsetHeight || window.innerHeight;
+  probe.remove();
+  if (state.phase === 'idle') dockHeight = dock.offsetHeight;
+  const room = Math.max(260, screen - $('#band').offsetHeight - $('#model').offsetHeight - dockHeight);
+  // Beim Markieren während der Aufnahme wird oft neu gezeichnet: Dieselbe Seite behält ihre Größe.
+  const key = `${state.page}:${room}:${box.clientWidth}:${document.fonts.status}`;
+  if (key === fitted) return;
+  fitted = key;
+  box.style.minHeight = '';
+  let low = FONT_MIN;
+  let high = FONT_MAX;
+  while (high - low > 0.25) {
+    const size = (low + high) / 2;
+    box.style.setProperty('--q', `${size}px`);
+    if (box.offsetHeight <= room) low = size;
+    else high = size;
+  }
+  box.style.setProperty('--q', `${low}px`);
+  box.style.minHeight = `${room}px`;
+}
+
+const wordAt = (verse, wordIndex) => $('#verses').querySelector(`[data-surah="${state.surah}"][data-verse="${verse}"]`)?.querySelectorAll('.w')[wordIndex];
+
+function showPage(page) {
+  if (page < 1 || page > L.PAGE_COUNT || page === state.page) return;
+  state.page = page;
+  renderVerses();
+  window.scrollTo({ top: 0 });
+}
+
+/** Selbst geblättert. Läuft nichts, ist der erste Vers der neuen Seite gewählt. */
+function turnPage(page) {
+  if (state.phase === 'recording' || page < 1 || page > L.PAGE_COUNT) return;
+  const playing = window.KoranPlaces.isReciting();
+  state.following = false;
+  if (playing || state.phase !== 'idle') {
+    showPage(page);
+    return;
+  }
+  const first = L.pageParts(page)[0];
+  select(first.surah, first.from);
+  window.scrollTo({ top: 0 });
+  renderIdle();
 }
 
 const dock = $('#dock');
+let dockHeight = 0;
 
 function showTemplate(id) {
   dock.className = 'dock';
@@ -417,29 +471,43 @@ function renderIdle() {
   window.KoranPlaces.stop();
   showTemplate('tpl-idle');
   const ready = engine.status === 'ready';
-  dock.querySelector('[data-hint]').textContent = ready
-    ? `Tippe auf den Knopf und rezitiere ab Vers ${state.verse}.`
-    : 'Lade zuerst oben die Spracherkennung.';
+  const hint = dock.querySelector('[data-hint]');
+  const idleText = `Ab Vers ${state.verse}. Für eine andere Stelle tippe den Vers an.`;
+  hint.textContent = idleText;
   const btn = dock.querySelector('[data-action="start"]');
   btn.disabled = !ready;
-  // Erst festkleben, wenn das Modell da ist: sonst verdeckt das Blatt auf kleinen Handys „Laden“.
-  dock.classList.toggle('waiting', !ready);
   btn.addEventListener('click', startRecording);
-  const note = el('p', { class: 'hint', 'aria-live': 'polite' });
-  dock.append(window.KoranPlaces.preview(state.surah, state.verse, { mark: markNow, say: (text) => (note.textContent = text) }), note);
+  dock.querySelector('[data-listen]').append(
+    ...window.KoranPlaces.recitation(() => [state.surah, state.verse], {
+      onWord: markNow,
+      say: (text) => (hint.textContent = text || idleText),
+      onEnd: (verse) => {
+        // Angehalten: Hier geht es weiter. Ganz durchgelaufen: wieder der Anfang von vorhin.
+        select(state.surah, verse ?? state.verse);
+        if (state.phase === 'idle') renderIdle();
+      },
+    }),
+  );
   window.KoranPlaces.paint();
   setControlsDisabled(false);
+  fitPage();
 }
 
-/** Beim Vorhören das laufende Wort im Startvers markieren (`range` = [erstes, letztes] oder null). */
-function markNow(range) {
-  $('#verses').children[0]?.querySelectorAll('.w').forEach((w, i) => w.classList.toggle('now', !!range && i >= range[0] && i <= range[1]));
-  if (range && range[0] !== markNow.last) followWord({ verse: state.verse, wordIndex: range[0] });
-  markNow.last = range?.[0];
+/** Beim Anhören das laufende Wort markieren (`range` = [erstes, letztes] oder null) und mitblättern. */
+function markNow(verse, range) {
+  const page = L.pageOf(state.surah, verse);
+  if (page === state.page) state.following = true;
+  else if (state.following) showPage(page);
+  for (const w of document.querySelectorAll('.w.now')) w.classList.remove('now');
+  if (!range || page !== state.page) return;
+  for (let i = range[0]; i <= range[1]; i++) wordAt(verse, i)?.classList.add('now');
+  followWord({ verse, wordIndex: range[0] });
 }
 
 function setControlsDisabled(disabled) {
-  for (const n of document.querySelectorAll('#surah, #verse, #verse-minus, #verse-plus')) n.disabled = disabled;
+  for (const n of document.querySelectorAll('#surah, #page')) n.disabled = disabled;
+  $('#page-next').disabled = disabled || state.page >= L.PAGE_COUNT;
+  $('#page-back').disabled = disabled || state.page <= 1;
 }
 
 const ICONS = {
@@ -485,23 +553,21 @@ function backToIdle() {
   renderIdle();
 }
 
-/** Färbt die Wörter ein und zeigt bei Bedarf weitere Verse, höchstens bis `toVerse`. */
-function showMarks(words, toVerse) {
+/** Färbt die Wörter ein. */
+function showMarks(words) {
   state.marks = new Map();
-  let lastMarked = state.verse;
   for (const w of words) {
     if (!state.marks.has(w.verse)) state.marks.set(w.verse, []);
     state.marks.get(w.verse)[w.wordIndex] = w.status;
-    if (w.status !== 'pending') lastMarked = Math.max(lastMarked, w.verse);
   }
-  state.shownUntil = Math.max(state.shownUntil, Math.min(lastMarked + 1, toVerse, state.verses.length));
   renderVerses();
 }
 
 function renderResult(job) {
   const summary = job.summary;
   const { title, note } = L.headline(summary);
-  showMarks(job.result.words, job.toVerse);
+  state.page = L.pageOf(job.surah, job.verse);
+  showMarks(job.result.words);
 
   dock.className = 'dock result';
   dock.textContent = '';
@@ -800,7 +866,7 @@ let liveSlow = 0;
 const LIVE_NO_AUDIO_MS = 8000;
 const LIVE_HINTS = {
   off: 'Lies einfach los. Tippe auf Stopp, wenn du fertig bist.',
-  on: 'Lies einfach los. Unter jedem Wort erscheint ein Punkt, Hinweise zur Aussprache kommen nach dem Stopp.',
+  on: 'Lies einfach los. Hinweise zur Aussprache kommen nach dem Stopp.',
   paused: 'Lies einfach weiter. Die Fehler siehst du nach dem Stopp.',
 };
 
@@ -919,7 +985,7 @@ async function markLive(r, src, an) {
       if (step.evaluation?.correctCount > 0) {
         const update = L.updateLiveFeedback(feedback, step.evaluation);
         feedback = update.state;
-        showMarks(update.display.words, state.verses.length);
+        showMarks(update.display.words);
         const last = update.display.words.findLast((w) => w.status !== 'pending');
         if (last) followWord(last);
       }
@@ -940,17 +1006,16 @@ async function markLive(r, src, an) {
   }
 }
 
-/** So viel Platz soll unter dem gerade gelesenen Wort bis zum Aufnahme-Knopf bleiben: zwei Zeilen. */
-const FOLLOW_ROOM = 130;
-
 /** Läuft mit: Kommt das zuletzt gelesene Wort dem Aufnahme-Knopf zu nahe, rückt es weiter nach oben. Auch mitten im Vers. */
 function followWord({ verse, wordIndex }) {
-  const word = $('#verses').children[verse - state.verse]?.querySelectorAll('.w')[wordIndex];
+  showPage(L.pageOf(state.surah, verse));
+  const word = wordAt(verse, wordIndex);
   if (!word) return;
   const { top, bottom } = word.getBoundingClientRect();
   const end = dock.getBoundingClientRect().top;
-  if (top >= 0 && bottom <= end - FOLLOW_ROOM) return;
-  window.scrollBy({ top: top - Math.min(100, end / 4), behavior: 'smooth' });
+  const start = $('#band').getBoundingClientRect().bottom;
+  if (top >= start && bottom <= end) return;
+  window.scrollBy({ top: top - start - 20, behavior: 'smooth' });
 }
 
 // ---------------------------------------------------------------------------
@@ -1111,11 +1176,7 @@ async function recognize(take) {
 // ---------------------------------------------------------------------------
 
 function setVerse(v) {
-  state.verse = v;
-  clampVerse();
-  state.marks = null;
-  state.shownUntil = defaultShownUntil();
-  renderVerses();
+  select(state.surah, v);
   if (state.phase === 'idle') renderIdle();
 }
 
@@ -1144,25 +1205,44 @@ function showNotice() {
 }
 
 function setupControls() {
-  const select = $('#surah');
+  const select = $('#surah'); // Auswahlfeld, nicht die Funktion select()
   for (const s of state.surahs) {
     select.append(el('option', { value: String(s.number), text: `${s.number}. ${s.nameTransliterated} · ${s.nameArabic}` }));
   }
-  select.value = String(state.surah);
-  select.addEventListener('change', () => {
-    state.surah = Number(select.value);
-    state.verse = 1;
-    loadSurah(state.surah);
-    renderIdle();
+  select.addEventListener('change', () => jump(Number(select.value), 1));
+  const pages = $('#page');
+  for (let p = 1; p <= L.PAGE_COUNT; p++) pages.append(el('option', { value: String(p), text: `Seite ${p} · ${surahName(L.pageParts(p)[0].surah)}` }));
+  pages.addEventListener('change', () => turnPage(Number(pages.value)));
+  $('#page-next').addEventListener('click', () => turnPage(state.page + 1));
+  $('#page-back').addEventListener('click', () => turnPage(state.page - 1));
+
+  const box = $('#verses');
+  box.addEventListener('click', (e) => {
+    const verse = e.target.closest('.v');
+    if (verse && state.phase === 'idle') jump(Number(verse.dataset.surah), Number(verse.dataset.verse));
   });
-  const input = $('#verse');
-  input.addEventListener('change', () => setVerse(Number(input.value)));
-  $('#verse-minus').addEventListener('click', () => setVerse(state.verse - 1));
-  $('#verse-plus').addEventListener('click', () => setVerse(state.verse + 1));
-  $('#more').addEventListener('click', () => {
-    state.shownUntil = Math.min(state.verses.length, state.shownUntil + 7);
-    renderVerses();
-  });
+  // Wischen wie im Buch: nach rechts zur nächsten Seite.
+  let touch = null;
+  box.addEventListener('touchstart', (e) => (touch = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null), { passive: true });
+  box.addEventListener('touchend', (e) => {
+    if (!touch) return;
+    const dx = e.changedTouches[0].clientX - touch.x;
+    const dy = e.changedTouches[0].clientY - touch.y;
+    touch = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) turnPage(state.page + (dx > 0 ? 1 : -1));
+  }, { passive: true });
+  const refit = () => fitPage();
+  window.addEventListener('resize', refit);
+  document.fonts.ready.then(refit);
+}
+
+/** An eine andere Stelle. Läuft gerade die Rezitation, geht sie dort weiter. */
+function jump(surah, verse) {
+  const playing = window.KoranPlaces.isReciting();
+  if (playing) window.KoranPlaces.stop();
+  select(surah, verse);
+  renderIdle();
+  if (playing) dock.querySelector('.listen.ear').click();
 }
 
 function init() {
@@ -1171,10 +1251,11 @@ function init() {
   const s = Number(params.get('sure'));
   if (s >= 1 && s <= 114) state.surah = s;
   const v = Number(params.get('vers'));
-  if (v >= 1) state.verse = v;
+  const p = Number(params.get('seite'));
   setupControls();
   showNotice();
-  loadSurah(state.surah);
+  if (p >= 1 && p <= L.PAGE_COUNT) state.surah = L.pageParts(p)[0].surah;
+  select(state.surah, p >= 1 && p <= L.PAGE_COUNT ? L.pageParts(p)[0].from : v >= 1 ? v : 1);
   renderIdle();
   $('#model-load').addEventListener('click', loadModel);
   isCached().then((cached) => (cached ? loadModel() : renderModelStatus()));

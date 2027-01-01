@@ -38,51 +38,47 @@ h1, h2, b, strong, dt { font-weight: 600; }
 :focus-visible { outline: 3px solid var(--vowel); outline-offset: 3px; }
 .col { width: 100%; max-width: 640px; margin: 0 auto; padding-left: var(--side); padding-right: var(--side); }
 
-/* Kopf mit dem Namen der Sure */
-.band { background: var(--band); color: var(--green); padding: calc(env(safe-area-inset-top) + 14px) 0 18px; }
-.brand { display: flex; justify-content: space-between; font-size: 16px; line-height: 22px; }
-.title { position: relative; margin-top: 26px; }
-.surah-ar { display: block; font: 700 clamp(56px, 21vw, 104px)/1.45 var(--names); text-align: right; text-wrap: balance; }
-.surah-de { font-size: 17px; line-height: 24px; margin-top: 6px; max-width: calc(100% - 134px); overflow-wrap: break-word; }
-.surah-de b { display: block; font-size: 27px; line-height: 32px; letter-spacing: -0.015em; }
-.change { position: absolute; right: 0; bottom: 0; display: inline-flex; align-items: center; gap: 4px; min-height: 28px; font-weight: 600; font-size: 16px; line-height: 24px; }
-.change svg { width: 18px; height: 18px; }
-/* Die ganze Überschrift ist die Auswahl. */
-.title select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 17px; }
-.title select:disabled { cursor: default; }
-.title:has(select:focus-visible) { outline: 3px solid var(--green); outline-offset: 6px; }
-.title:has(select:disabled) .change { visibility: hidden; }
-.from { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; padding-top: 10px; border-top: 1px solid #C9BA97; font-weight: 600; }
-.stepper { display: flex; align-items: center; margin-right: -12px; }
-.stepper input {
-  width: 58px; height: 48px; border: 0; background: transparent; text-align: center; font-weight: 600; font-size: 24px;
-  font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield;
-}
-.stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.step { width: 48px; height: 48px; border: 0; background: transparent; display: grid; place-items: center; }
+/* Kopf: Sure und Seite wählen, bleibt beim Scrollen stehen */
+.band { position: sticky; top: 0; z-index: 3; background: var(--band); color: var(--green); padding-top: env(safe-area-inset-top); }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; }
+.pick { position: relative; display: flex; align-items: center; gap: 4px; min-height: 48px; min-width: 0; font-weight: 600; font-size: 17px; line-height: 22px; }
+.pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pick svg { width: 18px; height: 18px; flex: none; }
+.pick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 17px; }
+.pick:has(select:focus-visible) { outline: 3px solid var(--green); outline-offset: -2px; }
+.pick:has(select:disabled) { opacity: 0.45; }
+.pager { display: flex; align-items: center; margin-right: -12px; flex: none; }
+.step { width: 44px; height: 48px; border: 0; background: transparent; display: grid; place-items: center; }
 .step svg { width: 22px; height: 22px; }
 .step:active { background: var(--page); border-radius: 14px; }
-.step:disabled, .stepper input:disabled { opacity: 0.45; }
+.step:disabled { opacity: 0.35; }
 
 /* Spracherkennung laden */
-.model { padding: 20px 0 6px; }
-.model .col { display: grid; gap: 14px; }
+.model { padding: 8px 0 4px; font-size: 15px; line-height: 20px; }
+.model .col { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 14px; }
+.model .btn { width: auto; min-height: 44px; }
+.model .progress { grid-column: 1 / -1; }
 .model.ready { color: var(--muted); padding: 14px 0 0; }
 .model.ready:not(.sparing) { display: none; }
 .progress { height: 6px; background: var(--band); border-radius: 3px; overflow: hidden; }
 .progress span { display: block; height: 100%; width: 0; background: var(--green); }
 
-/* Verse */
-.verses-card { padding-top: 6px; padding-bottom: 28px; }
-.verse { display: grid; grid-template-columns: 26px 1fr; column-gap: 8px; padding: 0 0 14px; }
-.vnum { padding-top: 31px; font-size: 15px; line-height: 20px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.verse.start .vnum { color: var(--ink); font-weight: 600; }
-.vtext { font-family: var(--quran); font-size: 30px; line-height: 84px; direction: rtl; text-align: right; word-spacing: 1px; }
-.vtext .marker { color: var(--muted); white-space: nowrap; }
+/* Mushaf-Seite: --q ist die Schriftgröße, app.js passt sie an den Bildschirm an */
+.page { --q: 24px; display: flex; flex-direction: column; justify-content: center; padding: 4px 12px 6px; touch-action: pan-y pinch-zoom; }
+.vtext, .basmala { font-family: var(--quran); font-size: var(--q); line-height: calc(var(--q) * 2); }
+.vtext { text-align: justify; text-align-last: center; }
+.basmala { text-align: center; }
+.opening { font: 700 calc(var(--q) * 1.15)/1.7 var(--names); text-align: center; color: var(--green); background: var(--band); border-radius: 8px; margin: 7px 0 0; }
+.marker { color: var(--muted); white-space: nowrap; }
+.nb { white-space: nowrap; }
+.v { cursor: pointer; }
+/* Gewählter Vers: getönt über alle Zeilen. Der Verlauf lässt oben und unten Luft, weil die Schrift sehr hohe Felder hat. */
+.v.start { background: linear-gradient(transparent 28%, #E6E7D0 28%, #E6E7D0 90%, transparent 90%); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.v.start .marker { color: var(--green); }
 
 /* Der Text behält seine Farbe. Die Rückmeldung steht als Punkt darunter: gefüllt, Raute, offene Raute, leerer Ring, Strich. */
 .w { display: inline-block; position: relative; }
-.w.now { background: var(--sage); border-radius: 4px; }
+.w.now { background: linear-gradient(transparent 24%, #BFD0B3 24%, #BFD0B3 92%, transparent 92%); }
 .w::after { content: none; position: absolute; left: 50%; bottom: -7px; }
 .w.correct::after { content: ''; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: var(--correct); bottom: -5px; }
 .w.wrong { color: var(--wrong); }
@@ -96,12 +92,15 @@ h1, h2, b, strong, dt { font-weight: 600; }
 /* Aufnahme-Leiste im Beige des Kopfs, der Knopf ist der rote Punkt */
 .dock {
   position: sticky; bottom: 0; z-index: 2; background: var(--band); color: var(--ink);
-  padding: 16px max(var(--side), calc((100% - 600px) / 2)) calc(env(safe-area-inset-bottom) + 16px);
+  padding: 10px max(var(--side), calc((100% - 600px) / 2)) calc(env(safe-area-inset-bottom) + 8px);
 }
-.dock.waiting { position: static; }
-.preview { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 14px; }
-.reciter { position: relative; min-width: 0; min-height: 44px; display: flex; align-items: center; font-size: 15px; font-weight: 600; color: var(--green); }
-.reciter span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-bottom: 1.5px solid currentColor; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; }
+.half { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.half-label { font-weight: 600; font-size: 15px; line-height: 28px; }
+.status { color: var(--muted); font-size: 14px; line-height: 20px; min-height: 20px; text-align: center; }
+.reciter { position: relative; max-width: 100%; display: flex; font-size: 15px; line-height: 28px; font-weight: 600; color: var(--green); }
+.reciter::after { content: '›'; margin-left: 5px; font-size: 20px; line-height: 26px; }
+.reciter span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reciter select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 17px; }
 .reciter:has(select:focus-visible) { outline: 3px solid var(--green); outline-offset: 2px; }
 .rec-row { display: flex; align-items: center; gap: 18px; }
@@ -217,5 +216,9 @@ h1, h2, b, strong, dt { font-weight: 600; }
   .vtext { font-size: 34px; line-height: 92px; }
   .vnum { padding-top: 35px; }
 }
-.preview .listen { display: flex; align-items: center; gap: 6px; min-height: 48px; flex: none; font-size: 16px; }
-.preview .listen-icon svg { width: 26px; height: 26px; }
+/* Anhören: gleich groß wie die Aufnahme, in Grün */
+.listen.ear { width: 64px; height: 64px; min-height: 0; border-radius: 50%; background: var(--green); color: #F6EFDF; gap: 0; transition: transform 0.12s ease-out; }
+.listen.ear:active { background: var(--green); border-radius: 50%; transform: scale(0.94); }
+.listen.ear svg { width: 32px; height: 32px; }
+.pair .rec { width: 64px; height: 64px; }
+.pair .rec svg { width: 28px; height: 28px; }

@@ -94,7 +94,7 @@ await view.click('[data-action="start"]');
 const live = [];
 for (const start = Date.now(); Date.now() - start < seconds * 1000 + 700; await page.waitForTimeout(500)) {
   const marks = await view.evaluate(() =>
-    [...document.querySelectorAll('.verse')].flatMap((v) => [...v.querySelectorAll('.w')].flatMap((w, i) => (w.classList[1] ? [`${v.querySelector('.vnum').textContent}:${i}=${w.classList[1]}`] : []))).join(' '),
+    [...document.querySelectorAll('.v')].flatMap((v) => [...v.querySelectorAll('.w')].flatMap((w, i) => (w.classList[1] ? [`${v.dataset.verse}:${i}=${w.classList[1]}`] : []))).join(' '),
   );
   if (marks !== (live.at(-1)?.marks ?? '')) live.push({ second: Math.round((Date.now() - start) / 100) / 10, marks });
 }
@@ -110,7 +110,7 @@ if (shot) {
   await view.locator('.r-title').first().evaluate((el) => el.closest('.dock').scrollIntoView({ block: 'end' })).catch(() => {});
   // Ergebnis-Karte und markierte Verse gemeinsam zeigen
   await view.evaluate(() => {
-    const v = document.querySelector('.verses-card');
+    const v = document.querySelector('#verses');
     window.scrollTo(0, v.getBoundingClientRect().top + window.scrollY - 12);
   });
   await page.waitForTimeout(300);

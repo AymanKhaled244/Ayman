@@ -5,6 +5,7 @@
   const WHAT = { wrong: 'falsch', vowel: 'Aussprache prüfen', missing: 'ausgelassen', verse: 'ausgelassen', unsure: 'nicht sicher' };
   const ICONS = {
     play: '<path d="M8.5 5.6v12.8L18.6 12z" fill="currentColor"/>',
+    ear: '<path d="M17 20c-.29 0-.56-.06-.76-.15-.71-.37-1.21-.88-1.71-2.38-.51-1.56-1.47-2.29-2.39-3-.79-.61-1.61-1.24-2.32-2.53C9.29 10.98 9 9.93 9 9c0-2.8 2.2-5 5-5s5 2.2 5 5h2c0-3.93-3.07-7-7-7S7 5.07 7 9c0 1.26.38 2.65 1.07 3.9.91 1.65 1.98 2.48 2.85 3.15.81.62 1.39 1.07 1.71 2.05.6 1.82 1.37 2.84 2.73 3.55.51.23 1.07.35 1.64.35 2.21 0 4-1.79 4-4h-2c0 1.1-.9 2-2 2zM7.64 2.64L6.22 1.22C4.23 3.21 3 5.96 3 9s1.23 5.79 3.22 7.78l1.41-1.41C6.01 13.74 5 11.49 5 9s1.01-4.74 2.64-6.36zM11.5 9c0 1.38 1.12 2.5 2.5 2.5s2.5-1.12 2.5-2.5-1.12-2.5-2.5-2.5-2.5 1.12-2.5 2.5z" fill="currentColor"/>',
     stop: '<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/>',
     speaker: '<path d="M4 9.6v4.8h3.4L12 18.6V5.4L7.4 9.6z" fill="currentColor"/><path d="M15 9.2a4 4 0 0 1 0 5.6M17.4 6.8a7.4 7.4 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
   };
@@ -148,29 +149,36 @@
   L.pruneTimingCache(timingDeps).catch(() => {});
   let reciterId = L.getReciter(stored(() => localStorage.getItem(RECITER_KEY))).id;
 
-  /** `mark(wordIndex | null)` zeigt das laufende Wort. */
-  async function playVerse(key, surah, verse, { mark, say }) {
+  const RECITATION = 'rezitation';
+
+  /** Ganze Sure ab `verse` bis zum Ende. `onWord(vers, bereich)` meldet das laufende Wort, `onEnd(vers | null)` den Halt. */
+  async function recite(surah, verse, { onWord, onEnd, say }) {
     const source = L.sourceFor(L.getReciter(reciterId));
     const audio = new Audio();
     let frame = 0;
-    const mine = begin(key, () => {
+    let at = verse;
+    let done = false;
+    const mine = begin(RECITATION, () => {
       cancelAnimationFrame(frame);
       audio.pause();
       audio.removeAttribute('src');
-      mark(null);
       say('');
+      onEnd(done ? null : at);
     });
     say('Wird geladen …');
     const fail = () => {
       if (sound !== mine) return;
       finish(mine);
-      say('Das ließ sich nicht abspielen. Bist du mit dem Internet verbunden? Dann versuch es gleich nochmal.');
+      say('Das ließ sich nicht abspielen. Hast du Internet?');
     };
     if (navigator.audioSession) navigator.audioSession.type = 'playback';
     audio.crossOrigin = 'anonymous';
     audio.preload = 'auto';
     audio.onerror = fail;
-    audio.onended = () => finish(mine);
+    audio.onended = () => {
+      done = true;
+      finish(mine);
+    };
     audio.src = source.audioUrl(surah);
     // Noch im Tippen starten, aber stumm, bis die Stelle gefunden ist: Später ließe iOS keinen Ton mehr zu.
     audio.muted = true;
@@ -179,29 +187,31 @@
       const timing = await L.loadChapterTiming(source, surah, timingDeps);
       await started;
       if (sound !== mine) return;
-      const part = L.verseWindow(timing, verse);
-      if (!part) throw new Error('keine Zeiten');
       const counts = L.verseWordCounts(surah);
       const wordCount = (v) => counts[v - 1] ?? 0;
       const timeline = L.buildTimeline(timing, wordCount, { words: source.words, versesOnly: source.versesOnly(surah) });
+      // Vers 1 mit der Basmala davor
+      const from = verse > 1 ? L.verseStartMs(timing, verse) : 0;
+      if (from === null) throw new Error('keine Zeiten');
       audio.pause();
       await new Promise((resolve) => {
         audio.addEventListener('seeked', resolve, { once: true });
-        audio.currentTime = part.fromMs / 1000;
+        audio.currentTime = from / 1000;
       });
       if (sound !== mine) return;
       audio.muted = false;
       await audio.play();
       say(L.TIMING_NOTE);
+      let last = '';
       const follow = () => {
         if (sound !== mine) return;
-        const ms = audio.currentTime * 1000;
-        if (ms >= part.toMs) {
-          finish(mine);
-          return;
+        const now = L.highlightAt(timeline, audio.currentTime * 1000, wordCount);
+        const key = now ? `${now.verse}:${now.words}` : '';
+        if (now && key !== last) {
+          at = Math.max(verse, now.verse);
+          onWord(at, now.verse === at ? now.words : null);
         }
-        const now = L.highlightAt(timeline, ms, wordCount);
-        mark(now?.verse === verse ? now.words : null);
+        last = key;
         frame = requestAnimationFrame(follow);
       };
       follow();
@@ -210,10 +220,10 @@
     }
   }
 
-  /** Zeile unter dem Aufnahme-Knopf: Vers vorhören und Rezitator wählen. */
-  function preview(surah, verse, options) {
-    const key = `vorhoeren:${surah}:${verse}`;
-    const name = node('span', { textContent: L.reciterLabel(L.getReciter(reciterId)) });
+  /** Runder Knopf mit Ohr neben der Aufnahme und darunter der Rezitator zum Wählen. `where()` liefert [Sure, Vers]. */
+  function recitation(where, options) {
+    const reciterName = () => L.reciterShortLabel(L.getReciter(reciterId));
+    const name = node('span', { textContent: reciterName() });
     const select = node('select', { ariaLabel: 'Rezitator wählen' });
     for (const group of L.RECITER_GROUPS) {
       const box = node('optgroup', { label: group.title });
@@ -221,17 +231,21 @@
       select.append(box);
     }
     select.value = reciterId;
+    const ear = listenButton({ key: RECITATION, icon: 'ear', label: '', spoken: 'Anhören', place: `Ab Vers ${where()[1]}`, play: () => recite(...where(), options) });
+    ear.classList.add('ear');
     select.addEventListener('change', () => {
-      stop();
+      const playing = isReciting();
       reciterId = select.value;
       stored(() => localStorage.setItem(RECITER_KEY, reciterId));
-      name.textContent = L.reciterLabel(L.getReciter(reciterId));
+      if (playing) stop();
+      name.textContent = reciterName();
+      // `stop` hat den Knopf neu gezeichnet, der aktuelle steht auf der Seite.
+      if (playing) document.querySelector('.listen.ear').click();
     });
-    const row = node('div', { className: 'preview' },
-      listenButton({ key, icon: 'speaker', label: `Vers ${verse} vorhören`, spoken: 'Vorhören', place: `Vers ${verse}`, play: () => playVerse(key, surah, verse, options) }),
-      node('label', { className: 'reciter' }, name, select));
-    return row;
+    return [ear, node('label', { className: 'reciter' }, name, select)];
   }
+
+  const isReciting = () => sound?.key === RECITATION;
 
   function listenButton({ key, icon, label, spoken, place, play }) {
     const b = node('button', { type: 'button', className: 'listen' }, node('span', { className: 'listen-icon' }), node('span', { textContent: label }));
@@ -280,5 +294,5 @@
     return ul;
   }
 
-  window.KoranPlaces = { dropContext, list, paint, preview, silence, stop };
+  window.KoranPlaces = { dropContext, isReciting, list, paint, recitation, silence, stop };
 })();

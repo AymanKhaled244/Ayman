@@ -11,7 +11,7 @@ export const AUDIO_ATTRIBUTION =
   'Alles wird direkt von deren Servern abgespielt und nicht kopiert.';
 
 /** Muss bei den Wortzeiten stehen. */
-export const TIMING_NOTE = 'Die Wortmarkierung entsteht automatisch und kann danebenliegen.';
+export const TIMING_NOTE = 'Wortmarkierung automatisch, kann danebenliegen.';
 
 const SOURCE_NAMES: Record<SourceId, string> = { mp3quran: 'MP3Quran.net', quranCom: 'Quran Foundation' };
 

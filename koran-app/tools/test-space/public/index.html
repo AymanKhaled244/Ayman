@@ -22,28 +22,20 @@
   </section>
 
   <main>
-    <header class="band">
-      <div class="col">
-        <p class="brand"><b>Koran-App</b> <span>Testseite</span></p>
-        <div class="title">
-          <h1><span class="surah-ar" id="surah-ar" lang="ar" dir="rtl"></span></h1>
-          <p class="surah-de" id="surah-de"></p>
-          <span class="change" aria-hidden="true">Andere Sure
-            <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/></svg>
-          </span>
+    <header class="band" id="band">
+      <div class="col bar">
+        <label class="pick"><span id="surah-name"></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/></svg>
           <select id="surah" aria-label="Sure wählen"></select>
-        </div>
-        <div class="from">
-          <span id="verse-label">Ab Vers</span>
-          <div class="stepper" role="group" aria-labelledby="verse-label">
-            <button type="button" class="step" id="verse-minus" aria-label="Vers zurück">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" stroke="currentColor" stroke-width="2.4"/></svg>
-            </button>
-            <input id="verse" type="number" inputmode="numeric" min="1" value="1" aria-label="Startvers">
-            <button type="button" class="step" id="verse-plus" aria-label="Vers vor">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" stroke="currentColor" stroke-width="2.4"/></svg>
-            </button>
-          </div>
+        </label>
+        <div class="pager">
+          <button type="button" class="step" id="page-next" aria-label="Nächste Seite">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/></svg>
+          </button>
+          <label class="pick"><span id="page-name"></span><select id="page" aria-label="Seite wählen"></select></label>
+          <button type="button" class="step" id="page-back" aria-label="Vorige Seite">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/></svg>
+          </button>
         </div>
       </div>
     </header>
@@ -56,10 +48,7 @@
       </div>
     </section>
 
-    <section class="verses-card col" aria-label="Koran-Text">
-      <div id="verses" class="verses"></div>
-      <button type="button" class="btn plain" id="more" hidden>Weitere Verse zeigen</button>
-    </section>
+    <section class="page col" id="verses" aria-label="Mushaf-Seite" lang="ar" dir="rtl"></section>
 
     <section class="dock" id="dock" aria-live="polite"></section>
 
@@ -90,26 +79,27 @@
     </section>
 
     <footer class="foot">
-      <p>Koran-Text: <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil-Projekt</a> (Uthmani 1.1), Lizenz CC BY 3.0, unverändert angezeigt.</p>
+      <p>Koran-Text: <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil-Projekt</a> (Uthmani 1.1), Lizenz CC BY 3.0, unverändert angezeigt. Seiteneinteilung nach dem Madina-Mushaf, ebenfalls Tanzil; die Zeilen brechen hier anders um als im Buch.</p>
       <p>Erkennung: <a href="https://huggingface.co/mrmuminov/quran-fastconformer-ctc-ar" target="_blank" rel="noopener" lang="en">quran-fastconformer-ctc-ar</a> von mrmuminov, aufbauend auf <span lang="en">stt_ar_fastconformer_hybrid_large_pcd_v1.0</span> von NVIDIA, beide CC BY 4.0, unverändert; gerechnet mit ONNX Runtime (MIT).</p>
       <p>Aussprache: <a href="https://huggingface.co/obadx/muaalem-fastconformer-base-v1" target="_blank" rel="noopener" lang="en">Muaalem FastConformer</a> von obadx (Quran Muaalem License 1.1), <a href="https://github.com/yazinsai/tilawa" target="_blank" rel="noopener" lang="en">Tilawa v6</a> von yazinsai (MIT) und <a href="https://huggingface.co/Hisnlabs/tajweed-v2" target="_blank" rel="noopener" lang="en">HisnLabs Tajweed v2</a> (Apache-2.0), gelernt von <a href="https://huggingface.co/obadx/muaalem-model-v3_2" target="_blank" rel="noopener" lang="en">Muaalem</a> von obadx (<a href="https://huggingface.co/KoranApp/koran-app-models/blob/main/LICENSE-muaalem-QML-1.1.txt" target="_blank" rel="noopener" lang="en">Quran Muaalem License 1.1</a>); alle drei für diese Seite umgewandelt. Lautschrift: <span lang="en">quran-transcript</span> von obadx (MIT).</p>
       <p>Wort-Aussprache („Richtig“): <a href="https://quran.foundation" target="_blank" rel="noopener">Quran Foundation</a> (quran.com). Sie wird erst beim Antippen von deren Servern geladen. Die sehen dabei deine IP-Adresse und welches Wort du hörst, nie deine Aufnahme.</p>
-      <p>Vers vorhören: <a href="https://mp3quran.net" target="_blank" rel="noopener">MP3Quran.net</a>, Abdul Basit von der <a href="https://quran.foundation" target="_blank" rel="noopener">Quran Foundation</a>. Ton und Wortzeiten werden erst beim Antippen von deren Servern geladen. Die sehen dabei deine IP-Adresse und was du hörst, nicht deine Aufnahme. Die Wortzeiten bleiben höchstens 30 Tage auf deinem Gerät. Die Wortmarkierung entsteht automatisch und kann danebenliegen.</p>
-      <p>Schriften: Amiri Quran, Amiri, Albert Sans (SIL OFL).</p>
+      <p>Vers anhören: <a href="https://mp3quran.net" target="_blank" rel="noopener">MP3Quran.net</a>, Abdul Basit von der <a href="https://quran.foundation" target="_blank" rel="noopener">Quran Foundation</a>. Ton und Wortzeiten werden erst beim Antippen von deren Servern geladen. Die sehen dabei deine IP-Adresse und was du hörst, nicht deine Aufnahme. Die Wortzeiten bleiben höchstens 30 Tage auf deinem Gerät. Die Wortmarkierung entsteht automatisch und kann danebenliegen.</p>
+      <p>Schriften: Amiri Quran, Amiri, Albert Sans (SIL OFL). Ohr-Symbol: Material Icons von Google (Apache 2.0).</p>
       <p class="build" id="build"></p>
     </footer>
     </div>
   </main>
 
   <template id="tpl-idle">
-    <div class="rec-row">
-      <div class="rec-text">
-        <p class="rec-label">Aufnahme starten</p>
-        <p class="hint" data-hint></p>
-      </div>
+    <p class="status" data-hint aria-live="polite"></p>
+    <div class="pair">
+      <div class="half" data-listen></div>
+      <div class="half">
       <button type="button" class="rec" data-action="start" aria-label="Aufnahme starten">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11.5" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
+      <b class="half-label">Aufnehmen</b>
+      </div>
     </div>
   </template>
 

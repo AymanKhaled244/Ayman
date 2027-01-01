@@ -13,7 +13,7 @@
 - ✅ Neue Gestaltung „Papier und Grün“ (31.12., App und Testseite, hell und dunkel), von Ayman aus drei Varianten gewählt: Beige, tiefes Grün, unter jedem Wort ein farbiger Punkt. App-Symbol (grünes ب mit rotem Punkt) und Startbild passend. Regeln in `DESIGN.md`
 - ✅ **Vorhören** (01.01.): 33 Rezitationen von 32 Rezitatoren, darunter 9 große Ägypter und Yasser Ad-Dosari. Beim Üben „Vers vorhören“, beim Lesen die ganze Sure, das laufende Wort ist markiert; auch auf der Testseite. Vers wiederholen, Tempo 0,75 bis 1,25×, Wort antippen → Aussprache
   - Quelle: MP3Quran.net, Abdul Basit und einzelne Wörter von der Quran Foundation. Austauschbar mit einer Zeile (`src/audio/sources.ts`), Auswahl und Prüfung: `docs/audio-sources.md`
-  - ⚠️ MP3Quran nennt keine Lizenz für die Aufnahmen: vor der Veröffentlichung dort nachfragen
+  - ✅ MP3Quran erlaubt die Nutzung ausdrücklich allen Besuchern und Entwicklern (Wortlaut in `docs/audio-sources.md`)
 - ✅ Sprachmodell nicht im iCloud-Backup (Apple-Regel 2.23)
 - ✅ Neue Erkennung in App und Testseite: bei Laien-Stimmen 1 % statt 12 % der richtigen Wörter zu Unrecht rot, 104 von 113 absichtlichen Fehlern erkannt – Details `tools/model/acoustic-test/README.md`
 - ✅ Testseite öffentlich, ohne Anmeldung: https://koranapp-koran-test.static.hf.space (am iPhone und auf Android-Handys von ersten Testern benutzt) Stand 30.12. abends: Commit 4e89fdd mit vier Modellen (352 MB), Wörter färben sich schon beim Rezitieren (am iPhone ungetestet), Ton sauber umgewandelt, Aufnahme-Anfang im Zweifel zweimal gehört
