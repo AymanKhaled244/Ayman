@@ -14,6 +14,7 @@ A=sys.argv[1]; out=sys.argv[2]; T=json.loads((data / 'mushaf.json').read_text())
 sh=lambda c:subprocess.run([A,'shell',c],capture_output=True,text=True,timeout=60).stdout
 for link in sys.argv[3:]:
     s,v=map(int,link.split(':')); page=max(i+1 for i,p in enumerate(P) if tuple(p)<=(s,v)); want=sum(c for _,c,_ in T['lines'][page-1])
+    sh('am force-stop com.aymankhaled.koranapp')
     sh(f"am start -a android.intent.action.VIEW -d 'koranapp://surah/{s}?verse={v}' com.aymankhaled.koranapp"); ok=False
     for _ in range(7):
         time.sleep(7); sh('uiautomator dump /sdcard/u.xml'); x=sh('cat /sdcard/u.xml')
