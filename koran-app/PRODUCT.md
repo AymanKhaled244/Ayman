@@ -41,7 +41,7 @@ Die Erkennung läuft komplett auf dem Gerät, kostenlos und ohne Konto. Aufnahme
 
 ## Evidence on Hand
 
-- Echte Inhalte: Koran-Text, Suren-Namen arabisch und deutsch, sieben Rezitationen über quran.com.
+- Echte Inhalte: Koran-Text, Suren-Namen arabisch und deutsch, 33 Rezitationen über MP3Quran.net und quran.com.
 - Messwerte nur aus `tools/model/learner-test/README.md` und `tools/model/ears/README.md`. Keine Bewertungen, Nutzerzahlen oder Zitate vorhanden, keine erfinden.
 
 ## Product Principles

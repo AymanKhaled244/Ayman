@@ -3,23 +3,19 @@
  */
 import { getRefWords } from '@/quran';
 
-import type { Reciter } from './reciters';
 import type { ChapterTiming } from './segments';
-import { chapterAudioUrl } from './urls';
-
-/** Hosts, von denen ganze Suren gestreamt werden dürfen (siehe docs/audio-sources.md). */
-const AUDIO_HOSTS = ['download.quranicaudio.com'];
+import type { RecitationSource } from './sources';
 
 /**
  * Welche Audiodatei spielen? Die Zeitmarken gehören zu einer bestimmten Datei; liefert die API
  * eine andere (aber vertrauenswürdige) Adresse als unsere, nehmen wir ihre – sonst unsere.
  */
-export function pickAudioUrl(reciter: Reciter, surah: number, timing: ChapterTiming | null): string {
-  const ours = chapterAudioUrl(reciter, surah);
+export function pickAudioUrl(source: RecitationSource, surah: number, timing: ChapterTiming | null): string {
+  const ours = source.audioUrl(surah);
   const theirs = timing?.audioUrl;
   if (!theirs || theirs === ours) return ours;
   const m = /^https:\/\/([^/]+)\//.exec(theirs);
-  return m && AUDIO_HOSTS.includes(m[1]) ? theirs : ours;
+  return m && source.audioHosts.includes(m[1]) ? theirs : ours;
 }
 
 /** Anzahl unserer Wörter je Vers einer Sure: Index 0 = Vers 1. */

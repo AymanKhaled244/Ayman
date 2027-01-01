@@ -1,35 +1,57 @@
 # Audio-Quellen: Rezitationen, Wort-Aussprache, Zeitmarken
 
-Stand: 22.12.2026. Geprüft aus dem Entwicklungs-Container (Zugriff über Proxy).
+Stand: 01.01.2027. Geprüft aus dem Entwicklungs-Container (Zugriff über Proxy).
 
 ## Kurz
 
-| Was | Quelle | Adresse | Schlüssel nötig? |
-|---|---|---|---|
-| Ganze Suren (7 Rezitationen) | QuranicAudio (Quran Foundation) | `https://download.quranicaudio.com/qdc/<scheich>/<stil>/<sure>.mp3` | nein |
-| Aussprache einzelner Wörter | quran.com (Quran Foundation) | `https://audio.qurancdn.com/wbw/SSS_VVV_NNN.mp3` | nein |
-| Zeitmarken je Vers und Wort | quran.com, alte API | `https://api.qurancdn.com/api/qdc/audio/reciters/<id>/audio_files?chapter=<n>&segments=true` | nein (noch) |
+| Was | Quelle | Schlüssel nötig? |
+|---|---|---|
+| Ganze Suren und Wortzeiten (32 von 33 Rezitationen) | **MP3Quran.net**, API v4 (<https://docs.mp3quran.net>) | nein |
+| Abdul Basit, Ausweich-Quelle für 8 weitere | Quran Foundation (QuranicAudio, quran.com) | nein (noch) |
+| Aussprache einzelner Wörter | quran.com: `https://audio.qurancdn.com/wbw/SSS_VVV_NNN.mp3` | nein |
 
-Die App **streamt** alles direkt von diesen Servern. Es wird **kein Audio ins Repo gelegt** und nichts
-auf eigenen Servern bereitgestellt. Zeitmarken werden auf dem Gerät höchstens **7 Tage** zwischengespeichert.
+Die App **streamt** alles direkt von diesen Servern. Es wird **kein Audio und keine Zeitdaten ins Repo gelegt** und nichts auf eigenen Servern bereitgestellt.
 
-## Rezitatoren in der App
+## Quelle wechseln
 
-Alle mit Wort-Zeitmarken für jede Sure, alle 114 Dateien auf dem CDN vorhanden (geprüft):
+Alles steht in `src/audio/sources.ts`. Jede Quelle ist ein Baustein mit derselben Form (`RecitationSource`): Adresse der Tondatei, Adresse der
+Wortzeiten, Lesen der Antwort, Wortzählung, Regeln für den Zwischenspeicher. Player, Markierung und Testseite kennen nur diese Form.
 
-| App-ID | Scheich | Stil | quran.com-ID |
-|---|---|---|---|
-| `alafasy` (Standard) | Mishary Rashid Alafasy | Murattal | 7 |
-| `husary` | Mahmoud Khalil Al-Husary | Murattal | 6 |
-| `husary-muallim` | Mahmoud Khalil Al-Husary | Muallim (Lehr-Rezitation, sehr langsam) | 12 |
-| `minshawi` | Mohamed Siddiq Al-Minshawi | Murattal | 9 |
-| `abdulbasit` | Abdul Basit Abdus-Samad | Murattal | 2 |
-| `abdulbasit-mujawwad` | Abdul Basit Abdus-Samad | Mujawwad | 1 |
-| `sudais` | Abdur-Rahman As-Sudais | Murattal | 3 |
+- **Quran.com bevorzugen:** in `SOURCE_ORDER` die beiden Einträge tauschen. Wer dort fehlt, kommt weiter von mp3quran.
+- **Neue Quelle:** einen Baustein ergänzen und bei den Rezitatoren (`reciters.ts`, `refs`) eintragen, wo sie zu finden sind.
 
-**Nicht aufgenommen:** Sa'ud Ash-Shuraim (ID 10) – die API nennt Dateien, aber 99 von 114 Suren
-liefern 404. Weitere mit Zeitmarken wären möglich: Abu Bakr Ash-Shatri (4), Hani Ar-Rifai (5),
-Yasser Ad-Dussary (97), Khalifa At-Tunaiji (161).
+## MP3Quran.net (geprüft 01.01.2027)
+
+- Basis `https://api.mp3quran.net/v4`, kostenlos, nur lesen, 600 Abrufe je Minute und IP. Der Code einer Rezitation (`mahmoud-husary/r1`) ist dauerhaft.
+- Wortzeiten: `/recitations/{code}/surahs/{n}/word-timings` → `[Vers, Wort, Start ms, Ende ms, Vorkommen]`. Wiederholte Wörter kommen mehrfach vor.
+  Einträge aus `estimated` sind geraten, die App markiert sie nicht.
+- Ton: `https://cdn.mp3quran.net/audio/{code}/{001…114}.mp3`, Springen möglich (Range).
+- **Pflicht laut Doku:** neben den Zeiten darauf hinweisen, dass sie automatisch entstehen und falsch sein können → `TIMING_NOTE` in `credits.ts`, sichtbar beim Abspielen.
+- **Zwischenspeicher:** 1 Tag ohne Nachfrage, bis 7 Tage sofort benutzen und im Hintergrund mit ETag nachfragen, ohne Internet höchstens 30 Tage.
+  Höchstens 40 Suren bleiben auf dem Handy. Quran Foundation weiterhin höchstens 7 Tage.
+- **Offenes Risiko:** Die Doku nennt keine Lizenz und keine Nutzungsbedingungen, auch nicht für die Aufnahmen selbst. Vor der Veröffentlichung dort nachfragen.
+- Wortzählung: am ganzen Text verglichen, nur 15:7 weicht ab („law mā“ ist dort ein Wort) → `MP3QURAN_WORDS` in `wordMap.ts`.
+
+### Auswahl der Rezitatoren
+
+239 Hafs-Rezitationen, 166 mit allen 114 Suren, 157 davon mit Wortzeiten für alle. Je Rezitator **eine** Aufnahme; einzige Ausnahme ist Husarys
+Lehr-Rezitation. Geprüft für jeden in der Liste: alle 114 Dateien da und gleich groß wie die Datei, zu der die Zeiten gehören, höchstens 13 von 77.432
+Wörtern ohne Zeit, und die Zeiten mit unserer eigenen Erkennung nachgemessen:
+
+- Suren 93 und 112, 55 Wörter je Rezitator: überall innerhalb von 75 ms.
+- Letzter Vers von 2, 18 und 36 (dort wäre ein Versatz am größten): 2.257 von 2.260 Wörtern innerhalb von 150 ms.
+
+| Nicht dabei | Grund |
+|---|---|
+| Ahmad Al-Masarawi | 7:206 um 0,8 s verschoben, die Datei ist eine andere |
+| Abdul Basit bei mp3quran | nur 32 kbit/s, deshalb von quran.com (192 kbit/s) |
+| Muhammad Jibreel, Sayed Ramadan, Raad Al-Kurdi, Abdullah Buaijan, Khalid Al-Qahtani | 61 bis 99 Wörter oder ganze Verse ohne Zeit |
+| Abdulmohsen Al-Qasim | Dateigrößen passen nicht zu den Zeiten |
+| Saber Abdul-Hakam, Khalifa At-Tunaiji, Ibrahim Al-Akhdar u. a. | schwächerer Ton (48 bis 96 kbit/s), weniger bekannt |
+| Idris Abkar, Muhammad Al-Luhaidan | nicht alle 114 Suren |
+
+Ahmad Al-Ajmi, Sure 24: am Ende um 1,2 s verschoben, dort markiert die App nur den Vers (`versesOnly`). Yasser Ad-Dosari hat bei mp3quran nur eine
+Rezitation, keine Beta; bei quran.com liegt dieselbe Aufnahme. Maher Al-Muaiqly und Ali Al-Hudhaify gibt es dort nur mit 64 kbit/s (gesprochen gut verständlich).
 
 ## Nutzungsbedingungen (Quran Foundation, „Developer Terms“, Stand 28.12.2026)
 
@@ -59,12 +81,12 @@ Quelle: <https://api-docs.quran.foundation/legal/developer-terms/>
   Doku sagt ausdrücklich: Zugangsdaten gehören auf einen **eigenen Server**, nicht in eine
   Mobil-App. Ein Schlüssel im (öffentlichen) Repo kommt nicht in Frage.
 - **Was passiert, wenn die alte API abgeschaltet wird?** Die App baut die Audio-Adressen selbst
-  (fest in `src/audio/reciters.ts`) – Rezitationen und Wort-Aussprache laufen also weiter. Nur
+  (Muster in `src/audio/sources.ts`) – Rezitationen und Wort-Aussprache laufen also weiter. Nur
   das **Mitlesen** (Wort-Hervorhebung) und das Springen zu einem Vers fallen weg; die App zeigt
   dann „Mitlesen ist für diese Sure gerade nicht verfügbar. Die Rezitation läuft trotzdem.“
 - **Später, falls nötig:** kleiner eigener Proxy (z. B. Cloudflare Worker) mit Developer-Console-
   Zugang, der die Zeitmarken-Anfrage weiterreicht. In der App ändert sich dann nur
-  `TIMING_API_BASE` in `src/audio/urls.ts`.
+  die Adresse im Baustein `quranCom` in `src/audio/sources.ts`.
 - Ob die Audio-CDNs (`download.quranicaudio.com`, `audio.qurancdn.com`) von der Umstellung
   betroffen sind, sagt die Migrationsseite nicht. Sie brauchen heute keinen Schlüssel.
 

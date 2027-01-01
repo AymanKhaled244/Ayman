@@ -50,7 +50,7 @@ Dieser Koranlehrer ist ein Modell künstlicher Intelligenz, das Fehler machen ka
 GUT ZU WISSEN
 Zum Rezitieren lädt die App einmal etwa 352 MB, am besten im WLAN. Danach geht das Üben ohne Internet. Rezitationen und Wort-Aussprache brauchen Internet.
 
-Koran-Text: Tanzil-Projekt. Rezitationen: Quran Foundation (quran.com) und die in der App genannten Rezitatoren. Diese App ist unabhängig und kein offizielles Angebot der Quran Foundation.
+Koran-Text: Tanzil-Projekt. Rezitationen: MP3Quran.net, Quran Foundation (quran.com) und die in der App genannten Rezitatoren. Diese App ist unabhängig und kein offizielles Angebot der Quran Foundation.
 
 (2163 Zeichen, gezählt mit dem Platzhalter [NAME])
 
@@ -64,7 +64,7 @@ Grundlage: [Hilfe von Google](https://support.google.com/googleplay/android-deve
 
 | Frage | Antwort | Warum |
 |---|---|---|
-| Erhebt oder teilt die App Nutzerdaten? | **Ja** (vorsichtiger Weg) | Beim Abspielen geht die gewählte Sure oder das Wort an die Quran Foundation. quran.com nennt in seiner [Erklärung](https://quran.com/privacy) Protokolle mit IP-Adressen |
+| Erhebt oder teilt die App Nutzerdaten? | **Ja** (vorsichtiger Weg) | Beim Abspielen geht die gewählte Sure oder das Wort an MP3Quran.net oder die Quran Foundation. quran.com nennt in seiner [Erklärung](https://quran.com/privacy) Protokolle mit IP-Adressen |
 | Welche Art? | App-Aktivitäten → Andere Aktionen | Welche Sure oder welches Wort abgespielt wird. Passt am ehesten |
 | Sprach- oder Tonaufnahmen? | **Nein** | Die Aufnahme verlässt das Handy nicht |
 | Standort, Name, E-Mail, Geräte-Kennung, Absturzdaten? | Nein | Die App fragt nichts davon ab und schickt nichts davon |

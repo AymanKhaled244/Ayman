@@ -14,6 +14,12 @@ export { hear, MIN_AUDIO_MS, recognizeRecitation, TOO_QUIET_RMS } from '@/recita
 export { emptyMessage, headline, nextStartVerse, RESULT_CAVEAT, summarizeResult, unheardText } from '@/state/recitationSession';
 export { savedMistakes } from '@/recordings/logic';
 export { wordAudioUrl } from '@/audio/urls';
+export { TIMING_NOTE } from '@/audio/credits';
+export { getReciter, knownReciterId, reciterLabel, RECITER_GROUPS, RECITERS } from '@/audio/reciters';
+export { verseWordCounts } from '@/audio/playback';
+export { buildTimeline, highlightAt, verseWindow } from '@/audio/segments';
+export { sourceFor } from '@/audio/sources';
+export { loadChapterTiming, pruneTimingCache } from '@/audio/timingCache';
 export { verseMarker } from '@/state/format';
 export { alignAcoustic, concatFrames, DEFAULT_ACOUSTIC_COSTS, foldPosteriors, pickVerseWindowByLetters } from '@/recitation/acoustic/alignAcoustic';
 export { melFeatures } from '@/recitation/acoustic/features';

@@ -11,11 +11,12 @@ import {
 import { formatRate, isWordInRange, nextRate, pickAudioUrl, repeatSeekTarget, verseWordCounts } from '../playback';
 import { getReciter } from '../reciters';
 import type { ChapterTiming } from '../segments';
+import { sourceFor } from '../sources';
 
-const alafasy = getReciter('alafasy');
+const alafasy = sourceFor(getReciter('alafasy'), ['quranCom']);
 
 function timingWith(audioUrl: string | null): ChapterTiming {
-  return { surah: 1, qdcId: 7, audioUrl, verses: [] };
+  return { surah: 1, recitation: 'quranCom:7', audioUrl, verses: [] };
 }
 
 describe('pickAudioUrl', () => {

@@ -5,7 +5,7 @@ import { Icon } from '@/components/Icon';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { Section } from '@/components/Section';
 import { TeacherNotice } from '@/components/TeacherNotice';
-import { AUDIO_ATTRIBUTION, reciterCredits } from '@/audio';
+import { AUDIO_ATTRIBUTION, TIMING_NOTE, reciterCredits } from '@/audio';
 import { TANZIL_ATTRIBUTION } from '@/quran';
 import { EAR_MODELS, MODEL } from '@/speech';
 import { useTheme } from '@/theme';
@@ -55,7 +55,7 @@ export default function AboutScreen() {
           <Point icon="privacy" text="Deine Stimme verlässt dein Handy nie. Deine Aufnahmen werden direkt auf dem Gerät ausgewertet. Behalten werden sie nur dort, und das kannst du in den Einstellungen abschalten." />
           <Point icon="book" text="Dein Lernfortschritt und deine Einstellungen bleiben auf diesem Gerät. Es gibt kein Konto, kein Tracking und keine Analyse." />
           <Point icon="download" text="Die Spracherkennung wird einmalig aus dem Internet geladen (Hugging Face). Der Server sieht dabei deine IP-Adresse und übliche Angaben zu deinem Gerät, aber keine Aufnahmen." />
-          <Point icon="ear" text="Wenn du zuhörst, kommen Rezitationen, Wort-Aussprache und Zeitmarken zum Mitlesen direkt von den Servern der Quran Foundation. Die Server sehen dabei deine IP-Adresse, übliche Angaben zu deinem Gerät und welche Sure, welchen Rezitator oder welches Wort du abspielst. Zeitmarken bleiben höchstens 7 Tage auf dem Gerät." />
+          <Point icon="ear" text="Wenn du zuhörst, kommen Rezitationen und Wortzeiten direkt von MP3Quran.net oder der Quran Foundation, einzelne Wörter immer von der Quran Foundation. Die Server sehen dabei deine IP-Adresse, übliche Angaben zu deinem Gerät und welche Sure, welchen Rezitator oder welches Wort du abspielst. Wortzeiten bleiben höchstens 30 Tage auf dem Gerät." />
         </View>
       </Section>
 
@@ -64,8 +64,11 @@ export default function AboutScreen() {
           <Source title="Koran-Text" text={`${TANZIL_ATTRIBUTION}\nDer Text wird unverändert angezeigt.`} links={[['tanzil.net öffnen', 'https://tanzil.net']]} />
           <Source
             title="Rezitationen und Wort-Aussprache"
-            text={`${AUDIO_ATTRIBUTION}\n${reciterCredits()}`}
-            links={[['quran.foundation öffnen', 'https://quran.foundation']]}
+            text={`${AUDIO_ATTRIBUTION}\n${reciterCredits()}\n${TIMING_NOTE}`}
+            links={[
+              ['mp3quran.net öffnen', 'https://mp3quran.net'],
+              ['quran.foundation öffnen', 'https://quran.foundation'],
+            ]}
           />
           <Source
             title="Schriften"

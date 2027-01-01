@@ -1,9 +1,10 @@
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { formatRate, reciterLabel, reciterShortLabel } from '@/audio';
+import { TIMING_NOTE, formatRate, reciterLabel, reciterShortLabel } from '@/audio';
 import type { RecitationPlayer } from '@/audio/useRecitationPlayer';
 import { useTheme } from '@/theme';
 
+import { Icon } from '../Icon';
 import { AudioIcon } from './AudioIcon';
 
 interface RecitationPlayerBarProps {
@@ -14,6 +15,8 @@ interface RecitationPlayerBarProps {
   startVerse?: number;
   /** Während einer Aufnahme ausgegraut */
   disabled?: boolean;
+  /** Rezitator wählen */
+  onChangeReciter: () => void;
   /** Leiser Hinweis unter der Leiste, solange nichts läuft (z. B. „Tippe auf ein Wort …“) */
   idleHint?: string;
   style?: StyleProp<ViewStyle>;
@@ -24,7 +27,7 @@ interface RecitationPlayerBarProps {
  * leise Pillen für „Vers wiederholen“, Tempo und Schließen. Ohne eigene Karte – sie sitzt
  * im unteren Blatt der Sure. Nur Theme-Farben und -Schriften, alles ≥ 44 pt antippbar.
  */
-export function RecitationPlayerBar({ player, verseCount, startVerse, disabled, idleHint, style }: RecitationPlayerBarProps) {
+export function RecitationPlayerBar({ player, verseCount, startVerse, disabled, onChangeReciter, idleHint, style }: RecitationPlayerBarProps) {
   const t = useTheme();
   const c = t.colors;
   const active = player.phase !== 'idle';
@@ -66,21 +69,26 @@ export function RecitationPlayerBar({ player, verseCount, startVerse, disabled, 
           )}
         </Pressable>
 
-        <View
-          style={styles.texts}
-          accessible
-          accessibilityRole="text"
-          accessibilityLabel={`${reciterLabel(player.reciter)}, ${status}`}>
-          <Text style={[t.type.headline, { color: c.ink }]} numberOfLines={1} maxFontSizeMultiplier={1.4}>
-            {active ? reciterShortLabel(player.reciter) : reciterLabel(player.reciter)}
-          </Text>
+        <Pressable
+          onPress={onChangeReciter}
+          disabled={disabled}
+          style={({ pressed }) => [styles.texts, { opacity: pressed ? 0.6 : 1 }]}
+          accessibilityRole="button"
+          accessibilityLabel={`${reciterLabel(player.reciter)}, ${status}`}
+          accessibilityHint="Anderen Rezitator wählen">
+          <View style={styles.name}>
+            <Text style={[t.type.headline, styles.nameText, { color: c.ink }]} numberOfLines={1} maxFontSizeMultiplier={1.4}>
+              {active ? reciterShortLabel(player.reciter) : reciterLabel(player.reciter)}
+            </Text>
+            <Icon name="chevronRight" size={16} color={c.inkMuted} />
+          </View>
           <Text
             style={[t.type.subhead, { color: playing ? c.accent : c.inkMuted, fontFamily: playing ? t.fonts.bold : t.fonts.regular }]}
             numberOfLines={1}
             maxFontSizeMultiplier={1.4}>
             {status}
           </Text>
-        </View>
+        </Pressable>
 
         {active ? (
           <>
@@ -143,7 +151,13 @@ export function RecitationPlayerBar({ player, verseCount, startVerse, disabled, 
             {message}
           </Text>
         </Pressable>
-      ) : !active && idleHint ? (
+      ) : active ? (
+        player.followAlong ? (
+          <Text style={[t.type.footnote, { color: c.inkMuted, marginTop: t.space.xs }]} maxFontSizeMultiplier={1.4}>
+            {TIMING_NOTE}
+          </Text>
+        ) : null
+      ) : idleHint ? (
         <Text style={[t.type.footnote, { color: c.inkMuted, marginTop: t.space.xs }]} maxFontSizeMultiplier={1.4}>
           {idleHint}
         </Text>
@@ -210,6 +224,14 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 48,
     justifyContent: 'center',
+  },
+  name: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  nameText: {
+    flexShrink: 1,
   },
   smallButton: {
     minWidth: 48,

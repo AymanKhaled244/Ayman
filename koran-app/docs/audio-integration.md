@@ -18,7 +18,8 @@ Die Logik liegt in `src/audio/**`, die Bausteine in `src/components/audio/**`. U
 | `useRecitationPlayer({ surah, reciterId })` | `src/audio/useRecitationPlayer.ts` | ganze Sure, Mitlesen, Vers wiederholen, Tempo |
 | `setRecordingActive(bool)` | `src/audio/audioFocus.ts` (auch `@/audio`) | während der Aufnahme nichts abspielen |
 | `<RecitationPlayerBar>` | `src/components/audio/RecitationPlayerBar.tsx` | ruhige Abspiel-Leiste |
-| `<ReciterPicker>` | `src/components/audio/ReciterPicker.tsx` | Scheich-Auswahl (Einstellungen) |
+| `sourceFor(reciter)` | `src/audio/sources.ts` | Quelle für Ton und Wortzeiten, austauschbar |
+| `<ReciterList>` | `src/components/audio/ReciterList.tsx` | Rezitator-Auswahl (Seite `src/app/reciters.tsx`) |
 | `<AudioNotice>` | `src/components/audio/AudioNotice.tsx` | kurzer Hinweis (z. B. kein Internet) |
 | `AUDIO_ATTRIBUTION`, `reciterCredits()`, `AUDIO_PRIVACY_NOTE` | `src/audio/credits.ts` | Pflicht-Hinweise |
 | `isWordInRange(range, i)` | `@/audio` | Hervorhebung in VerseText |
@@ -174,15 +175,14 @@ import { AUDIO_ATTRIBUTION, AUDIO_PRIVACY_NOTE, reciterCredits } from '@/audio';
 `LICENSES.md` – neuer Abschnitt (Vorschlag):
 
 > ## Rezitationen und Wort-Aussprache
-> - Audio: Quran Foundation (QuranicAudio, quran.com), gestreamt, nicht kopiert – <https://quran.foundation>
-> - Rezitatoren: Mishary Rashid Alafasy, Mahmoud Khalil Al-Husary, Mohamed Siddiq Al-Minshawi,
->   Abdul Basit Abdus-Samad, Abdur-Rahman As-Sudais
-> - Zeitmarken: quran.com; auf dem Gerät höchstens 7 Tage gespeichert
+> - Audio und Wortzeiten: MP3Quran.net und Quran Foundation (QuranicAudio, quran.com), gestreamt, nicht kopiert
+> - Rezitatoren: Liste aus `reciterCredits()`
+> - Wortzeiten: auf dem Gerät höchstens 30 Tage (Quran Foundation 7 Tage) gespeichert
 > - Bedingungen: <https://api-docs.quran.foundation/legal/developer-terms/> – Details: `docs/audio-sources.md`
 
 ## 5. App-Start (`src/app/_layout.tsx`)
 
-Einmal abgelaufene Zeitmarken löschen (7-Tage-Regel):
+Einmal abgelaufene Wortzeiten löschen (Regeln je Quelle in `sources.ts`):
 
 ```tsx
 import { defaultTimingDeps, pruneTimingCache } from '@/audio';

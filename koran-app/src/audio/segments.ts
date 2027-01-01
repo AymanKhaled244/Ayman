@@ -2,14 +2,16 @@
  * Zeitmarken einer Rezitation: einlesen, prüfen und schnell nachschlagen, welches Wort
  * gerade erklingt. Rein, ohne React/Native – mit Jest testbar.
  *
- * Quelle (quran.com):
+ * mp3quran (v4):
+ *   { data: { surah, words: [[ayah, position, startMs, endMs, occurrence], …], estimated: [Index, …] } }
+ * quran.com:
  *   qdc: { audio_files: [{ audio_url, duration, verse_timings: [{ verse_key, timestamp_from,
  *          timestamp_to, segments: [[position, startMs, endMs], …] }] }] }
  *   v4:  { audio_file: { audio_url, timestamps: [ …gleiches Format… ] } }
  * Segmente enthalten teils Müll ([1], [2] ohne Zeiten) und Wiederholungen (der Scheich
  * wiederholt Wörter → Positionen springen zurück). Beides wird hier abgefangen.
  */
-import { sourceToOurRange, sourceWordCount, type WordRange } from './wordMap';
+import { QURAN_COM_WORDS, sourceToOurRange, sourceWordCount, type WordMap, type WordRange } from './wordMap';
 
 export interface WordSegment {
   /** Quell-Position im Vers, 1-basiert */
@@ -28,8 +30,8 @@ export interface VerseTiming {
 
 export interface ChapterTiming {
   surah: number;
-  /** Rezitations-ID bei quran.com */
-  qdcId: number;
+  /** `RecitationSource.key` */
+  recitation: string;
   /** Audio-Datei, zu der die Zeitmarken gehören */
   audioUrl: string | null;
   /** Nach Vers sortiert */
@@ -57,10 +59,10 @@ function parseSegments(raw: unknown): WordSegment[] {
 }
 
 /**
- * Liest die Antwort der Zeitmarken-API. Wirft einen Fehler, wenn die Daten unbrauchbar sind
+ * Liest die Antwort von quran.com. Wirft einen Fehler, wenn die Daten unbrauchbar sind
  * (falsche Sure, keine Verse).
  */
-export function parseChapterTiming(json: unknown, surah: number, qdcId: number): ChapterTiming {
+export function parseQuranComTiming(json: unknown, surah: number, recitation: string): ChapterTiming {
   const root = (json ?? {}) as Record<string, unknown>;
   let file: Record<string, unknown> | undefined;
   if (Array.isArray(root.audio_files)) file = root.audio_files[0] as Record<string, unknown> | undefined;
@@ -84,7 +86,41 @@ export function parseChapterTiming(json: unknown, surah: number, qdcId: number):
   if (verses.length === 0) throw new Error('Zeitmarken: keine gültigen Verse');
   verses.sort((a, b) => a.verse - b.verse);
   const audioUrl = typeof file.audio_url === 'string' ? file.audio_url : null;
-  return { surah, qdcId, audioUrl, verses };
+  return { surah, recitation, audioUrl, verses };
+}
+
+/**
+ * Liest die Wortzeiten von mp3quran. Wiederholte Wörter kommen mehrfach vor und bleiben. Nur geschätzte Zeiten fallen weg:
+ * lieber kein Wort markieren als ein falsches.
+ */
+export function parseMp3quranTiming(json: unknown, surah: number, recitation: string): ChapterTiming {
+  const data = (json as { data?: { surah?: unknown; words?: unknown; estimated?: unknown } } | null)?.data;
+  if (!data || !Array.isArray(data.words)) throw new Error('Wortzeiten: keine Wörter in der Antwort');
+  if (data.surah !== surah) throw new Error(`Wortzeiten: falsche Sure (${String(data.surah)} statt ${surah})`);
+  const guessed = new Set(Array.isArray(data.estimated) ? data.estimated : []);
+  const byVerse = new Map<number, unknown[]>();
+  data.words.forEach((entry, i) => {
+    if (!Array.isArray(entry) || guessed.has(i)) return;
+    const [verse, position, startMs, endMs] = entry as unknown[];
+    if (num(verse) === null || !Number.isInteger(verse) || (verse as number) < 1) return;
+    const list = byVerse.get(verse as number) ?? [];
+    byVerse.set(verse as number, list);
+    list.push([position, startMs, endMs]);
+  });
+  const verses: VerseTiming[] = [];
+  for (const [verse, raw] of byVerse) {
+    const segments = parseSegments(raw);
+    if (segments.length === 0) continue;
+    verses.push({ verse, fromMs: segments[0].startMs, toMs: segments.reduce((end, s) => Math.max(end, s.endMs), 0), segments });
+  }
+  if (verses.length === 0) throw new Error('Wortzeiten: keine gültigen Verse');
+  verses.sort((a, b) => a.verse - b.verse);
+  // Zwischen zwei Versen gehen Laute ineinander über: Der Vers endet, wo der nächste beginnt.
+  verses.forEach((v, i) => {
+    const next = verses[i + 1];
+    if (next && next.fromMs > v.fromMs && next.fromMs < v.toMs) v.toMs = next.fromMs;
+  });
+  return { surah, recitation, audioUrl: null, verses };
 }
 
 // ---------------------------------------------------------------------------
@@ -105,6 +141,14 @@ export interface Timeline {
   verses: VerseTiming[];
   /** Verse, in denen Wort-Hervorhebung unsicher ist → nur Vers hervorheben. */
   verseOnly: ReadonlySet<number>;
+  words: WordMap;
+}
+
+export interface TimelineOptions {
+  /** Wortzählung der Quelle */
+  words?: WordMap;
+  /** In dieser Sure nie einzelne Wörter markieren */
+  versesOnly?: boolean;
 }
 
 /**
@@ -112,19 +156,23 @@ export interface Timeline {
  * (aus `getRefWords`). Ein Vers wird „nur Vers“, wenn eine Segment-Position größer ist als die
  * Wortzahl der Quelle laut Ausnahmeliste, oder wenn er gar keine Segmente hat.
  */
-export function buildTimeline(timing: ChapterTiming, wordCounts: (verse: number) => number): Timeline {
+export function buildTimeline(
+  timing: ChapterTiming,
+  wordCounts: (verse: number) => number,
+  { words = QURAN_COM_WORDS, versesOnly = false }: TimelineOptions = {},
+): Timeline {
   const entries: TimelineEntry[] = [];
   const verseOnly = new Set<number>();
   for (const v of timing.verses) {
     const ours = wordCounts(v.verse);
-    const expected = sourceWordCount(timing.surah, v.verse, ours);
-    if (v.segments.length === 0 || ours <= 0 || v.segments.some((s) => s.position > expected)) {
+    const expected = sourceWordCount(timing.surah, v.verse, ours, words);
+    if (versesOnly || v.segments.length === 0 || ours <= 0 || v.segments.some((s) => s.position > expected)) {
       verseOnly.add(v.verse);
     }
     for (const s of v.segments) entries.push({ startMs: s.startMs, endMs: s.endMs, verse: v.verse, position: s.position });
   }
   entries.sort((a, b) => a.startMs - b.startMs);
-  return { surah: timing.surah, entries, verses: timing.verses, verseOnly };
+  return { surah: timing.surah, entries, verses: timing.verses, verseOnly, words };
 }
 
 /** Index des letzten Elements mit `start(el) <= t`, sonst -1 (binäre Suche). */
@@ -196,7 +244,7 @@ export function highlightAt(timeline: Timeline, positionMs: number, wordCounts: 
   // Das erste Wort eines Verses beginnt manchmal ein paar ms vor dem Vers selbst.
   if (entry && entry.verse > verse && positionMs >= entry.startMs) verse = entry.verse;
   if (!entry || entry.verse !== verse || timeline.verseOnly.has(verse)) return { verse, words: null };
-  const words = sourceToOurRange(timeline.surah, verse, entry.position, wordCounts(verse));
+  const words = sourceToOurRange(timeline.surah, verse, entry.position, wordCounts(verse), timeline.words);
   return { verse, words };
 }
 
@@ -230,9 +278,10 @@ export function wordSegmentFor(timing: Pick<ChapterTiming, 'verses'>, verse: num
 
 /** Kompakte Form zum Speichern (spart ~60 % gegenüber dem Roh-JSON). */
 export interface StoredTiming {
-  v: 1;
+  v: 2;
   s: number;
-  q: number;
+  /** `RecitationSource.key` */
+  q: string;
   u: string | null;
   /** [vers, von, bis, [pos, start, ende, pos, start, ende, …]] */
   d: [number, number, number, number[]][];
@@ -240,9 +289,9 @@ export interface StoredTiming {
 
 export function compactTiming(t: ChapterTiming): StoredTiming {
   return {
-    v: 1,
+    v: 2,
     s: t.surah,
-    q: t.qdcId,
+    q: t.recitation,
     u: t.audioUrl,
     d: t.verses.map((v) => [v.verse, v.fromMs, v.toMs, v.segments.flatMap((s) => [s.position, s.startMs, s.endMs])]),
   };
@@ -250,7 +299,7 @@ export function compactTiming(t: ChapterTiming): StoredTiming {
 
 export function expandTiming(raw: unknown): ChapterTiming | null {
   const o = raw as StoredTiming | null;
-  if (!o || o.v !== 1 || typeof o.s !== 'number' || typeof o.q !== 'number' || !Array.isArray(o.d)) return null;
+  if (!o || o.v !== 2 || typeof o.s !== 'number' || typeof o.q !== 'string' || !Array.isArray(o.d)) return null;
   const verses: VerseTiming[] = [];
   for (const row of o.d) {
     if (!Array.isArray(row) || row.length !== 4 || !Array.isArray(row[3])) return null;
@@ -259,5 +308,5 @@ export function expandTiming(raw: unknown): ChapterTiming | null {
     for (let i = 0; i + 2 < flat.length; i += 3) segments.push({ position: flat[i], startMs: flat[i + 1], endMs: flat[i + 2] });
     verses.push({ verse, fromMs, toMs, segments });
   }
-  return { surah: o.s, qdcId: o.q, audioUrl: typeof o.u === 'string' ? o.u : null, verses };
+  return { surah: o.s, recitation: o.q, audioUrl: typeof o.u === 'string' ? o.u : null, verses };
 }

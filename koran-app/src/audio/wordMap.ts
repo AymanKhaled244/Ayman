@@ -25,9 +25,15 @@ interface VerseException {
   approx?: boolean;
 }
 
-const EXCEPTIONS: Readonly<Record<string, VerseException>> = (
-  exceptionsData as { verses: Record<string, VerseException> }
-).verses;
+/** Verse, in denen eine Quelle anders zählt als unser Text, z. B. "8:6". */
+export type WordMap = Readonly<Record<string, VerseException>>;
+
+export const QURAN_COM_WORDS: WordMap = (exceptionsData as { verses: Record<string, VerseException> }).verses;
+
+/** mp3quran (API v4, am ganzen Text verglichen am 01.01.2027): nur 15:7, dort ist „law mā“ ein Wort. */
+export const MP3QURAN_WORDS: WordMap = {
+  '15:7': { ours: 8, source: 7, map: [[0, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 6], [7, 7]] },
+};
 
 function key(surah: number, verse: number): string {
   return `${surah}:${verse}`;
@@ -35,17 +41,17 @@ function key(surah: number, verse: number): string {
 
 /** Ausnahme-Eintrag eines Verses (für Tests/Werkzeuge). */
 export function verseException(surah: number, verse: number): VerseException | undefined {
-  return EXCEPTIONS[key(surah, verse)];
+  return QURAN_COM_WORDS[key(surah, verse)];
 }
 
 /** Alle Verse mit Ausnahmen, z. B. "8:6". */
 export function exceptionKeys(): string[] {
-  return Object.keys(EXCEPTIONS);
+  return Object.keys(QURAN_COM_WORDS);
 }
 
 /** Wie viele Wörter die Quelle in diesem Vers zählt (bei uns: `ourWordCount`). */
-export function sourceWordCount(surah: number, verse: number, ourWordCount: number): number {
-  return EXCEPTIONS[key(surah, verse)]?.source ?? ourWordCount;
+export function sourceWordCount(surah: number, verse: number, ourWordCount: number, words: WordMap = QURAN_COM_WORDS): number {
+  return words[key(surah, verse)]?.source ?? ourWordCount;
 }
 
 /**
@@ -60,9 +66,10 @@ export function sourceToOurRange(
   verse: number,
   position: number,
   ourWordCount: number,
+  words: WordMap = QURAN_COM_WORDS,
 ): WordRange | null {
   if (!Number.isInteger(position) || position < 1) return null;
-  const ex = EXCEPTIONS[key(surah, verse)];
+  const ex = words[key(surah, verse)];
   if (!ex) {
     return position <= ourWordCount ? [position - 1, position - 1] : null;
   }
@@ -83,7 +90,7 @@ export function ourToSourcePosition(
   ourWordCount: number,
 ): number | null {
   if (!Number.isInteger(wordIndex) || wordIndex < 0 || wordIndex >= ourWordCount) return null;
-  const ex = EXCEPTIONS[key(surah, verse)];
+  const ex = QURAN_COM_WORDS[key(surah, verse)];
   if (!ex) return wordIndex + 1;
   if (ex.approx || ex.ours !== ourWordCount) return null;
   if (!ex.map) return wordIndex + 1;

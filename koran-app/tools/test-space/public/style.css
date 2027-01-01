@@ -82,6 +82,7 @@ h1, h2, b, strong, dt { font-weight: 600; }
 
 /* Der Text behält seine Farbe. Die Rückmeldung steht als Punkt darunter: gefüllt, Raute, offene Raute, leerer Ring, Strich. */
 .w { display: inline-block; position: relative; }
+.w.now { background: var(--sage); border-radius: 4px; }
 .w::after { content: none; position: absolute; left: 50%; bottom: -7px; }
 .w.correct::after { content: ''; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: var(--correct); bottom: -5px; }
 .w.wrong { color: var(--wrong); }
@@ -98,6 +99,11 @@ h1, h2, b, strong, dt { font-weight: 600; }
   padding: 16px max(var(--side), calc((100% - 600px) / 2)) calc(env(safe-area-inset-bottom) + 16px);
 }
 .dock.waiting { position: static; }
+.preview { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 14px; }
+.reciter { position: relative; min-width: 0; min-height: 44px; display: flex; align-items: center; font-size: 15px; font-weight: 600; color: var(--green); }
+.reciter span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-bottom: 1.5px solid currentColor; }
+.reciter select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 17px; }
+.reciter:has(select:focus-visible) { outline: 3px solid var(--green); outline-offset: 2px; }
 .rec-row { display: flex; align-items: center; gap: 18px; }
 .rec-text { flex: 1; min-width: 0; }
 .rec-label { font-weight: 600; font-size: 21px; line-height: 26px; }
@@ -211,3 +217,5 @@ h1, h2, b, strong, dt { font-weight: 600; }
   .vtext { font-size: 34px; line-height: 92px; }
   .vnum { padding-top: 35px; }
 }
+.preview .listen { display: flex; align-items: center; gap: 6px; min-height: 48px; flex: none; font-size: 16px; }
+.preview .listen-icon svg { width: 26px; height: 26px; }

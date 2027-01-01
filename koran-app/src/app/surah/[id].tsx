@@ -11,6 +11,7 @@ import {
   verseNeedsScroll,
   longVerseScroll,
   verseOutOfView,
+  TIMING_NOTE,
 } from '@/audio';
 import { useOwnAudio } from '@/audio/useOwnAudio';
 import { useRecitationPlayer } from '@/audio/useRecitationPlayer';
@@ -316,6 +317,7 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
     if (mode === 'memorize') resetMemorize();
     // Lesen: Läuft schon eine Rezitation, springt sie zum angetippten Vers.
     if (mode === 'read' && recitationActive) seekToVerse(v);
+    if (mode === 'practice' && recitationActive) stopRecitation();
   }
   useLayoutEffect(() => {
     pressHandler.current = handleVersePress;
@@ -564,6 +566,9 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
   // Lesen: Mitlesen + Antippen. Üben: Antippen, wenn nicht aufgenommen wird.
   // Auswendig: kein Antippen (verdeckte Wörter würden die Lösung verraten, Antippen deckt dort Verse auf).
   const wordsTappable = !busy && mode !== 'memorize';
+  /** Üben: gewählten Vers vorhören, das Wort läuft mit */
+  const previewing = mode === 'practice' && (recitation.phase === 'playing' || recitation.phase === 'loading');
+  const showActiveWords = mode === 'read' || previewing;
 
   const renderItem = useCallback(
     ({ item: v }: { item: number }) => {
@@ -591,7 +596,7 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
             dots={mode !== 'read'}
             onPress={onVersePress}
             accessibilityHint={verseHint}
-            activeWords={mode === 'read' ? activeWordsFor(highlight, v) : null}
+            activeWords={showActiveWords ? activeWordsFor(highlight, v) : null}
             soundingWord={soundingWordFor(playingKey, v)}
             onWordPress={wordsTappable ? onWordPress : undefined}
           />
@@ -605,6 +610,7 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
       onWordPress,
       playingKey,
       recitationActive,
+      showActiveWords,
       wordsTappable,
       isLearned,
       mode,
@@ -650,6 +656,8 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
     );
   }, [mode, router, surah, t.colors.surface, t.space.lg, t.space.xl]);
 
+  const previewMessage = mode === 'practice' ? (recitation.error ?? recitation.notice) : null;
+
   // ----- Unterer Bereich ---------------------------------------------------------
   let panel: ReactNode = null;
   if (mode === 'read') {
@@ -659,6 +667,7 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
         verseCount={verseCount}
         startVerse={hasSelection ? startVerse : 1}
         disabled={busy}
+        onChangeReciter={() => router.push('/reciters')}
         idleHint="Tippe auf ein Wort, um es einzeln zu hören."
       />
     );
@@ -674,8 +683,16 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
             onResult={onPracticeResult}
             onLive={onPracticeLive}
             onBusyChange={setBusy}
-            idleHint={`Rezitiere ab Vers ${startVerse}. Tippe einen anderen Vers an, um dort zu beginnen.`}
+            idleHint={previewing ? TIMING_NOTE : `Rezitiere ab Vers ${startVerse}. Tippe einen anderen Vers an, um dort zu beginnen.`}
             recordingHint="Lies einfach los. Unter jedem Wort erscheint ein Punkt."
+            left={
+              <SmallAction
+                icon={previewing ? 'stop' : 'ear'}
+                label={previewing ? 'Stopp' : `Vers ${startVerse} vorhören`}
+                onPress={() => (previewing ? stopRecitation() : void recitation.play(startVerse, startVerse))}
+                accessibilityHint={`Rezitation von ${recitation.reciter.name}`}
+              />
+            }
             renderResult={(result, from, again, recordingUri) => (
               <ResultSummary
                 summary={summarizeResult(result)}
@@ -847,8 +864,8 @@ function SurahView({ surah, verseParam }: { surah: number; verseParam: number | 
         <Dock bottomInset={insets.bottom}>
           <View style={styles.notice}>
             <AudioNotice
-              message={ownAudio.error ?? wordAudio.error}
-              onDismiss={ownAudio.error ? ownAudio.clearError : wordAudio.clearError}
+              message={ownAudio.error ?? wordAudio.error ?? previewMessage}
+              onDismiss={ownAudio.error ? ownAudio.clearError : wordAudio.error ? wordAudio.clearError : recitation.clearMessages}
             />
           </View>
           {panel}

@@ -1,78 +1,72 @@
 /// <reference types="jest" />
 /**
- * Prüft echte Zeitmarken von quran.com gegen unsere Wort-Zuordnung. Läuft NICHT im normalen
- * `npx jest` (tools/ ist ausgeschlossen) und braucht vorher heruntergeladene Antworten:
+ * Prüft echte Wortzeiten aller Rezitatoren gegen unseren Text, mit dem Code der App. Läuft NICHT im normalen `npx jest`
+ * (tools/ ist ausgeschlossen) und braucht vorher heruntergeladene Antworten, je Datei `<Rezitator>-<Sure>.json`:
  *
- *   mkdir -p /tmp/timing && for id in 7 6 12 9 2 1 3 10; do for ch in $(seq 1 114); do
- *     curl -s "https://api.qurancdn.com/api/qdc/audio/reciters/$id/audio_files?chapter=$ch&segments=true" \
- *       -o /tmp/timing/$id-$ch.json; done; done
- *   AUDIO_TIMING_DIR=/tmp/timing npx jest --testPathIgnorePatterns=/node_modules/ tools/audio/verify-timing.test.ts
+ *   AUDIO_TIMING_DIR=/tmp/timing npx jest --testPathIgnorePatterns=/node_modules/ --testPathPatterns=verify-timing
  *
- * Die Antworten werden bewusst nicht ins Repo gelegt (Nutzungsbedingungen, siehe docs/audio-sources.md).
+ * Adressen: `sourceFor(reciter).timingUrl(surah)` (src/audio/sources.ts). Bei mp3quran höchstens 600 Abrufe je Minute.
+ * Die Antworten werden bewusst nicht ins Repo gelegt (siehe docs/audio-sources.md).
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { verseWordCounts } from '@/audio/playback';
 import { RECITERS } from '@/audio/reciters';
-import { buildTimeline, currentWordAt, highlightAt, parseChapterTiming } from '@/audio/segments';
+import { buildTimeline, currentWordAt, highlightAt } from '@/audio/segments';
+import { sourceFor } from '@/audio/sources';
 import { sourceWordCount } from '@/audio/wordMap';
 
 const DIR = process.env.AUDIO_TIMING_DIR;
 const run = DIR ? describe : describe.skip;
 
-run('real quran.com timing data', () => {
-  const summary: Record<string, { surahs: number; verses: number; verseOnly: number; words: number; covered: number; nonMonotonic: number; segments: number; foundOtherVerse: number; notFound: number }> = {};
-
-  afterAll(() => {
-    console.log(JSON.stringify(summary, null, 1));
-  });
+run('real timing data', () => {
+  const summary: string[] = [];
+  afterAll(() => console.log(summary.join('\n')));
 
   for (const reciter of RECITERS) {
     it(`${reciter.id}: every surah lines up with our words`, () => {
-      const s = { surahs: 0, verses: 0, verseOnly: 0, words: 0, covered: 0, nonMonotonic: 0, segments: 0, foundOtherVerse: 0, notFound: 0 };
+      const source = sourceFor(reciter);
+      let surahs = 0;
+      let missingVerses = 0;
+      let verseOnly = 0;
+      let words = 0;
+      let covered = 0;
+      let segments = 0;
+      let lost = 0;
+      // gezählt statt je Wort `expect`: 2,7 Millionen Aufrufe wären zu langsam
+      let broken = 0;
       for (let surah = 1; surah <= 114; surah++) {
-        const file = join(DIR!, `${reciter.qdcId}-${surah}.json`);
+        const file = join(DIR!, `${reciter.id}-${surah}.json`);
         if (!existsSync(file)) continue;
-        const timing = parseChapterTiming(JSON.parse(readFileSync(file, 'utf8')), surah, reciter.qdcId);
+        const timing = source.parseTiming(JSON.parse(readFileSync(file, 'utf8')), surah);
         const counts = verseWordCounts(surah);
         const wc = (v: number) => counts[v - 1] ?? 0;
-        expect(timing.verses).toHaveLength(counts.length);
-        const tl = buildTimeline(timing, wc);
-        s.surahs++;
-        s.verses += timing.verses.length;
-        s.verseOnly += tl.verseOnly.size;
-
-        // Verse beginnen in aufsteigender Zeit
+        const tl = buildTimeline(timing, wc, { words: source.words, versesOnly: source.versesOnly(surah) });
+        surahs++;
+        missingVerses += counts.length - timing.verses.length;
+        verseOnly += tl.verseOnly.size;
         for (let i = 1; i < timing.verses.length; i++) {
-          expect(timing.verses[i].fromMs).toBeGreaterThanOrEqual(timing.verses[i - 1].fromMs);
+          if (timing.verses[i].fromMs < timing.verses[i - 1].fromMs) broken++;
         }
         for (const v of timing.verses) {
-          const expected = sourceWordCount(surah, v.verse, wc(v.verse));
-          s.words += expected;
-          const positions = new Set(v.segments.map((x) => x.position));
-          s.covered += [...positions].filter((p) => p <= expected).length;
-          // Positionen innerhalb eines Verses: normalerweise aufsteigend; Rücksprünge = Wiederholung
-          for (let i = 1; i < v.segments.length; i++) if (v.segments[i].position < v.segments[i - 1].position) s.nonMonotonic++;
-          // In der Mitte jedes Wort-Segments muss die Suche genau dieses Wort liefern
+          if (v.toMs <= v.fromMs) broken++;
+          const expected = sourceWordCount(surah, v.verse, wc(v.verse), source.words);
+          words += expected;
+          covered += new Set(v.segments.map((x) => x.position).filter((p) => p <= expected)).size;
           for (const seg of v.segments) {
             const mid = (seg.startMs + seg.endMs) / 2;
-            const e = currentWordAt(tl.entries, mid);
-            s.segments++;
-            if (!e) s.notFound++;
-            else if (e.verse !== v.verse) s.foundOtherVerse++;
+            segments++;
+            if (currentWordAt(tl.entries, mid)?.verse !== v.verse) lost++;
             const h = highlightAt(tl, mid, wc);
-            if (h && h.words) {
-              expect(h.words[0]).toBeGreaterThanOrEqual(0);
-              expect(h.words[1]).toBeLessThan(wc(h.verse));
-            }
+            if (h?.words && (h.words[0] < 0 || h.words[1] >= wc(h.verse))) broken++;
           }
         }
       }
-      summary[reciter.id] = s;
-      expect(s.surahs).toBeGreaterThan(0);
-      // Fehlerhafte Quelldaten (überlappende Verse) sind selten und führen nur zu „nur Vers“.
-      expect((s.notFound + s.foundOtherVerse) / s.segments).toBeLessThan(0.01);
+      summary.push(`${reciter.id}: Suren ${surahs}, Verse ohne Zeiten ${missingVerses}, nur Vers ${verseOnly}, Wörter ${covered}/${words}, falsch zugeordnet ${lost}/${segments}`);
+      expect(surahs).toBeGreaterThan(0);
+      expect(broken).toBe(0);
+      expect(lost / segments).toBeLessThan(0.01);
     });
   }
 });

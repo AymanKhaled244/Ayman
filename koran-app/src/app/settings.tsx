@@ -1,8 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { AUDIO_PRIVACY_NOTE } from '@/audio';
-import { ReciterPicker } from '@/components/audio/ReciterPicker';
+import { getReciter, reciterLabel } from '@/audio';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { ScreenContainer } from '@/components/ScreenContainer';
@@ -110,13 +109,17 @@ export default function SettingsScreen() {
         />
       </Section>
 
-      <Section title="Rezitation zum Anhören" footer={AUDIO_PRIVACY_NOTE}>
-        <View style={{ gap: t.space.xxs }}>
-          <Text style={[t.type.subhead, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.5}>
-            Diesen Scheich hörst du beim Lesen über die Abspiel-Leiste.
+      <Section title="Rezitator zum Anhören">
+        <Pressable
+          onPress={() => router.push('/reciters')}
+          accessibilityRole="button"
+          accessibilityLabel={`Rezitator ändern, jetzt ${reciterLabel(getReciter(settings.reciterId))}`}
+          style={({ pressed }) => [styles.choice, { opacity: pressed ? 0.6 : 1 }]}>
+          <Text style={[t.type.headline, styles.flex, { color: t.colors.ink }]} maxFontSizeMultiplier={1.5}>
+            {reciterLabel(getReciter(settings.reciterId))}
           </Text>
-          <ReciterPicker value={settings.reciterId} onChange={(reciterId) => update({ reciterId })} />
-        </View>
+          <Icon name="chevronRight" size={18} color={t.colors.inkMuted} />
+        </Pressable>
       </Section>
 
       <Section
@@ -263,6 +266,12 @@ const styles = StyleSheet.create({
     minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: 8,
+  },
+  choice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 48,
   },
   link: {
     flexDirection: 'row',

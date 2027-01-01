@@ -55,6 +55,7 @@ Alle Verbindungen sind verschlüsselt. Übertragen werden immer deine IP-Adresse
 
 **b) Rezitationen und einzelne Wörter anhören**
 - Wann: wenn du eine Rezitation oder ein Wort abspielst.
+- Empfänger für die meisten Rezitationen und ihre Zeitangaben: MP3Quran.net. Server: `cdn.mp3quran.net` und `api.mp3quran.net`. [BETREIBER, LAND UND DATENSCHUTZERKLÄRUNG ERFRAGEN UND EINTRAGEN]
 - Empfänger: Quran Foundation, Inc. (USA), Betreiberin von quran.com. Server: `download.quranicaudio.com` (Rezitationen), `audio.qurancdn.com` (Wörter) und `api.qurancdn.com` (Zeitangaben zum Mitlesen). Die Auslieferung läuft technisch über Bunny (Slowenien) und Cloudflare (USA).
 - Diese Server sehen zusätzlich, welche Sure, welchen Rezitator oder welches Wort du abspielst.
 - Mehr dazu: <https://quran.com/privacy>
@@ -128,7 +129,7 @@ E-Mail: [E-MAIL-ADRESSE]
 
 1. [NAME DER APP] ist kostenlos und zeigt keine Werbung.
 2. Dieser Koranlehrer ist ein Modell künstlicher Intelligenz, das Fehler machen kann. Er dient ausschließlich als Unterstützung und darf nicht als verlässlich angesehen werden. Er ersetzt keinen fachkundigen, autorisierten Lehrer, denn der Koran wird ausschließlich durch mündliche Überlieferung (Mushafahah) weitergegeben.
-3. Rezitationen und Wort-Aussprache kommen von der Quran Foundation und den genannten Rezitatoren. Du darfst sie nicht als Datensammlung weitergeben oder zum Training künstlicher Intelligenz verwenden.
+3. Rezitationen und Wort-Aussprache kommen von MP3Quran.net, der Quran Foundation und den genannten Rezitatoren. Du darfst sie nicht als Datensammlung weitergeben oder zum Training künstlicher Intelligenz verwenden.
 4. Wir können nicht versprechen, dass Dienste anderer Anbieter immer erreichbar sind. Deine gesetzlichen Rechte bleiben unberührt.
 5. Es gilt deutsches Recht. Kontakt: siehe Impressum.
 

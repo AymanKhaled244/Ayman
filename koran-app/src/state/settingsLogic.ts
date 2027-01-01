@@ -1,4 +1,4 @@
-import { DEFAULT_RECITER_ID, isReciterId } from '@/audio/reciters';
+import { DEFAULT_RECITER_ID, isReciterId, knownReciterId } from '@/audio/reciters';
 import type { MistakeSound, Settings, ThemePreference } from '@/types';
 
 /** AsyncStorage-Schlüssel für die Einstellungen. */
@@ -61,7 +61,7 @@ export function parseSettings(raw: string | null | undefined): Settings {
       mistakeSound: isMistakeSound(obj.mistakeSound) ? obj.mistakeSound : DEFAULT_SETTINGS.mistakeSound,
       saveRecordings: bool(obj.saveRecordings, DEFAULT_SETTINGS.saveRecordings),
       // Ältere Einstellungen ohne Rezitator (oder ein entfernter Rezitator) → Standard.
-      reciterId: isReciterId(obj.reciterId) ? obj.reciterId : DEFAULT_SETTINGS.reciterId,
+      reciterId: knownReciterId(obj.reciterId) ?? DEFAULT_SETTINGS.reciterId,
       noticeSeen: bool(obj.noticeSeen, DEFAULT_SETTINGS.noticeSeen),
     };
   } catch {

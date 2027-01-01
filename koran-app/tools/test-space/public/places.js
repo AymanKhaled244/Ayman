@@ -125,6 +125,114 @@
     audio.play().catch(fail);
   }
 
+  // ----- Vers vorhören: Quellen, Wortzeiten und Zwischenspeicher sind derselbe Code wie in der App (src/audio). -----
+
+  const RECITER_KEY = 'koran.reciter';
+  const stored = (run) => {
+    try {
+      return run();
+    } catch {
+      return null; // privater Tab
+    }
+  };
+  const timingDeps = {
+    store: {
+      getItem: async (k) => stored(() => localStorage.getItem(k)),
+      setItem: async (k, v) => void stored(() => localStorage.setItem(k, v)),
+      removeItem: async (k) => void stored(() => localStorage.removeItem(k)),
+      getAllKeys: async () => stored(() => Object.keys(localStorage)) ?? [],
+    },
+    fetch: (url, init) => fetch(url, init),
+    now: () => Date.now(),
+  };
+  L.pruneTimingCache(timingDeps).catch(() => {});
+  let reciterId = L.getReciter(stored(() => localStorage.getItem(RECITER_KEY))).id;
+
+  /** `mark(wordIndex | null)` zeigt das laufende Wort. */
+  async function playVerse(key, surah, verse, { mark, say }) {
+    const source = L.sourceFor(L.getReciter(reciterId));
+    const audio = new Audio();
+    let frame = 0;
+    const mine = begin(key, () => {
+      cancelAnimationFrame(frame);
+      audio.pause();
+      audio.removeAttribute('src');
+      mark(null);
+      say('');
+    });
+    say('Wird geladen …');
+    const fail = () => {
+      if (sound !== mine) return;
+      finish(mine);
+      say('Das ließ sich nicht abspielen. Bist du mit dem Internet verbunden? Dann versuch es gleich nochmal.');
+    };
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    audio.crossOrigin = 'anonymous';
+    audio.preload = 'auto';
+    audio.onerror = fail;
+    audio.onended = () => finish(mine);
+    audio.src = source.audioUrl(surah);
+    // Noch im Tippen starten, aber stumm, bis die Stelle gefunden ist: Später ließe iOS keinen Ton mehr zu.
+    audio.muted = true;
+    const started = audio.play();
+    try {
+      const timing = await L.loadChapterTiming(source, surah, timingDeps);
+      await started;
+      if (sound !== mine) return;
+      const part = L.verseWindow(timing, verse);
+      if (!part) throw new Error('keine Zeiten');
+      const counts = L.verseWordCounts(surah);
+      const wordCount = (v) => counts[v - 1] ?? 0;
+      const timeline = L.buildTimeline(timing, wordCount, { words: source.words, versesOnly: source.versesOnly(surah) });
+      audio.pause();
+      await new Promise((resolve) => {
+        audio.addEventListener('seeked', resolve, { once: true });
+        audio.currentTime = part.fromMs / 1000;
+      });
+      if (sound !== mine) return;
+      audio.muted = false;
+      await audio.play();
+      say(L.TIMING_NOTE);
+      const follow = () => {
+        if (sound !== mine) return;
+        const ms = audio.currentTime * 1000;
+        if (ms >= part.toMs) {
+          finish(mine);
+          return;
+        }
+        const now = L.highlightAt(timeline, ms, wordCount);
+        mark(now?.verse === verse ? now.words : null);
+        frame = requestAnimationFrame(follow);
+      };
+      follow();
+    } catch {
+      fail();
+    }
+  }
+
+  /** Zeile unter dem Aufnahme-Knopf: Vers vorhören und Rezitator wählen. */
+  function preview(surah, verse, options) {
+    const key = `vorhoeren:${surah}:${verse}`;
+    const name = node('span', { textContent: L.reciterLabel(L.getReciter(reciterId)) });
+    const select = node('select', { ariaLabel: 'Rezitator wählen' });
+    for (const group of L.RECITER_GROUPS) {
+      const box = node('optgroup', { label: group.title });
+      for (const r of L.RECITERS) if (r.group === group.id) box.append(node('option', { value: r.id, textContent: L.reciterLabel(r) }));
+      select.append(box);
+    }
+    select.value = reciterId;
+    select.addEventListener('change', () => {
+      stop();
+      reciterId = select.value;
+      stored(() => localStorage.setItem(RECITER_KEY, reciterId));
+      name.textContent = L.reciterLabel(L.getReciter(reciterId));
+    });
+    const row = node('div', { className: 'preview' },
+      listenButton({ key, icon: 'speaker', label: `Vers ${verse} vorhören`, spoken: 'Vorhören', place: `Vers ${verse}`, play: () => playVerse(key, surah, verse, options) }),
+      node('label', { className: 'reciter' }, name, select));
+    return row;
+  }
+
   function listenButton({ key, icon, label, spoken, place, play }) {
     const b = node('button', { type: 'button', className: 'listen' }, node('span', { className: 'listen-icon' }), node('span', { textContent: label }));
     Object.assign(b.dataset, { key, icon, spoken, place });
@@ -172,5 +280,5 @@
     return ul;
   }
 
-  window.KoranPlaces = { dropContext, list, paint, silence, stop };
+  window.KoranPlaces = { dropContext, list, paint, preview, silence, stop };
 })();

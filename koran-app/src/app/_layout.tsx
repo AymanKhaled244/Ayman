@@ -29,7 +29,7 @@ export default function RootLayout() {
     AlbertSans_600SemiBold,
     Amiri_700Bold,
   });
-  // Abgelaufene Zeitmarken fürs Mitlesen löschen (höchstens 7 Tage speichern – Quran-Foundation-Bedingungen).
+  // Abgelaufene Wortzeiten löschen (Regeln je Quelle: src/audio/sources.ts).
   useEffect(() => {
     pruneTimingCache(defaultTimingDeps()).catch(() => undefined);
   }, []);
@@ -125,6 +125,10 @@ function AppShell({ fontsReady }: { fontsReady: boolean }) {
         <Stack.Screen name="index" options={{ title: 'Suren', headerShown: false }} />
         <Stack.Screen name="surah/[id]" options={{ title: 'Sure' }} />
         <Stack.Screen name="settings" options={{ title: 'Einstellungen' }} />
+        <Stack.Screen
+          name="reciters"
+          options={{ title: 'Rezitator', presentation: 'modal', headerRight: () => <CloseHeaderButton /> }}
+        />
         <Stack.Screen name="recordings" options={{ title: 'Meine Aufnahmen' }} />
         <Stack.Screen name="about" options={{ title: 'Über die App' }} />
         <Stack.Screen

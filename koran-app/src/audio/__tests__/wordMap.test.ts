@@ -1,7 +1,7 @@
 /// <reference types="jest" />
 import { getRefWords, getSurahs } from '@/quran';
 
-import { chapterAudioUrl, timingUrl, wordAudioUrl, wordAudioUrlFromNumber } from '../urls';
+import { wordAudioUrl, wordAudioUrlFromNumber } from '../urls';
 import { DEFAULT_RECITER_ID, RECITERS, getReciter, isReciterId, reciterLabel } from '../reciters';
 import {
   exceptionKeys,
@@ -29,29 +29,16 @@ describe('reciters', () => {
   it('falls back to Alafasy for unknown ids', () => {
     expect(getReciter('nope').id).toBe('alafasy');
     expect(getReciter(undefined).id).toBe('alafasy');
-    expect(getReciter('minshawi').qdcId).toBe(9);
+    expect(getReciter('minshawi').id).toBe('minshawi');
   });
 
-  it('adds the style only when two entries share a name', () => {
+  it('names the style only when it is special', () => {
     expect(reciterLabel(getReciter('alafasy'))).toBe('Mishary Rashid Alafasy');
-    expect(reciterLabel(getReciter('husary-muallim'))).toContain('Muallim');
+    expect(reciterLabel(getReciter('husary-muallim'))).toContain('Lehr-Rezitation');
   });
 });
 
 describe('url builders', () => {
-  it('builds chapter audio and timing urls', () => {
-    const alafasy = getReciter('alafasy');
-    expect(chapterAudioUrl(alafasy, 1)).toBe('https://download.quranicaudio.com/qdc/mishari_al_afasy/murattal/1.mp3');
-    expect(chapterAudioUrl(getReciter('sudais'), 114)).toBe(
-      'https://download.quranicaudio.com/qdc/abdurrahmaan_as_sudais/murattal/114.mp3',
-    );
-    expect(timingUrl(alafasy, 2)).toBe(
-      'https://api.qurancdn.com/api/qdc/audio/reciters/7/audio_files?chapter=2&segments=true',
-    );
-    expect(() => chapterAudioUrl(alafasy, 0)).toThrow(RangeError);
-    expect(() => timingUrl(alafasy, 115)).toThrow(RangeError);
-  });
-
   it('pads word audio numbers', () => {
     expect(wordAudioUrlFromNumber(1, 1, 1)).toBe('https://audio.qurancdn.com/wbw/001_001_001.mp3');
     expect(wordAudioUrlFromNumber(2, 255, 12)).toBe('https://audio.qurancdn.com/wbw/002_255_012.mp3');

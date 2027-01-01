@@ -1,17 +1,21 @@
 /// <reference types="jest" />
 import { AUDIO_MESSAGES, AudioError, classifyPlaybackError, isNetworkError } from '../errors';
 import { getReciter } from '../reciters';
+import { sourceFor } from '../sources';
 import {
-  TIMING_CACHE_TTL_MS,
+  TIMING_CACHE_LIMIT,
   clearTimingMemory,
   loadChapterTiming,
   pruneTimingCache,
+  settleTimingRefresh,
   timingCacheKey,
   type KeyValueStore,
   type TimingDeps,
 } from '../timingCache';
 
-const reciter = getReciter('alafasy');
+const DAY = 24 * 60 * 60 * 1000;
+const reciter = sourceFor(getReciter('alafasy'), ['quranCom']);
+const mp3 = sourceFor(getReciter('alafasy'), ['mp3quran']);
 
 function apiResponse(surah = 1) {
   return {
@@ -73,7 +77,7 @@ describe('loadChapterTiming', () => {
     await loadChapterTiming(reciter, 1, deps);
     await flush();
     clearTimingMemory();
-    setNow(getNow() + TIMING_CACHE_TTL_MS + 1);
+    setNow(getNow() + 7 * DAY + 1);
     await loadChapterTiming(reciter, 1, deps);
     expect(fetch).toHaveBeenCalledTimes(2);
   });
@@ -102,19 +106,91 @@ describe('loadChapterTiming', () => {
   });
 });
 
+describe('mp3quran cache rules', () => {
+  const words = (end: number) => ({ data: { surah: 1, words: [[1, 1, 0, 500, 1], [1, 2, 500, end, 1]], estimated: [] } });
+  function server() {
+    let etag = '"a"';
+    let end = 990;
+    const fetch = jest.fn(async (_url: string, init?: { headers?: Record<string, string> }) => {
+      const same = init?.headers?.['If-None-Match'] === etag;
+      return { ok: !same, status: same ? 304 : 200, headers: { get: (n: string) => (n === 'etag' ? etag : null) }, json: async () => words(end) };
+    });
+    return { fetch, change: () => ((etag = '"b"'), (end = 1200)) };
+  }
+
+  it('asks nothing for a day, then serves the old times and checks in the background', async () => {
+    const api = server();
+    const { deps, setNow, getNow } = makeDeps({ fetch: api.fetch });
+    await loadChapterTiming(mp3, 1, deps);
+    setNow(getNow() + DAY - 1);
+    await loadChapterTiming(mp3, 1, deps);
+    expect(api.fetch).toHaveBeenCalledTimes(1);
+
+    setNow(getNow() + 2);
+    expect((await loadChapterTiming(mp3, 1, deps)).verses[0].toMs).toBe(990);
+    await settleTimingRefresh();
+    expect(api.fetch).toHaveBeenCalledTimes(2);
+    expect(api.fetch.mock.calls[1][1]?.headers?.['If-None-Match']).toBe('"a"');
+    await loadChapterTiming(mp3, 1, deps); // mit 304 bestätigt → wieder einen Tag frisch
+    expect(api.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes over changed times after the background check, also after a restart', async () => {
+    const api = server();
+    const { deps, setNow, getNow } = makeDeps({ fetch: api.fetch });
+    await loadChapterTiming(mp3, 1, deps);
+    await flush();
+    clearTimingMemory();
+    api.change();
+    setNow(getNow() + 2 * DAY);
+    expect((await loadChapterTiming(mp3, 1, deps)).verses[0].toMs).toBe(990);
+    await settleTimingRefresh();
+    expect((await loadChapterTiming(mp3, 1, deps)).verses[0].toMs).toBe(1200);
+  });
+
+  it('uses older times offline, but never beyond 30 days', async () => {
+    const api = server();
+    const { deps, setNow, getNow } = makeDeps({ fetch: api.fetch });
+    await loadChapterTiming(mp3, 1, deps);
+    await flush();
+    const start = getNow();
+    api.fetch.mockRejectedValue(new TypeError('Network request failed'));
+    setNow(start + 20 * DAY);
+    expect((await loadChapterTiming(mp3, 1, deps)).verses[0].toMs).toBe(990);
+    setNow(start + 30 * DAY);
+    await expect(loadChapterTiming(mp3, 1, deps)).rejects.toMatchObject({ kind: 'offline' });
+  });
+
+  it('keeps the two sources apart', async () => {
+    expect(timingCacheKey(mp3, 1)).not.toBe(timingCacheKey(reciter, 1));
+  });
+});
+
 describe('pruneTimingCache', () => {
-  it('removes only expired timing entries', async () => {
+  it('removes expired entries and the old format, nothing else', async () => {
     const { deps, store, setNow, getNow } = makeDeps();
     await loadChapterTiming(reciter, 1, deps);
     await flush();
     store.data.set('settings.v1', '{}');
-    store.data.set('audio.timing.v1.7.2', JSON.stringify({ t: getNow() - TIMING_CACHE_TTL_MS - 5, data: {} }));
+    store.data.set('audio.timing.v1.7.2', JSON.stringify({ t: getNow(), data: {} }));
     expect(await pruneTimingCache(deps)).toBe(1);
     expect(store.data.has('settings.v1')).toBe(true);
     expect(store.data.has(timingCacheKey(reciter, 1))).toBe(true);
-    setNow(getNow() + TIMING_CACHE_TTL_MS);
+    setNow(getNow() + 7 * DAY);
     expect(await pruneTimingCache(deps)).toBe(1);
     expect([...store.data.keys()]).toEqual(['settings.v1']);
+  });
+});
+
+describe('cache size', () => {
+  it('keeps only the most recent surahs', async () => {
+    const { deps, store, getNow } = makeDeps();
+    for (let i = 1; i <= TIMING_CACHE_LIMIT + 3; i++) {
+      store.data.set(timingCacheKey(mp3, i), JSON.stringify({ t: getNow() - i, x: getNow() + DAY, data: {} }));
+    }
+    expect(await pruneTimingCache(deps)).toBe(3);
+    expect(store.data.has(timingCacheKey(mp3, 1))).toBe(true);
+    expect(store.data.has(timingCacheKey(mp3, TIMING_CACHE_LIMIT + 1))).toBe(false);
   });
 });
 

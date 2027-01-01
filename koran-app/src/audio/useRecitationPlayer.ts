@@ -5,8 +5,10 @@
  *   rec.play(3)          // ab Vers 3
  *   rec.highlight        // { verse, words: [erstes, letztes] | null } – für die Hervorhebung
  *
- * Audio: Stream der ganzen Sure (expo-audio `useAudioPlayer`). Zeitmarken werden parallel
- * geladen (Cache ≤ 7 Tage). Fehlen sie, läuft die Rezitation ohne Mitlesen.
+ *   rec.play(3, 3)       // nur Vers 3 (Vorhören)
+ *
+ * Audio: Stream der ganzen Sure (expo-audio `useAudioPlayer`). Woher, steht in `sources.ts`. Wortzeiten
+ * kommen aus dem Zwischenspeicher oder dem Netz. Fehlen sie, läuft die Rezitation ohne Mitlesen.
  * Neu gezeichnet wird nur, wenn sich das hervorgehobene Wort/der Status ändert – nicht bei
  * jedem Status-Tick (wichtig für lange Suren-Listen).
  */
@@ -21,6 +23,7 @@ import { AUDIO_MESSAGES, AudioError, classifyPlaybackError } from './errors';
 import { nextRate, pickAudioUrl, repeatSeekTarget, verseWordCounts, type PlaybackRate } from './playback';
 import { getReciter, type Reciter } from './reciters';
 import { buildTimeline, highlightAt, sameHighlight, verseStartMs, verseWindow, currentVerseAt, type Highlight, type Timeline } from './segments';
+import { sourceFor } from './sources';
 import { defaultTimingDeps, loadChapterTiming, type TimingDeps } from './timingCache';
 
 export type RecitationPhase = 'idle' | 'loading' | 'playing' | 'paused';
@@ -39,8 +42,8 @@ export interface RecitationPlayer {
   /** Vers, der gerade wiederholt wird (null = aus) */
   repeatVerse: number | null;
   rate: PlaybackRate;
-  /** Abspielen (optional ab Vers). Während einer Aufnahme: nichts, `error` = busy. */
-  play(fromVerse?: number): Promise<void>;
+  /** Abspielen (optional ab Vers, optional nur bis zum Ende von `untilVerse`). Während einer Aufnahme: nichts, `error` = busy. */
+  play(fromVerse?: number, untilVerse?: number): Promise<void>;
   pause(): void;
   /** Play/Pause umschalten; aus `idle` ab `fromVerse` starten */
   toggle(fromVerse?: number): void;
@@ -64,11 +67,13 @@ const REPEAT_COOLDOWN_MS = 600;
 
 export function useRecitationPlayer({ surah, reciterId, timingDeps }: RecitationPlayerOptions): RecitationPlayer {
   const reciter = getReciter(reciterId);
+  const source = useMemo(() => sourceFor(reciter), [reciter]);
   const player = useAudioPlayer(null, { updateInterval: 100 });
   const deps = useMemo(() => timingDeps ?? defaultTimingDeps(), [timingDeps]);
   const counts = useMemo(() => verseWordCounts(surah), [surah]);
   const wordCount = useCallback((verse: number) => counts[verse - 1] ?? 0, [counts]);
 
+  // `seekTo(…, 0, 0)`: Ohne die Nullen springt das iPhone nur ungefähr an die Stelle.
   const [phase, setPhase] = useState<RecitationPhase>('idle');
   const [highlight, setHighlight] = useState<Highlight | null>(null);
   const [followAlong, setFollowAlong] = useState(false);
@@ -85,6 +90,8 @@ export function useRecitationPlayer({ surah, reciterId, timingDeps }: Recitation
   const phaseRef = useRef<RecitationPhase>('idle');
   const pendingRef = useRef<{ seekMs: number } | null>(null);
   const repeatRef = useRef<{ fromMs: number; toMs: number } | null>(null);
+  /** Hier aufhören (Vorhören eines Verses) */
+  const endRef = useRef<number | null>(null);
   const lastRepeatSeekRef = useRef(0);
   const positionRef = useRef(0);
   const mountedRef = useRef(true);
@@ -119,6 +126,7 @@ export function useRecitationPlayer({ surah, reciterId, timingDeps }: Recitation
     // Beim nächsten Start Quelle und Zeitmarken frisch setzen (Zeitmarken kommen dann aus dem Cache).
     loadedKeyRef.current = null;
     repeatRef.current = null;
+    endRef.current = null;
     try {
       player.pause();
       player.clearLockScreenControls();
@@ -129,7 +137,8 @@ export function useRecitationPlayer({ surah, reciterId, timingDeps }: Recitation
     updatePhase('idle');
     updateHighlight(null);
     if (mountedRef.current) setRepeatVerse(null);
-    void leavePlaybackMode();
+    // Läuft schon eine Aufnahme, gehört ihr der Audio-Modus.
+    if (!isRecordingActive()) void leavePlaybackMode();
   }, [player, interrupt, updatePhase, updateHighlight]);
 
   // Status-Ticks: Hervorhebung, „Vers wiederholen“, Ende, Fehler.
@@ -151,7 +160,7 @@ export function useRecitationPlayer({ surah, reciterId, timingDeps }: Recitation
             // ignorieren
           }
         };
-        if (seekMs > 0) player.seekTo(seekMs / 1000).then(start, start);
+        if (seekMs > 0) player.seekTo(seekMs / 1000, 0, 0).then(start, start);
         else start();
         return;
       }
@@ -161,11 +170,15 @@ export function useRecitationPlayer({ surah, reciterId, timingDeps }: Recitation
       }
       const pos = status.currentTime * 1000;
       positionRef.current = pos;
+      if (endRef.current !== null && status.playing && pos >= endRef.current) {
+        stop();
+        return;
+      }
       const target = repeatSeekTarget(repeatRef.current, pos);
       const now = Date.now();
       if (target !== null && status.playing && now - lastRepeatSeekRef.current > REPEAT_COOLDOWN_MS) {
         lastRepeatSeekRef.current = now;
-        player.seekTo(target / 1000).catch(() => undefined);
+        player.seekTo(target / 1000, 0, 0).catch(() => undefined);
         return;
       }
       const timeline = timelineRef.current;
@@ -204,7 +217,7 @@ export function useRecitationPlayer({ surah, reciterId, timingDeps }: Recitation
   }, [interrupt]);
 
   const play = useCallback(
-    async (fromVerse?: number) => {
+    async (fromVerse?: number, untilVerse?: number) => {
       if (isRecordingActive()) {
         setError(AUDIO_MESSAGES.busy);
         return;
@@ -222,10 +235,10 @@ export function useRecitationPlayer({ surah, reciterId, timingDeps }: Recitation
       // Nur beim (Neu-)Laden der Quelle – nicht bei jedem Fortsetzen nach einer Pause.
       if (loadedKeyRef.current !== sourceKey) {
         try {
-          const timing = await loadChapterTiming(reciter, surah, deps);
+          const timing = await loadChapterTiming(source, surah, deps);
           if (run !== runRef.current) return;
           timingRef.current = timing;
-          timelineRef.current = buildTimeline(timing, wordCount);
+          timelineRef.current = buildTimeline(timing, wordCount, { words: source.words, versesOnly: source.versesOnly(surah) });
           setFollowAlong(true);
         } catch (e) {
           if (run !== runRef.current) return;
@@ -248,16 +261,20 @@ export function useRecitationPlayer({ surah, reciterId, timingDeps }: Recitation
         const ms = timing ? verseStartMs(timing, fromVerse) : null;
         if (ms !== null) seekMs = ms;
       }
+      // Ein neuer Start legt das Ende neu fest, Fortsetzen nach einer Pause lässt es.
+      if (fromVerse !== undefined || untilVerse !== undefined) {
+        endRef.current = (untilVerse && timing && verseWindow(timing, untilVerse)?.toMs) || null;
+      }
 
       await enterPlaybackMode('recitation');
       if (run !== runRef.current) return;
       try {
         if (loadedKeyRef.current !== sourceKey) {
-          player.replace({ uri: pickAudioUrl(reciter, surah, timing), name: `Sure ${surah}` });
+          player.replace({ uri: pickAudioUrl(source, surah, timing), name: `Sure ${surah}` });
           loadedKeyRef.current = sourceKey;
           pendingRef.current = { seekMs };
         } else if (fromVerse !== undefined) {
-          await player.seekTo(seekMs / 1000).catch(() => undefined);
+          await player.seekTo(seekMs / 1000, 0, 0).catch(() => undefined);
           player.play();
         } else {
           player.play();
@@ -279,7 +296,7 @@ export function useRecitationPlayer({ surah, reciterId, timingDeps }: Recitation
         stop();
       }
     },
-    [deps, interrupt, player, rate, reciter, sourceKey, stop, surah, updatePhase, wordCount],
+    [deps, interrupt, player, rate, reciter, source, sourceKey, stop, surah, updatePhase, wordCount],
   );
 
   const pause = useCallback(() => {
@@ -314,7 +331,7 @@ export function useRecitationPlayer({ surah, reciterId, timingDeps }: Recitation
         repeatRef.current = verseWindow(timing, verse);
         setRepeatVerse(verse);
       }
-      player.seekTo(ms / 1000).catch(() => undefined);
+      player.seekTo(ms / 1000, 0, 0).catch(() => undefined);
     },
     [play, player],
   );

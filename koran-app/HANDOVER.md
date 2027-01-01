@@ -47,7 +47,7 @@ Eine App zum Koran-Lernen: Man rezitiert, die App hört zu und zeigt Wort für W
 | Suren-Liste, Lesen, Üben, Auswendig, Einstellungen, Über die App | fertig |
 | Design „Papier und Grün“ hell und dunkel, Symbol, Startbild (`tools/icon/build.mjs`) | fertig, im Browser und im Android-Emulator geprüft, auf echten Handys noch nicht |
 | Aufnahme, Modell-Download, Erkennung, Live-Rückmeldung mit Ton und Vibration | programmiert, **nie auf einem echten Handy als App gelaufen** |
-| Wort-Audio, 7 Rezitatoren, Mitlesen | fertig, im Browser mit echtem Ton getestet |
+| Wort-Audio, 33 Rezitationen, Vers vorhören, Mitlesen | fertig, im Browser mit echtem Ton getestet, als App auf keinem Handy |
 | Sprachmodell | online: huggingface.co/KoranApp/koran-app-models |
 | Testversion in Expo Go (ohne Spracherkennung) | lief bei Ayman auf dem iPhone |
 | Gratis-Testseite für die Spracherkennung | online, siehe Abschnitt 5 |
@@ -58,7 +58,7 @@ Eine App zum Koran-Lernen: Man rezitiert, die App hört zu und zeigt Wort für W
 - `src/quran` Text (Tanzil, **nie verändern**, nicht NFC-normalisieren; arabische Test-Texte als `\u`-Escapes); Verse für die Anzeige immer mit `getVerseWords` in Wörter teilen, nie mit `split(' ')` (sonst verrutschen Markierungen) · `src/recitation/acoustic` Erkennung, Einstieg `recognize.ts` (App und Testseite benutzen dieselbe Funktion) · `src/recitation/liveAligner.ts` Live-Anzeige · `src/speech` Aufnahme, Modell-Download, `letterModel.ts` · `src/audio` Rezitationen · `src/state` · `src/theme` · `modules/quran-ear` eigenes Modul: Modell rechnen (Android, iOS), Aufnahme (Android) · `modules/recording-haptics` Swift-Modul (Vibration bei Aufnahme, iCloud-Backup-Ausnahme).
 - **Vier Modelle** (352 MB, ein Download, online seit 29.12. abends, Commit 373fee1): Aussprache-Modelle siehe `tools/model/ears/README.md`. Hauptmodell `quran-letters-int8-v1.onnx` (174 MB), unveränderte Kopie von mrmuminov/quran-fastconformer-ctc-ar auf NVIDIA-Basis, beide CC BY 4.0 und **beide müssen in „Über die App“ genannt werden**. Es liefert alle 40 ms, wie wahrscheinlich jeder Buchstabe ist; der erwartete Vers wird direkt daran geprüft. Neue Modell-Datei = neuer Dateiname in `src/speech/modelConfig.ts`.
 - Whisper („Genau“/„Schnell“) ist seit 22.12.2026 entfernt; alter Stand: Commit `617c429`.
-- Audio-Quellen und Pflicht-Nennung: `docs/audio-sources.md`. Zeitdaten höchstens 7 Tage speichern und nie ins Repo legen.
+- Audio-Quellen und Pflicht-Nennung: `docs/audio-sources.md`. Quelle wechseln: `SOURCE_ORDER` in `src/audio/sources.ts`. Zeitdaten nie ins Repo legen; Speicherdauer je Quelle steht dort.
 
 **Prüfen** (in `koran-app/`): `npm install`, `npx tsc --noEmit -p .`, `npx jest --testTimeout=20000` (511 Tests), `npx eslint src modules tools` (0 Fehler; alte Ordner `tools/test-space/wasm` und `tools/model/work` ausnehmen, falls vorhanden), `npx expo-doctor`.
 
@@ -177,4 +177,5 @@ Android-App (APK) mit allem gebaut am 29.12. (Commit f2a37e8), noch nicht gestar
 - Kaum fremde Stimmen: Kinder, Frauen, Anfänger, laute Räume und weitere Suren sind ungetestet.
 - Bei 1 % Fehlalarm und wenigen echten Fehlern ist ein großer Teil der roten Wörter zu Unrecht rot. Texte in der App dürfen nicht sicherer klingen, als die Erkennung ist.
 - Tadschwid und Dehnung prüft die App nicht.
-- Die Schnittstelle für die Mitlese-Zeiten ist bei quran.com als veraltet markiert. Fällt sie weg, fehlt nur das Aufleuchten.
+- MP3Quran.net nennt keine Lizenz für Aufnahmen und Wortzeiten. Vor der Veröffentlichung nachfragen.
+- Die Schnittstelle für Wortzeiten ist bei quran.com als veraltet markiert (betrifft Abdul Basit). Fällt sie weg, fehlt dort nur das Aufleuchten.

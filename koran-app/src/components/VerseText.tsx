@@ -98,7 +98,7 @@ function VerseTextBase({
               quran,
               { paddingHorizontal: fontSize * 0.1, paddingBottom: fontSize * 0.22 },
               markStyle(mark, c),
-              soundingWord === i ? speaking : null,
+              soundingWord === i || isWordInRange(activeWords, i) ? speaking : null,
             ]}
             onPress={onWordPress && !hidden ? () => onWordPress(i) : undefined}
             suppressHighlighting

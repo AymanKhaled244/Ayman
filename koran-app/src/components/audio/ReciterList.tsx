@@ -1,31 +1,31 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { RECITERS } from '@/audio';
+import { reciterLabel, type Reciter } from '@/audio';
 import { useTheme } from '@/theme';
 
 import { AudioIcon } from './AudioIcon';
 
-interface ReciterPickerProps {
+interface ReciterListProps {
+  reciters: readonly Reciter[];
+  label: string;
   value: string;
   onChange: (reciterId: string) => void;
 }
 
-/** Auswahl des Scheichs für die Einstellungen – eine ruhige Liste, die Wahl mit Häkchen. */
-export function ReciterPicker({ value, onChange }: ReciterPickerProps) {
+/** Rezitatoren zur Auswahl, die Wahl mit Häkchen. */
+export function ReciterList({ reciters, label, value, onChange }: ReciterListProps) {
   const t = useTheme();
   const c = t.colors;
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel="Rezitator">
-      {RECITERS.map((r, i) => {
+    <View accessibilityRole="radiogroup" accessibilityLabel={label}>
+      {reciters.map((r, i) => {
         const selected = r.id === value;
         return (
           <Pressable
             key={r.id}
-            onPress={() => {
-              if (!selected) onChange(r.id);
-            }}
+            onPress={() => onChange(r.id)}
             accessibilityRole="radio"
-            accessibilityLabel={`${r.name}, ${r.style}`}
+            accessibilityLabel={reciterLabel(r)}
             accessibilityHint={r.hint}
             accessibilityState={{ selected, checked: selected }}
             style={({ pressed }) => [
@@ -41,10 +41,11 @@ export function ReciterPicker({ value, onChange }: ReciterPickerProps) {
               <Text style={[t.type.headline, { color: c.ink }]} maxFontSizeMultiplier={1.6}>
                 {r.name}
               </Text>
-              <Text style={[t.type.subhead, { color: c.inkMuted, marginTop: 1 }]} maxFontSizeMultiplier={1.6}>
-                {r.style}
-                {r.hint ? `\n${r.hint}` : ''}
-              </Text>
+              {r.style ? (
+                <Text style={[t.type.subhead, { color: c.inkMuted, marginTop: 1 }]} maxFontSizeMultiplier={1.6}>
+                  {r.hint ? `${r.style}. ${r.hint}` : r.style}
+                </Text>
+              ) : null}
             </View>
             <View
               style={[

@@ -60,7 +60,8 @@ Pflicht-Hinweis laut Quran Muaalem License 1.1, Abschnitt 2.1 (in der App beim E
 Pflicht-Hinweis laut Quran Foundation: Quran Foundation **und** die Rezitatoren werden genannt
 (in der App unter „Über die App“ → „Quellen und Lizenzen“).
 
-- **Audio:** Quran Foundation (QuranicAudio, quran.com) – <https://quran.foundation>
+- **Rezitationen und Wortzeiten:** MP3Quran.net – <https://mp3quran.net> (keine Lizenz angegeben, vor der Veröffentlichung klären)
+- **Einzelne Rezitationen und Wort-Aussprache:** Quran Foundation (QuranicAudio, quran.com) – <https://quran.foundation>
   - Ganze Suren von `download.quranicaudio.com`, Wort-Aussprache von `audio.qurancdn.com`.
   - Die Aufnahmen werden **gestreamt, nicht kopiert** und nicht verändert.
 - **Rezitatoren:** Mishary Rashid Alafasy, Mahmoud Khalil Al-Husary (Murattal und Muallim),

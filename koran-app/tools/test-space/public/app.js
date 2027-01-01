@@ -425,7 +425,17 @@ function renderIdle() {
   // Erst festkleben, wenn das Modell da ist: sonst verdeckt das Blatt auf kleinen Handys „Laden“.
   dock.classList.toggle('waiting', !ready);
   btn.addEventListener('click', startRecording);
+  const note = el('p', { class: 'hint', 'aria-live': 'polite' });
+  dock.append(window.KoranPlaces.preview(state.surah, state.verse, { mark: markNow, say: (text) => (note.textContent = text) }), note);
+  window.KoranPlaces.paint();
   setControlsDisabled(false);
+}
+
+/** Beim Vorhören das laufende Wort im Startvers markieren (`range` = [erstes, letztes] oder null). */
+function markNow(range) {
+  $('#verses').children[0]?.querySelectorAll('.w').forEach((w, i) => w.classList.toggle('now', !!range && i >= range[0] && i <= range[1]));
+  if (range && range[0] !== markNow.last) followWord({ verse: state.verse, wordIndex: range[0] });
+  markNow.last = range?.[0];
 }
 
 function setControlsDisabled(disabled) {

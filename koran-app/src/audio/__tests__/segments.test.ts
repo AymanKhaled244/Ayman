@@ -6,7 +6,7 @@ import {
   currentWordAt,
   expandTiming,
   highlightAt,
-  parseChapterTiming,
+  parseQuranComTiming,
   sameHighlight,
   verseStartMs,
   verseWindow,
@@ -37,9 +37,9 @@ function fatihaLike() {
 
 const fatihaCounts = (v: number) => [4, 4, 2][v - 1] ?? 0;
 
-describe('parseChapterTiming', () => {
+describe('parseQuranComTiming', () => {
   it('reads the qdc format and drops malformed segments', () => {
-    const t = parseChapterTiming(fatihaLike(), 1, 7);
+    const t = parseQuranComTiming(fatihaLike(), 1, 'quranCom:7');
     expect(t.verses).toHaveLength(3);
     expect(t.verses[2].segments).toEqual([
       { position: 1, startMs: 11000, endMs: 12800 },
@@ -50,14 +50,14 @@ describe('parseChapterTiming', () => {
 
   it('reads the v4 format too', () => {
     const v4 = { audio_file: { chapter_id: 1, audio_url: 'x', timestamps: fatihaLike().audio_files[0].verse_timings } };
-    expect(parseChapterTiming(v4, 1, 7).verses).toHaveLength(3);
+    expect(parseQuranComTiming(v4, 1, 'quranCom:7').verses).toHaveLength(3);
   });
 
   it('rejects wrong surah or empty data', () => {
-    expect(() => parseChapterTiming(fatihaLike(), 2, 7)).toThrow();
-    expect(() => parseChapterTiming({}, 1, 7)).toThrow();
-    expect(() => parseChapterTiming(null, 1, 7)).toThrow();
-    expect(() => parseChapterTiming({ audio_files: [{ verse_timings: [] }] }, 1, 7)).toThrow();
+    expect(() => parseQuranComTiming(fatihaLike(), 2, 'quranCom:7')).toThrow();
+    expect(() => parseQuranComTiming({}, 1, 'quranCom:7')).toThrow();
+    expect(() => parseQuranComTiming(null, 1, 'quranCom:7')).toThrow();
+    expect(() => parseQuranComTiming({ audio_files: [{ verse_timings: [] }] }, 1, 'quranCom:7')).toThrow();
   });
 
   it('drops segments with negative, reversed or non-numeric times and sorts by start', () => {
@@ -70,12 +70,12 @@ describe('parseChapterTiming', () => {
         },
       ],
     };
-    expect(parseChapterTiming(json, 1, 7).verses[0].segments.map((s) => s.position)).toEqual([1, 2]);
+    expect(parseQuranComTiming(json, 1, 'quranCom:7').verses[0].segments.map((s) => s.position)).toEqual([1, 2]);
   });
 });
 
 describe('currentWordAt (binary search)', () => {
-  const t = parseChapterTiming(fatihaLike(), 1, 7);
+  const t = parseQuranComTiming(fatihaLike(), 1, 'quranCom:7');
   const tl = buildTimeline(t, fatihaCounts);
 
   it('finds the word at a position', () => {
@@ -133,7 +133,7 @@ describe('currentWordAt (binary search)', () => {
 });
 
 describe('verses and highlight', () => {
-  const t = parseChapterTiming(fatihaLike(), 1, 7);
+  const t = parseQuranComTiming(fatihaLike(), 1, 'quranCom:7');
   const tl = buildTimeline(t, fatihaCounts);
 
   it('currentVerseAt / verseStartMs / verseWindow / wordSegmentFor', () => {
@@ -165,7 +165,7 @@ describe('verses and highlight', () => {
   it('falls back to verse-only when segments point past the source word count', () => {
     const json = fatihaLike();
     json.audio_files[0].verse_timings[0].segments.push([5, 5800, 5900]);
-    const tl2 = buildTimeline(parseChapterTiming(json, 1, 7), fatihaCounts);
+    const tl2 = buildTimeline(parseQuranComTiming(json, 1, 'quranCom:7'), fatihaCounts);
     expect(tl2.verseOnly.has(1)).toBe(true);
     expect(highlightAt(tl2, 700, fatihaCounts)).toEqual({ verse: 1, words: null });
     expect(highlightAt(tl2, 7000, fatihaCounts)).toEqual({ verse: 2, words: [1, 1] });
@@ -183,7 +183,7 @@ describe('verses and highlight', () => {
       ],
     };
     const counts = (v: number) => (v === 130 ? 4 : 0);
-    const tl3 = buildTimeline(parseChapterTiming(json, 37, 7), counts);
+    const tl3 = buildTimeline(parseQuranComTiming(json, 37, 'quranCom:7'), counts);
     expect(tl3.verseOnly.size).toBe(0);
     expect(highlightAt(tl3, 2500, counts)).toEqual({ verse: 130, words: [2, 3] });
     expect(highlightAt(tl3, 500, counts)).toEqual({ verse: 130, words: [0, 0] });
@@ -191,7 +191,7 @@ describe('verses and highlight', () => {
 
   it('marks a verse without segments as verse-only', () => {
     const json = { audio_files: [{ verse_timings: [{ verse_key: '1:1', timestamp_from: 0, timestamp_to: 100, segments: [] }] }] };
-    expect(buildTimeline(parseChapterTiming(json, 1, 7), fatihaCounts).verseOnly.has(1)).toBe(true);
+    expect(buildTimeline(parseQuranComTiming(json, 1, 'quranCom:7'), fatihaCounts).verseOnly.has(1)).toBe(true);
   });
 
   it('sameHighlight compares by value', () => {
@@ -205,7 +205,7 @@ describe('verses and highlight', () => {
 
 describe('compact storage', () => {
   it('round-trips', () => {
-    const t = parseChapterTiming(fatihaLike(), 1, 7);
+    const t = parseQuranComTiming(fatihaLike(), 1, 'quranCom:7');
     expect(expandTiming(JSON.parse(JSON.stringify(compactTiming(t))))).toEqual(t);
   });
 

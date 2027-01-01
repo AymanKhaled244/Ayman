@@ -1,6 +1,6 @@
 # STATUS – Koran-App
 
-**Zuletzt aktualisiert:** 29.12.2026 (Weihnachtsferien)
+**Zuletzt aktualisiert:** 01.01.2027 (Weihnachtsferien)
 **Code:** GitHub-Repo `AymanKhaled244/Ayman`, Branch `claude/koran-app-start`, Ordner `koran-app/`
 
 ## Wo wir stehen
@@ -11,9 +11,9 @@
 - ✅ Live-Rückmeldung beim Rezitieren: rot + sanfter Ton + leichte Vibration, Klang bei fehlerfreiem Vers
 - ✅ Vier Sprachmodelle zusammen (352 MB, ein Download): eins findet die Wörter, drei prüfen die Aussprache; Whisper ist entfernt. Eigene Kopie: huggingface.co/KoranApp/koran-app-models
 - ✅ Neue Gestaltung „Papier und Grün“ (31.12., App und Testseite, hell und dunkel), von Ayman aus drei Varianten gewählt: Beige, tiefes Grün, unter jedem Wort ein farbiger Punkt. App-Symbol (grünes ب mit rotem Punkt) und Startbild passend. Regeln in `DESIGN.md`
-- ✅ Audio: Wort antippen → Aussprache; 7 Scheichs (Alafasy, Husary, Husary Lehr-Stil, Minshawi, Abdul Basit ×2, Sudais); Mitlesen Wort für Wort mit Auto-Scrollen; Vers wiederholen, Tempo 0,75–1,25×
-  - Quelle: Quran Foundation (quran.com), Werbung erlaubt, Nennung Pflicht (in „Über die App“). Details: `docs/audio-sources.md`
-  - Risiko: Schnittstelle für Mitlese-Zeiten ist „veraltet“ – fällt sie weg, laufen Audio + Wort antippen weiter, nur das Aufleuchten nicht
+- ✅ **Vorhören** (01.01.): 33 Rezitationen von 32 Rezitatoren, darunter 9 große Ägypter und Yasser Ad-Dosari. Beim Üben „Vers vorhören“, beim Lesen die ganze Sure, das laufende Wort ist markiert; auch auf der Testseite. Vers wiederholen, Tempo 0,75 bis 1,25×, Wort antippen → Aussprache
+  - Quelle: MP3Quran.net, Abdul Basit und einzelne Wörter von der Quran Foundation. Austauschbar mit einer Zeile (`src/audio/sources.ts`), Auswahl und Prüfung: `docs/audio-sources.md`
+  - ⚠️ MP3Quran nennt keine Lizenz für die Aufnahmen: vor der Veröffentlichung dort nachfragen
 - ✅ Sprachmodell nicht im iCloud-Backup (Apple-Regel 2.23)
 - ✅ Neue Erkennung in App und Testseite: bei Laien-Stimmen 1 % statt 12 % der richtigen Wörter zu Unrecht rot, 104 von 113 absichtlichen Fehlern erkannt – Details `tools/model/acoustic-test/README.md`
 - ✅ Testseite öffentlich, ohne Anmeldung: https://koranapp-koran-test.static.hf.space (am iPhone und auf Android-Handys von ersten Testern benutzt) Stand 30.12. abends: Commit 4e89fdd mit vier Modellen (352 MB), Wörter färben sich schon beim Rezitieren (am iPhone ungetestet), Ton sauber umgewandelt, Aufnahme-Anfang im Zweifel zweimal gehört
@@ -36,7 +36,7 @@
 - ✅ **Aymans Test am iPhone (31.12.):** Al-Fatiha 29/29, Al-Ikhlas 15/15, absichtliches „kufwan“ gefunden. Design und Erkennung findet er gut. „wa-ḍ-ḍuḥā“ mit falschem ḍ: 24 von 24 künstlichen Fehlern gemeldet
 - ✅ **Typische Fehler** (31.12.): „kufwan“ statt „kufuwan“ wird in 54 statt 15 von 66 echten Aufnahmen gefunden, „as-samad“, „sirāt“, „dāllīn“ und ähnliche deutlich öfter, fast ohne neue Fehlalarme. Immer nur ein blauer Hinweis. Nicht erkennbar: fehlende Verdopplung („iyāka“). Zahlen: `tools/model/ears/README.md`
 - ⚠️ quran.com-Aufnahmen dürfen seit 28.12. ausdrücklich nicht zum Messen oder Trainieren von KI benutzt werden (nur Abspielen); alter Test gesperrt. Training nutzt everyayah.com, dort fehlt eine Lizenz: kein damit trainiertes Modell wird veröffentlicht
-- ✅ 518 automatische Tests grün, darunter Aymans Aufnahmen (ohne Ton)
+- ✅ 534 automatische Tests grün, darunter Aymans Aufnahmen (ohne Ton)
 - 📄 Für einen neuen Chat: `HANDOVER.md`
 
 ## Entscheidungen von Ayman
