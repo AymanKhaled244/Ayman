@@ -50,7 +50,7 @@ Eine App zum Koran-Lernen: Man rezitiert, die App hört zu und zeigt Wort für W
 | Wort-Audio, 33 Rezitationen, durchlaufendes Anhören mit Umblättern | fertig, im Browser mit echtem Ton getestet, als App auf keinem Handy |
 | Sprachmodell | online: huggingface.co/KoranApp/koran-app-models |
 | Testversion in Expo Go (ohne Spracherkennung) | lief bei Ayman auf dem iPhone |
-| Gratis-Testseite für die Spracherkennung | online, siehe Abschnitt 5 |
+| App im Browser mit Erkennung (für das iPhone) | online, `tools/web-app/README.md`; die alte Testseite wird nicht mehr hochgeladen |
 
 ## 4. Technik in Kürze
 
