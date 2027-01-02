@@ -304,7 +304,7 @@ export function useRecitationSession({
         if (params.current.keep) {
           // Schlägt das Speichern fehl (z. B. Speicher voll), bleibt das Ergebnis trotzdem stehen.
           saved = await saveRecording(recorded, s, outcome.result).catch((e: unknown) => {
-            console.warn('[recitation] Aufnahme nicht gespeichert', e);
+            if (__DEV__) console.warn('[recitation] Aufnahme nicht gespeichert', e);
             return null;
           });
           if (token.current !== my) return;
@@ -315,7 +315,7 @@ export function useRecitationSession({
     })()
       .catch((e: unknown) => {
         if (token.current !== my) return;
-        console.warn('[recitation] evaluation failed', e);
+        if (__DEV__) console.warn('[recitation] evaluation failed', e);
         const message =
           e instanceof Error && e.message ? e.message : 'Das Auswerten hat nicht geklappt. Bitte versuch es nochmal.';
         heldUri.current = recorded;

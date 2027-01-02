@@ -5,17 +5,8 @@
 import { PCM_SAMPLE_RATE } from '../pcm';
 import { to16k } from '../resample';
 
-const TAP_CODE = `registerProcessor('tap', class extends AudioWorkletProcessor {
-  constructor() { super(); this.clear(); }
-  clear() { this.pack = new Float32Array(2048); this.used = 0; }
-  process([[samples]]) {
-    if (!samples) return true;
-    this.pack.set(samples, this.used);
-    this.used += samples.length;
-    if (this.used === this.pack.length) { this.port.postMessage(this.pack, [this.pack.buffer]); this.clear(); }
-    return true;
-  }
-});`;
+/** tools/web-app/tap.js */
+const TAP = '/engine/tap.js';
 
 /** 40 ms sind bei jeder üblichen Rate eine ganze Zahl Samples. */
 const UNITS_PER_SECOND = 25;
@@ -63,15 +54,12 @@ export async function openMicrophone(context: AudioContext, onEnd: () => void): 
   const parts: Int16Array[] = [];
   let level = 0;
   let open = true;
-  const url = URL.createObjectURL(new Blob([TAP_CODE], { type: 'text/javascript' }));
   try {
-    await context.audioWorklet.addModule(url);
+    await context.audioWorklet.addModule(TAP);
     if (context.state !== 'running') await context.resume();
   } catch (error) {
     stream.getTracks().forEach((track) => track.stop());
     throw error;
-  } finally {
-    URL.revokeObjectURL(url);
   }
   const source = context.createMediaStreamSource(stream);
   const tap = new AudioWorkletNode(context, 'tap', { channelCount: 1, channelCountMode: 'explicit' });

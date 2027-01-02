@@ -15,7 +15,7 @@ const FILES = [
   { name: 'muaalem', spec: EAR_MODELS.muaalem },
   { name: 'tilawa', spec: EAR_MODELS.tilawa },
   { name: 'tajweed', spec: EAR_MODELS.tajweed },
-].map(({ name, spec }) => ({ name, size: spec.sizeBytes, url: LOCAL ? `${location.origin}/models/${spec.fileName}` : spec.url }));
+].map(({ name, spec }) => ({ name, size: spec.sizeBytes, sha256: spec.sha256, url: LOCAL ? `${location.origin}/models/${spec.fileName}` : spec.url }));
 
 const CACHE_NAME = 'koran-models-v1'; // wie in letter-worker.js
 export const WEB_MODEL_PATH = 'web';

@@ -87,7 +87,8 @@ describe('lookAtSounds: falsche Laute, die das Modell im ganzen Vers aus dem Ged
     expect(ref.length).toBeGreaterThan(400);
     expect(seconds).toBeGreaterThan(80);
     expect(seconds).toBeLessThan(93);
-  });
+    // Rechnet lange; auf einem ausgelasteten Rechner reichen die üblichen 5 s nicht.
+  }, 30_000);
 
   it('beim Anhalten nach dem Wort zählt der Endvokal nicht', async () => {
     const i = at(3, 0);

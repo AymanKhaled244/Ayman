@@ -47,7 +47,8 @@
     "web": "expo start --web",
     "test": "jest",
     "typecheck": "tsc --noEmit",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "sicherheit": "node tools/security/check.mjs"
   },
   "private": true,
   "jest": {

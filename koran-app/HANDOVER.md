@@ -178,3 +178,6 @@ Android-App (APK) mit allem gebaut am 29.12. (Commit f2a37e8), noch nicht gestar
 - Bei 1 % Fehlalarm und wenigen echten Fehlern ist ein großer Teil der roten Wörter zu Unrecht rot. Texte in der App dürfen nicht sicherer klingen, als die Erkennung ist.
 - Tadschwid und Dehnung prüft die App nicht.
 - Die Schnittstelle für Wortzeiten ist bei quran.com als veraltet markiert (betrifft Abdul Basit). Fällt sie weg, fehlt dort nur das Aufleuchten.
+
+## Sicherheit
+Vor jedem Veröffentlichen `npm run sicherheit` (mit APK: `-- app.apk`). Neue Adressen an drei Stellen eintragen: `tools/security/check.mjs`, CSP in `tools/web-app/build.mjs`, Datenschutzerklärung. Die CSP verbietet zur Laufzeit erzeugte Skripte; nach Änderungen daran Aufnahme, Anhören und „Du“ im Browser testen. Mehr: `docs/sicherheit.md`.

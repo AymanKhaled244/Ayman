@@ -30,8 +30,12 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
-.env*.local
+# Geheimes nie ins (öffentliche) Repo
+.env*
+*.keystore
+keystore.properties
+google-services.json
+service-account*.json
 
 # typescript
 *.tsbuildinfo

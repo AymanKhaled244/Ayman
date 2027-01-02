@@ -13,6 +13,7 @@ import type { RefWord } from '@/types';
 import { claimAudio, isRecordingActive, releaseAudio, subscribeRecording } from './audioFocus';
 import { enterPlaybackMode, leavePlaybackMode } from './audioMode';
 import { AUDIO_MESSAGES, classifyPlaybackError } from './errors';
+import { wordLimit } from './requestLimit';
 import { wordAudioUrl } from './urls';
 import { useAudioPlayer } from './player';
 
@@ -87,6 +88,7 @@ export function useWordAudio(): WordAudio {
         setError(AUDIO_MESSAGES.noWordAudio);
         return false;
       }
+      if (!wordLimit.take()) return false;
       if (!claimAudio('word', stop)) {
         setError(AUDIO_MESSAGES.busy);
         return false;

@@ -7,6 +7,7 @@
  * Speicher und fetch sind austauschbar (Tests).
  */
 import { AudioError, isNetworkError } from './errors';
+import { timingLimit, type RequestLimit } from './requestLimit';
 import { compactTiming, expandTiming, type ChapterTiming } from './segments';
 import type { RecitationSource } from './sources';
 
@@ -18,6 +19,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Länger bleibt nichts liegen, egal aus welcher Quelle. */
 const LONGEST_KEEP_MS = 30 * DAY_MS;
 const FETCH_TIMEOUT_MS = 15_000;
+/** Die längste Sure braucht rund 250 KB. Was viel größer ist, sind keine Wortzeiten. */
+const MAX_BYTES = 4_000_000;
 const MEMORY_LIMIT = 6;
 
 export interface KeyValueStore {
@@ -36,6 +39,7 @@ export interface TimingDeps {
     json(): Promise<unknown>;
   }>;
   now: () => number;
+  limit?: RequestLimit;
 }
 
 interface Entry {
@@ -84,13 +88,16 @@ export async function settleTimingRefresh(): Promise<void> {
 }
 
 async function request(deps: TimingDeps, url: string, etag?: string): Promise<{ json: unknown; etag?: string } | 'unchanged'> {
+  if (deps.limit && !deps.limit.take()) throw new AudioError('timing', 'zu viele Abrufe');
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : undefined;
   const timer = controller ? setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS) : undefined;
   try {
     const headers: Record<string, string> = { Accept: 'application/json', ...(etag ? { 'If-None-Match': etag } : {}) };
     const res = await deps.fetch(url, { signal: controller?.signal, headers });
     if (etag && res.status === 304) return 'unchanged';
+    if (res.status === 429 || res.status === 503) deps.limit?.pause(Number(res.headers?.get('retry-after')));
     if (!res.ok) throw new AudioError('timing', `HTTP ${res.status}`);
+    if (Number(res.headers?.get('content-length')) > MAX_BYTES) throw new AudioError('timing', 'Antwort zu groß');
     return { json: await res.json(), etag: res.headers?.get('etag') ?? undefined };
   } catch (error) {
     if (error instanceof AudioError) throw error;
@@ -202,5 +209,6 @@ export function defaultTimingDeps(): TimingDeps {
     store: AsyncStorage,
     fetch: (url, init) => fetch(url, init),
     now: () => Date.now(),
+    limit: timingLimit,
   };
 }

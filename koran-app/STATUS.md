@@ -24,6 +24,7 @@
 - ✅ Neue Erkennung in App und Testseite: bei Laien-Stimmen 1 % statt 12 % der richtigen Wörter zu Unrecht rot, 104 von 113 absichtlichen Fehlern erkannt – Details `tools/model/acoustic-test/README.md`
 - ✅ Testseite öffentlich, ohne Anmeldung: https://koranapp-koran-test.static.hf.space (am iPhone und auf Android-Handys von ersten Testern benutzt) Stand 30.12. abends: Commit 4e89fdd mit vier Modellen (352 MB), Wörter färben sich schon beim Rezitieren (am iPhone ungetestet), Ton sauber umgewandelt, Aufnahme-Anfang im Zweifel zweimal gehört
 - ✅ **Große Seiten, kleine Leiste** (01.01. abends, nach Aymans Screenshots aus Safari): jede Zeile auf voller Breite, größere Schrift, Leiste nur noch halb so hoch und mit „Ausblenden“ ganz wegzutippen
+- ✅ **Sicherheit** (02.01., nach Aymans Video-Wunsch): Prüflauf `npm run sicherheit`, Abruf-Grenzen, Prüfsumme auch im Browser, Schutzregeln für die Web-Version, schwere Lücken in Bausteinen behoben. Was Ayman selbst einschaltet: `docs/sicherheit.md`
 - ⚠️ **Vor dem Store:** eigener Unterschrift-Schlüssel. Die Test-App ist mit dem öffentlich bekannten Android-Testschlüssel unterschrieben
 - ✅ **Android-App mit den neuen Mushaf-Seiten** gebaut (01.01. abends, 103 MB, Stand 80c772b). Im simulierten Handy geprüft: Seite, Verdecken, Aufdecken, Blättern vor und zurück. Das simulierte Handy ist sehr langsam und verschluckte einzelne Wischer; Blättern, Ton und Aufnahme müssen auf einem echten Handy bestätigt werden
 - ⚠️ **iPhone-App noch nie gebaut.** Dafür braucht es einen Mac-Rechner: entweder einen kostenlosen von GitHub (Aymans Erlaubnis nötig) oder später Apples Entwickler-Konto (99 €/Jahr)
@@ -46,7 +47,7 @@
 - ✅ **Aymans Test am iPhone (31.12.):** Al-Fatiha 29/29, Al-Ikhlas 15/15, absichtliches „kufwan“ gefunden. Design und Erkennung findet er gut. „wa-ḍ-ḍuḥā“ mit falschem ḍ: 24 von 24 künstlichen Fehlern gemeldet
 - ✅ **Typische Fehler** (31.12.): „kufwan“ statt „kufuwan“ wird in 54 statt 15 von 66 echten Aufnahmen gefunden, „as-samad“, „sirāt“, „dāllīn“ und ähnliche deutlich öfter, fast ohne neue Fehlalarme. Immer nur ein blauer Hinweis. Nicht erkennbar: fehlende Verdopplung („iyāka“). Zahlen: `tools/model/ears/README.md`
 - ⚠️ quran.com-Aufnahmen dürfen seit 28.12. ausdrücklich nicht zum Messen oder Trainieren von KI benutzt werden (nur Abspielen); alter Test gesperrt. Training nutzt everyayah.com, dort fehlt eine Lizenz: kein damit trainiertes Modell wird veröffentlicht
-- ✅ 532 automatische Tests grün, darunter Aymans Aufnahmen (ohne Ton)
+- ✅ 535 automatische Tests grün, darunter Aymans Aufnahmen (ohne Ton)
 - 📄 Für einen neuen Chat: `HANDOVER.md`
 
 ## Entscheidungen von Ayman

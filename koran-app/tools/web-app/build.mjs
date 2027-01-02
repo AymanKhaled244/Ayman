@@ -8,6 +8,7 @@
  * Auf dem iPhone: Link in Safari öffnen, Teilen → „Zum Home-Bildschirm“. Dann startet sie im Vollbild wie eine App.
  */
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -51,6 +52,7 @@ await esbuild.build({
 // Deshalb steckt das WebAssembly gepackt in einer Textdatei und Schriften und Töne stecken im JavaScript.
 const wasm = fs.readFileSync(path.join(path.dirname(fromSpace.resolve('onnxruntime-web/wasm')), 'ort-wasm-simd-threaded.wasm'));
 fs.writeFileSync(path.join(engine, 'ort.txt'), gzipSync(wasm, { level: 9 }).toString('base64'));
+fs.copyFileSync(path.join(here, 'tap.js'), path.join(engine, 'tap.js'));
 const MIME = { ttf: 'font/ttf', m4a: 'audio/mp4', png: 'image/png' };
 const scripts = path.join(dist, '_expo/static/js/web');
 let embedded = 0;
@@ -92,7 +94,7 @@ fs.writeFileSync(
 const git = (...args) => execFileSync('git', args, { cwd: app, encoding: 'utf8' }).trim();
 const version = git('rev-parse', '--short', 'HEAD') + (git('status', '--porcelain', '--', '.') ? '+lokal' : '');
 // Kommt beim Start eine Programmdatei nicht an (Funkloch), bliebe die Seite weiß: dann bis zu dreimal neu laden, danach Bescheid sagen.
-const RETRY = `addEventListener('error',(e)=>{const s=e.target;if(!s||s.tagName!=='SCRIPT'||window.__neu)return;window.__neu=1;const n=+(sessionStorage.neu||0);if(n<3){sessionStorage.neu=n+1;setTimeout(()=>location.reload(),400*(n+1))}else{sessionStorage.neu=0;addEventListener('DOMContentLoaded',()=>{document.body.innerHTML='<p style="font:17px system-ui;text-align:center;margin:40vh 24px 0">Die App konnte nicht laden. Ist das Internet an?<br><br><button style="font:600 17px system-ui;padding:14px 28px;border:0;border-radius:14px;background:#24473a;color:#fff" onclick="location.reload()">Nochmal laden</button></p>'})}},true);addEventListener('load',()=>{if(!window.__neu)sessionStorage.neu=0})`;
+const RETRY = `addEventListener('error',(e)=>{const s=e.target;if(!s||s.tagName!=='SCRIPT'||window.__neu)return;window.__neu=1;const n=+(sessionStorage.neu||0);if(n<3){sessionStorage.neu=n+1;setTimeout(()=>location.reload(),400*(n+1))}else{sessionStorage.neu=0;addEventListener('DOMContentLoaded',()=>{document.body.innerHTML='<p style="font:17px system-ui;text-align:center;margin:40vh 24px 0">Die App konnte nicht laden. Ist das Internet an?<br><br><button style="font:600 17px system-ui;padding:14px 28px;border:0;border-radius:14px;background:#24473a;color:#fff">Nochmal laden</button></p>';document.querySelector('button').onclick=()=>location.reload()})}},true);addEventListener('load',()=>{if(!window.__neu)sessionStorage.neu=0})`;
 const index = path.join(dist, 'index.html');
 let html = fs.readFileSync(index, 'utf8');
 html = html
@@ -100,7 +102,7 @@ html = html
   .replace(/<meta name="viewport"[^>]*>/, '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">')
   .replace(
     '</head>',
-    `<meta name="app-version" content="${version}"><meta name="robots" content="noindex"><meta name="theme-color" content="#E6DAC0">
+    `<meta name="app-version" content="${version}"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#E6DAC0">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Koran-App">
 <link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/icon.png">
@@ -109,12 +111,29 @@ html = html
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))</script></head>`,
   );
 if (!html.includes('viewport-fit=cover')) throw new Error('index.html sieht anders aus als erwartet');
+// Der Browser führt nur aus, was hier gebaut wurde, und spricht nur mit diesen Adressen. Schmuggelt jemand etwas in die Seite, läuft es nicht.
+// Die Liste der Adressen prüft auch tools/security/check.mjs. Der Rechenkern (Worker) lädt das Sprachmodell selbst von Hugging Face.
+const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
+const CSP = {
+  'default-src': "'none'",
+  'script-src': `'self' 'wasm-unsafe-eval' ${inline.join(' ')}`,
+  'worker-src': "'self' blob:",
+  'style-src': "'self' 'unsafe-inline'",
+  'font-src': "'self' data:",
+  'img-src': "'self' data: blob:",
+  'connect-src': "'self' data: blob: https://huggingface.co https://*.hf.co https://api.mp3quran.net https://api.qurancdn.com",
+  'media-src': "'self' data: blob: https://cdn.mp3quran.net https://audio.qurancdn.com https://download.quranicaudio.com",
+  'manifest-src': "'self'",
+  'base-uri': "'none'",
+  'form-action': "'none'",
+};
+html = html.replace(/<head>/, `<head><meta http-equiv="Content-Security-Policy" content="${Object.entries(CSP).map((x) => x.join(' ')).join('; ')}">`);
 fs.writeFileSync(index, html);
 // Einmal geöffnet, startet die App auch ohne Internet, und jede Adresse lässt sich neu laden.
 fs.writeFileSync(
   path.join(dist, 'sw.js'),
   `const CACHE = 'app-${version}-${Date.now()}';
-self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.add('/'))); });
+self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/engine/tap.js']))); });
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('app-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);

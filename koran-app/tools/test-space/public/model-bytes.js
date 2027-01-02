@@ -1,6 +1,9 @@
-/* Modell-Datei laden und im Browser-Cache behalten. */
+/* Modell-Datei laden, auf Echtheit prüfen und im Browser-Cache behalten. */
+import { sha256 } from './sha256.js';
+
 const CACHE_NAME = 'koran-models-v1';
 
+const CHANGED = 'Die geladene Datei ist nicht die erwartete und wurde verworfen. Versuch es später nochmal.';
 const INCOMPLETE = 'Das Modell wurde nicht vollständig geladen. Prüfe deine Internetverbindung und tippe auf „Nochmal“.';
 
 /**
@@ -46,6 +49,8 @@ async function download(cache, model, post) {
   if (!res.ok || !res.body) throw new Error(`Das Modell ist gerade nicht erreichbar (${res.status}). Versuch es später nochmal.`);
   const bytes = new Uint8Array(model.size);
   const store = cache && storeInCache(cache, model);
+  // Prüfsumme nebenbei statt am Ende: `crypto.subtle` bräuchte dafür die ganze Datei ein zweites Mal im Speicher.
+  const hash = model.sha256 ? sha256() : null;
   let loaded = 0;
   let lastPost = 0;
   try {
@@ -54,6 +59,7 @@ async function download(cache, model, post) {
       if (done) break;
       bytes.set(value, loaded); // wirft, wenn mehr kommt als erwartet
       loaded += value.length;
+      hash?.update(value);
       await store?.write(value);
       const now = Date.now();
       if (now - lastPost > 250) {
@@ -65,6 +71,10 @@ async function download(cache, model, post) {
   } catch {
     store?.abort();
     throw new Error(INCOMPLETE);
+  }
+  if (hash && hash.hex() !== model.sha256) {
+    store?.abort();
+    throw new Error(CHANGED);
   }
   store?.close();
   return bytes;
