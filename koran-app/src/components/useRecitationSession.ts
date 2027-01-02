@@ -38,8 +38,8 @@ const LIVE_START_MS = 1000;
 /** Kommt in dieser Zeit kein Audio aus der wachsenden Datei an → Live aus. */
 const LIVE_NO_AUDIO_GIVE_UP_MS = 8000;
 
-/** Hängen geblieben und dann so lange still: Der Vers wird aufgelöst (nur beim Verdecken). */
-const RESOLVE_MS = 5000;
+/** Hängen geblieben und dann so lange still: Die nächsten zwei Wörter werden gezeigt (nur beim Verdecken). */
+const HINT_MS = 5000;
 /** So lange sagt niemand etwas: Die Aufnahme endet von selbst. */
 export const SILENCE_STOP_MS = 15_000;
 /** Lautstärke (0..1), ab der jemand spricht, falls die Live-Erkennung nicht läuft */
@@ -65,7 +65,7 @@ interface Options {
   keep?: boolean;
   /** Jeder Live-Zwischenstand; `null`, sobald er verworfen wird. */
   onLive?: (update: LiveFeedbackUpdate | null, startVerse: number) => void;
-  /** Der Text ist verdeckt: Wer hängen bleibt, bekommt den Rest des Verses gezeigt. */
+  /** Der Text ist verdeckt: Wer hängen bleibt, bekommt die nächsten zwei Wörter gezeigt. */
   hidden?: boolean;
   /** Wörter (`vers:wort`), die sich jemand zeigen ließ: zählen als Fehler. */
   helped?: () => ReadonlyMap<string, 'missing'>;
@@ -263,7 +263,7 @@ export function useRecitationSession({
         }
         // Auch ohne neuen Ton (Pause) weiterzählen: Ein Fehler wird erst nach einer Weile bestätigt.
         if (step.evaluation && (step.evaluation.correctCount > 0 || step.evaluation.here)) {
-          const update = updateLiveFeedback(feedbackRef.current, step.evaluation, Date.now() - startedAt, { resolveMs: hiddenRef.current ? RESOLVE_MS : 0 }, step.quietMs);
+          const update = updateLiveFeedback(feedbackRef.current, step.evaluation, Date.now() - startedAt, { hintMs: hiddenRef.current ? HINT_MS : 0 }, step.quietMs);
           feedbackRef.current = update.state;
           // Mehrmals pro Sekunde derselbe Stand: nicht jedes Mal neu zeichnen.
           const look = update.display.words.map((w) => w.status[0]).join('');

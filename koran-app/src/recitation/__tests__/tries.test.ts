@@ -112,18 +112,24 @@ describe('hängen geblieben', () => {
     expect(u.newMistakes).toHaveLength(0);
   });
 
-  it('verdeckt: nach dem Hängenbleiben und fünf Sekunden Stille wird der Rest des Verses gezeigt', () => {
-    const end = ref.findLastIndex((w) => w.verse === 2);
+  it('verdeckt: nach dem Hängenbleiben und fünf Sekunden Stille kommen die nächsten zwei Wörter, einmal je Pause', () => {
+    const hint = { hintMs: 5000 };
     const stuck = result(words(3, { 3: { tries: 2 } }), { word: 3, wrong: false });
-    let u = updateLiveFeedback(INITIAL_LIVE_FEEDBACK, stuck, 0, { resolveMs: 5000 }, 0);
-    u = updateLiveFeedback(u.state, stuck, 1000, { resolveMs: 5000 }, 1000);
+    let u = updateLiveFeedback(INITIAL_LIVE_FEEDBACK, stuck, 0, hint, 0);
+    u = updateLiveFeedback(u.state, stuck, 1000, hint, 1000);
     expect(u.newMistakes.map((m) => m.wordIndex)).toEqual([3]);
     expect(u.here).toEqual({ verse: 2, wordIndex: 3 });
-    const read = updateLiveFeedback(u.state, stuck, 6000, {}, 6000);
-    expect(read.newMistakes).toEqual([]);
-    u = updateLiveFeedback(u.state, stuck, 6000, { resolveMs: 5000 }, 5000);
-    expect(u.newMistakes.map((m) => m.wordIndex)).toEqual(Array.from({ length: end - 3 }, (_, i) => i + 4));
-    expect(u.display.words.slice(4, end + 1).every((w) => w.status === 'missing')).toBe(true);
-    expect(u.display.words[end + 1].status).toBe('pending');
+    // Ohne Verdecken sieht man den Text ja.
+    expect(updateLiveFeedback(u.state, stuck, 6000, {}, 6000).newMistakes).toEqual([]);
+    u = updateLiveFeedback(u.state, stuck, 6000, hint, 5000);
+    expect(u.newMistakes.map((m) => m.wordIndex)).toEqual([4, 5]);
+    expect(u.display.words.slice(3, 7).map((w) => w.status)).toEqual(['wrong', 'missing', 'missing', 'pending']);
+    u = updateLiveFeedback(u.state, stuck, 12_000, hint, 11_000);
+    expect(u.newMistakes).toEqual([]);
+    // Gelesen, dann wieder Stille: die nächsten, aber nie über das Versende hinaus.
+    const on = result(words(6, { 3: { tries: 2, status: 'correct' } }), { word: 6, wrong: false });
+    u = updateLiveFeedback(u.state, on, 14_000, hint, 0);
+    u = updateLiveFeedback(u.state, on, 19_000, hint, 5000);
+    expect(u.newMistakes.map((m) => [m.verse, m.wordIndex])).toEqual([[2, 6]]);
   });
 });

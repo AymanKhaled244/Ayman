@@ -42,10 +42,10 @@ export interface LiveFeedbackOptions {
   /** Kürzer standhafte zweite Anläufe zählen nicht, der Abgleich schwankt beim Neuansetzen. */
   stuckMs: number;
   /**
-   * Nur beim Verdecken: Wer in einem Vers hängen blieb und dann noch so lange schweigt, kann ihn nicht. Der Rest wird gezeigt, damit es
-   * mit dem nächsten weitergeht. 0 = aus.
+   * Nur beim Verdecken: Wer in einem Vers hängen blieb und dann noch so lange schweigt, bekommt die nächsten `HINT_WORDS` Wörter gezeigt,
+   * einmal je Pause. 0 = aus.
    */
-  resolveMs: number;
+  hintMs: number;
 }
 
 export const DEFAULT_LIVE_FEEDBACK: Readonly<LiveFeedbackOptions> = Object.freeze({
@@ -54,7 +54,7 @@ export const DEFAULT_LIVE_FEEDBACK: Readonly<LiveFeedbackOptions> = Object.freez
   stableMs: 2500,
   quietMs: 3000,
   stuckMs: 500,
-  resolveMs: 0,
+  hintMs: 0,
 });
 
 interface WordHistory {
@@ -68,6 +68,9 @@ interface WordHistory {
   established: boolean;
 }
 
+/** Als Anstoß genug (Aymans Wunsch), der ganze Vers wäre zu viel. */
+const HINT_WORDS = 2;
+
 /** Das gerade gesprochene Wort wird oft noch umgedeutet. Was so lange richtig war, stimmt. */
 const ESTABLISHED_MS = 3000;
 
@@ -77,6 +80,8 @@ export interface LiveFeedbackState {
   readonly errors: ReadonlyMap<string, WordHistory>;
   /** Seit wann ein Wort zwei vergebliche Anläufe hat oder erst falsch und dann richtig war */
   readonly stuck: ReadonlyMap<string, number>;
+  /** In dieser Pause wurde schon geholfen. */
+  readonly hinted: boolean;
   /** Uhrzeit des letzten Zwischenstands in ms */
   readonly at: number;
   /** Verse, für die schon der „fertig“-Klang kam. */
@@ -89,6 +94,7 @@ export const INITIAL_LIVE_FEEDBACK: LiveFeedbackState = {
   cued: new Map(),
   errors: new Map(),
   stuck: new Map(),
+  hinted: false,
   at: 0,
   completed: new Set(),
   flawed: new Set(),
@@ -167,10 +173,15 @@ export function updateLiveFeedback(
   let currentVerse: number | null = null;
   const next = result.here ? words[result.here.word] : undefined;
   const inVerse = (w: WordResult): boolean => w.verse === next?.verse;
-  if (next && opt.resolveMs > 0 && quietMs >= opt.resolveMs && words.some((w) => inVerse(w) && prev.stuck.has(liveKey(w.verse, w.wordIndex)))) {
+  const silent = opt.hintMs > 0 && quietMs >= opt.hintMs;
+  let hinted = silent && prev.hinted;
+  if (next && silent && !hinted && words.some((w) => inVerse(w) && prev.stuck.has(liveKey(w.verse, w.wordIndex)))) {
+    hinted = true;
+    let left = HINT_WORDS;
     for (const w of words) {
       const key = liveKey(w.verse, w.wordIndex);
-      if (!inVerse(w) || w.wordIndex < next.wordIndex || w.status === 'correct' || cued.has(key)) continue;
+      if (left === 0 || !inVerse(w) || w.wordIndex < next.wordIndex || w.status === 'correct' || cued.has(key)) continue;
+      left--;
       cued.set(key, 'missing');
       flawed.add(w.verse);
       newMistakes.push({ key, verse: w.verse, wordIndex: w.wordIndex, kind: 'missing' });
@@ -260,7 +271,7 @@ export function updateLiveFeedback(
   }
 
   return {
-    state: { cued, errors, stuck, at, completed, flawed },
+    state: { cued, errors, stuck, hinted, at, completed, flawed },
     display: { words: displayWords, extraWords: result.extraWords, recitedCount, correctCount },
     newMistakes,
     newCompletedVerses,
