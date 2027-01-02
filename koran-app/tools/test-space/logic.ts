@@ -30,3 +30,4 @@ export { CTC_BLANK, CTC_CHARS, CTC_VOCAB_SIZE, SAMPLES_PER_FRAME } from '@/recit
 export { alignStrict } from '@/recitation/acoustic/recheck';
 export { createEars } from '@/recitation/acoustic/earModels';
 export { decodeFrames, encodeFrames } from '@/recitation/acoustic/fixtureCodec';
+export { countTries, markStuck } from '@/recitation/tries';

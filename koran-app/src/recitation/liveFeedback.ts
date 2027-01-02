@@ -12,6 +12,9 @@
  *    außer es folgen schon `confirmAfterFast` (4) richtige Wörter und das Wort galt
  *    nicht gerade eben noch als richtig. Das Modell ändert den offenen Teil manchmal ab.
  *    Gemessen wird Zeit, nicht die Zahl der Zwischenstände: Die kommen je nach Gerät mehrmals pro Sekunde.
+ *  - Hängen geblieben: Nach dem zweiten vergeblichen Anlauf an derselben Stelle (`tries.ts`) wird das Wort rot, ohne dass es
+ *    weitergehen muss, und bleibt rot, auch wenn es danach richtig kommt. Wer nach einem falschen Wort oder nach dem ersten neuen
+ *    Ansetzen `quietMs` (3 s) schweigt, weiß nicht weiter: Auch das zählt als Anlauf.
  *  - Fehlt ein ganzer Vers, genügt ein Zwischenstand: Wer schon im nächsten Vers ist, soll es sofort merken.
  *  - Unbestätigte Fehler werden neutral gezeigt (nicht rot).
  *  - Jedes Wort löst höchstens EINMAL einen Ton aus, auch wenn es später wieder
@@ -23,6 +26,8 @@
  */
 import type { AlignmentResult, WordResult } from '@/types';
 
+import { STUCK_TRIES } from './tries';
+
 export interface LiveFeedbackOptions {
   /** Richtige Wörter nach einem Fehler, bevor er bestätigt wird. */
   confirmAfter: number;
@@ -30,12 +35,18 @@ export interface LiveFeedbackOptions {
   confirmAfterFast: number;
   /** So lange muss der Fehler in allen Zwischenständen stehen. */
   stableMs: number;
+  /** So lange Stille heißt: kommt nicht weiter. */
+  quietMs: number;
+  /** Kürzer standhafte zweite Anläufe zählen nicht, der Abgleich schwankt beim Neuansetzen. */
+  stuckMs: number;
 }
 
 export const DEFAULT_LIVE_FEEDBACK: Readonly<LiveFeedbackOptions> = Object.freeze({
   confirmAfter: 2,
   confirmAfterFast: 4,
   stableMs: 2500,
+  quietMs: 3000,
+  stuckMs: 500,
 });
 
 export interface LiveFeedbackState {
@@ -43,6 +54,8 @@ export interface LiveFeedbackState {
   readonly cued: ReadonlySet<string>;
   /** Seit wann ein Wort ununterbrochen falsch/fehlend ist. `correct`: Es galt schon einmal als richtig. */
   readonly errors: ReadonlyMap<string, { since: number | null; correct: boolean }>;
+  /** Seit wann ein Wort zwei vergebliche Anläufe hat */
+  readonly stuck: ReadonlyMap<string, number>;
   /** Uhrzeit des letzten Zwischenstands in ms */
   readonly at: number;
   /** Verse, für die schon der „fertig“-Klang kam. */
@@ -54,6 +67,7 @@ export interface LiveFeedbackState {
 export const INITIAL_LIVE_FEEDBACK: LiveFeedbackState = {
   cued: new Set(),
   errors: new Map(),
+  stuck: new Map(),
   at: 0,
   completed: new Set(),
   flawed: new Set(),
@@ -64,6 +78,8 @@ export interface LiveMistake {
   verse: number;
   wordIndex: number;
   kind: 'wrong' | 'missing';
+  /** Zweimal nicht weitergekommen */
+  stuck?: boolean;
 }
 
 export interface LiveFeedbackUpdate {
@@ -77,6 +93,8 @@ export interface LiveFeedbackUpdate {
   newMistakes: LiveMistake[];
   /** Verse, die in diesem Schritt fehlerfrei fertig wurden. */
   newCompletedVerses: number[];
+  /** Wörter, an denen man schon vorbei ist, ohne dass sie sicher richtig oder falsch wären. */
+  passed: string[];
   /** Vers des zuletzt richtig erkannten Wortes (zum Mitscrollen), sonst `null`. */
   currentVerse: number | null;
 }
@@ -93,12 +111,16 @@ function neutral({ heard: _heard, ...word }: WordResult): WordResult {
   return { ...word, status: 'pending' };
 }
 
-/** Verarbeitet einen neuen Zwischen-Abgleich (Gesamttext bis jetzt). `at` = Uhrzeit in ms, gleichmäßig laufend. */
+/**
+ * Verarbeitet einen neuen Zwischen-Abgleich (Gesamttext bis jetzt). `at` = Uhrzeit in ms, gleichmäßig laufend.
+ * `quietMs` = wie lange schon niemand mehr spricht.
+ */
 export function updateLiveFeedback(
   prev: LiveFeedbackState,
   result: AlignmentResult,
   at: number,
   options: Partial<LiveFeedbackOptions> = {},
+  quietMs = 0,
 ): LiveFeedbackUpdate {
   const opt = { ...DEFAULT_LIVE_FEEDBACK, ...options };
   const words = result.words;
@@ -109,11 +131,14 @@ export function updateLiveFeedback(
   for (let i = n - 1; i >= 0; i--) correctAfter[i] = correctAfter[i + 1] + (words[i].status === 'correct' ? 1 : 0);
   const correctAfterOf = (i: number) => correctAfter[i + 1];
 
+  const here = result.here && quietMs >= opt.quietMs ? result.here : null;
+  const stuck = new Map<string, number>();
   const cued = new Set(prev.cued);
   const errors = new Map<string, { since: number | null; correct: boolean }>();
   const completed = new Set(prev.completed);
   const flawed = new Set(prev.flawed);
   const newMistakes: LiveMistake[] = [];
+  const passed: string[] = [];
   const displayWords: WordResult[] = new Array<WordResult>(n);
   const said = new Set(words.filter((w) => w.status !== 'missing').map((w) => w.verse));
   let currentVerse: number | null = null;
@@ -124,7 +149,27 @@ export function updateLiveFeedback(
     const w = words[i];
     const key = liveKey(w.verse, w.wordIndex);
     let shown: WordResult;
-    if (w.status === 'correct') {
+    const tries = (w.tries ?? 0) + (here?.word === i ? 1 : 0);
+    if (tries >= STUCK_TRIES || prev.stuck.has(key)) stuck.set(key, prev.stuck.get(key) ?? at);
+    const since = stuck.get(key);
+    if (since !== undefined && (here?.word === i || at - since >= opt.stuckMs)) {
+      shown = { ...w, status: 'wrong', tries: Math.max(tries, STUCK_TRIES) };
+      delete shown.heard;
+      if (w.status === 'correct') currentVerse = w.verse;
+      if (!flawed.has(w.verse) || !cued.has(key)) {
+        flawed.add(w.verse);
+        cued.add(key);
+        newMistakes.push({ key, verse: w.verse, wordIndex: w.wordIndex, kind: 'wrong', stuck: true });
+      }
+    } else if (here?.word === i && here.wrong) {
+      // Falsch gesagt, und dann nichts mehr: Darauf wartet man sonst vergeblich.
+      shown = { ...w, status: 'wrong' };
+      if (!cued.has(key)) {
+        cued.add(key);
+        flawed.add(w.verse);
+        newMistakes.push({ key, verse: w.verse, wordIndex: w.wordIndex, kind: 'wrong' });
+      }
+    } else if (w.status === 'correct') {
       shown = w;
       errors.set(key, { since: null, correct: true });
       currentVerse = w.verse;
@@ -150,6 +195,7 @@ export function updateLiveFeedback(
       }
     } else {
       shown = neutral(w);
+      if (correctAfterOf(i) >= opt.confirmAfterFast) passed.push(key);
     }
     displayWords[i] = shown;
     if (shown.status === 'correct') correctCount++;
@@ -175,10 +221,11 @@ export function updateLiveFeedback(
   }
 
   return {
-    state: { cued, errors, at, completed, flawed },
+    state: { cued, errors, stuck, at, completed, flawed },
     display: { words: displayWords, extraWords: result.extraWords, recitedCount, correctCount },
     newMistakes,
     newCompletedVerses,
+    passed,
     currentVerse,
   };
 }

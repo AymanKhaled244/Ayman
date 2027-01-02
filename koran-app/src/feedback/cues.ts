@@ -20,7 +20,7 @@ import type { MistakeSound } from '@/types';
 type ExpoAudioModule = typeof import('@/audio/player');
 type HapticsModule = typeof import('expo-haptics');
 type AudioPlayer = ReturnType<ExpoAudioModule['createAudioPlayer']>;
-type CueName = 'mistake-1' | 'mistake-2' | 'mistake-3' | 'verse-done';
+type CueName = 'mistake-1' | 'mistake-2' | 'mistake-3' | 'verse-done' | 'record-start' | 'record-stop';
 
 export interface CueSettings {
   sounds: boolean;
@@ -41,6 +41,10 @@ function source(name: CueName): number {
       return require('../../assets/sounds/mistake-2.m4a') as number;
     case 'mistake-3':
       return require('../../assets/sounds/mistake-3.m4a') as number;
+    case 'record-start':
+      return require('../../assets/sounds/record-start.m4a') as number;
+    case 'record-stop':
+      return require('../../assets/sounds/record-stop.m4a') as number;
     default:
       return require('../../assets/sounds/verse-done.m4a') as number;
   }
@@ -109,6 +113,8 @@ export function preloadCues(settings: Pick<CueSettings, 'sounds' | 'mistakeSound
   if (!settings.sounds) return;
   player(`mistake-${settings.mistakeSound}`);
   player('verse-done');
+  player('record-start');
+  player('record-stop');
 }
 
 let lastMistakeAt = -Infinity;
@@ -134,6 +140,15 @@ export function cueVerseDone(settings: Pick<CueSettings, 'sounds'>, now: number 
   lastVerseAt = now;
   play('verse-done');
   return true;
+}
+
+/** Die Aufnahme läuft jetzt wirklich (steigend) bzw. ist zu Ende (fallend). */
+export function cueRecording(on: boolean, settings: CueSettings): void {
+  if (settings.sounds) play(on ? 'record-start' : 'record-stop');
+  if (settings.haptics) {
+    const h = haptics();
+    h?.impactAsync(h.ImpactFeedbackStyle.Light).catch(() => undefined);
+  }
 }
 
 /** Einstellungen: gewählten Ton einmal vorspielen (ohne Drosselung). */

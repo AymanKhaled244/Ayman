@@ -181,3 +181,7 @@ Android-App (APK) mit allem gebaut am 29.12. (Commit f2a37e8), noch nicht gestar
 
 ## Sicherheit
 Vor jedem Veröffentlichen `npm run sicherheit` (mit APK: `-- app.apk`). Neue Adressen an drei Stellen eintragen: `tools/security/check.mjs`, CSP in `tools/web-app/build.mjs`, Datenschutzerklärung. Die CSP verbietet zur Laufzeit erzeugte Skripte; nach Änderungen daran Aufnahme, Anhören und „Du“ im Browser testen. Mehr: `docs/sicherheit.md`.
+
+## Hängen bleiben (02.01.2027)
+`src/recitation/tries.ts` zählt vergebliche Anläufe am ganzen Weg durch den Ton (`AcousticResult.path`), live über `LiveAligner`/`updateLiveFeedback`, nach dem Stopp mit `markStuck`. Ein ganzer übersprungener Vers kostet im Abgleich fest 20 (`omitVerse`); bei 12 gingen Tests mit echten Aufnahmen kaputt. Gemessen an nurlingo-Aufnahmen (46 harmlose Wiederholungen sind dort beschriftet), 52 von 162 ausgewertet.
+

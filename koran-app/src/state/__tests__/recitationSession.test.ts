@@ -234,7 +234,7 @@ describe('nextStartVerse', () => {
 describe('memorize helpers', () => {
   const counts = [2, 3, 1];
 
-  it('reveals correct words, keeps wrong ones hidden and completes perfect verses', () => {
+  it('reveals everything that was recited and notes what was not right', () => {
     const r = makeResult([
       [1, 'correct'],
       [1, 'correct'],
@@ -244,18 +244,32 @@ describe('memorize helpers', () => {
       [3, 'pending'],
     ]);
     const a = applyMemorizeAttempt(new Set(), r);
-    expect([...a.revealed].sort()).toEqual(['1:0', '1:1', '2:0']);
+    expect([...a.revealed].sort()).toEqual(['1:0', '1:1', '2:0', '2:1', '2:2']);
     expect(a.completedVerses).toEqual([1]);
-    expect(a.wrongKeys).toEqual(['2:1']);
-    expect(a.newlyRevealed).toBe(3);
+    expect([...a.notes]).toEqual([['2:1', 'wrong'], ['2:2', 'missing']]);
+    expect(a.newlyRevealed).toBe(5);
   });
 
-  it('accumulates over attempts and does not flash already revealed words', () => {
+  it('does not leave a gap for words that were said but not heard for sure', () => {
+    const r = makeResult([[1, 'correct'], [1, 'vowel'], [1, 'correct'], [2, 'unsure'], [2, 'pending'], [2, 'correct'], [2, 'correct'], [2, 'correct'], [3, 'pending']]);
+    const a = applyMemorizeAttempt(new Set(), r);
+    expect(a.revealed.has('3:0')).toBe(false);
+    expect(a.revealed.size).toBe(8);
+    expect([...a.notes]).toEqual([['1:1', 'vowel'], ['2:0', 'unsure'], ['2:1', 'unsure']]);
+    expect(a.completedVerses).toEqual([1, 2]);
+  });
+
+  it('keeps a skipped verse hidden, so it can still be recited', () => {
+    const a = applyMemorizeAttempt(new Set(), makeResult([[1, 'correct'], [2, 'missing'], [2, 'missing'], [3, 'correct']]));
+    expect([...a.revealed]).toEqual(['1:0', '3:0']);
+    expect([...a.notes.keys()]).toEqual(['2:0', '2:1']);
+  });
+
+  it('accumulates over attempts', () => {
     const first = applyMemorizeAttempt(new Set(), makeResult([[1, 'correct'], [1, 'wrong']]));
     const second = applyMemorizeAttempt(first.revealed, makeResult([[1, 'wrong'], [1, 'correct']]));
     expect([...second.revealed].sort()).toEqual(['1:0', '1:1']);
-    expect(second.wrongKeys).toEqual([]);
-    expect(second.newlyRevealed).toBe(1);
+    expect(second.newlyRevealed).toBe(0);
     // Not completed: no single attempt had every word right.
     expect(second.completedVerses).toEqual([]);
   });

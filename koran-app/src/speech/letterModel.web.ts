@@ -4,6 +4,7 @@ import { EAR_NAMES, type EarName } from '@/recitation/acoustic/ears';
 import { hear, recognizeRecitation, type RecognizeInput, type RecognizeOutcome } from '@/recitation/acoustic/recognize';
 
 import { createGrowingWavReader } from './liveAudio';
+import { muteStart } from './pcm';
 import * as engine from './web/engine';
 
 export const RECOGNITION_MESSAGES = {
@@ -11,7 +12,8 @@ export const RECOGNITION_MESSAGES = {
   failed: 'Die Auswertung der Aufnahme ist fehlgeschlagen. Bitte versuche es noch einmal.',
 } as const;
 
-type EvaluationOptions = Pick<RecognizeInput, 'surah' | 'startVerse' | 'cancelled' | 'onProgress'>;
+/** `muteMs`: So lange ist am Anfang der Startton zu hören und wird ausgeblendet. */
+type EvaluationOptions = Pick<RecognizeInput, 'surah' | 'startVerse' | 'cancelled' | 'onProgress'> & { muteMs?: number };
 
 async function load(): Promise<void> {
   try {
@@ -21,10 +23,10 @@ async function load(): Promise<void> {
   }
 }
 
-export async function recognizeRecording(wavUri: string, _modelPath: string, options: EvaluationOptions): Promise<RecognizeOutcome> {
+export async function recognizeRecording(wavUri: string, _modelPath: string, { muteMs = 0, ...options }: EvaluationOptions): Promise<RecognizeOutcome> {
   await load();
   const reader = createGrowingWavReader(wavUri);
-  const samples = await reader.readNew().finally(() => reader.close());
+  const samples = muteStart(await reader.readNew().finally(() => reader.close()), muteMs);
   const input: RecognizeInput = { ...options, samples, letters: engine.letters };
   if (!engine.isLight()) {
     const ears = Object.fromEntries(EAR_NAMES.map((name) => [name, (pcm: Int16Array) => engine.ear(name, pcm)])) as Record<

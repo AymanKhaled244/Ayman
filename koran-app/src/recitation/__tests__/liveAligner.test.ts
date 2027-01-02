@@ -154,11 +154,52 @@ describe('LiveAligner: Aufwand und Schnittstellen', () => {
     expect(await run(concatFrames([gap, gap]))).toEqual({ calls: 2, status: Array(3).fill('missing') });
   });
 
-  it('gibt auf, wenn der Ton minutenlang zu keiner Stelle passt', async () => {
+  it('findet wieder hinein, auch wenn der Ton minutenlang zu keiner Stelle passte', async () => {
     const aligner = new LiveAligner(2, 1);
-    const other = speak(getRefWords(55, 1, 78).map((w) => w.display));
-    aligner.commit(other, false);
-    aligner.commit(other, false);
-    await expect(aligner.align(null)).rejects.toThrow('passt zu keiner Stelle');
+    const other = speak(getRefWords(55, 1, 40).map((w) => w.display));
+    aligner.commit(speak(text.slice(0, 20)), false);
+    await aligner.align(null);
+    for (let i = 0; i < 4; i++) {
+      aligner.commit(other, false);
+      await aligner.align(null);
+    }
+    aligner.commit(speak(text.slice(18, 45)), false);
+    const { words } = await aligner.align(null);
+    expect(words.slice(26, 44).filter((w) => w.status === 'correct').length).toBeGreaterThan(14);
+  });
+
+  it('merkt sich vergebliche Anläufe, auch über abgeschlossenen Ton hinweg', async () => {
+    const aligner = new LiveAligner(2, 2);
+    const words = getRefWords(2, 2, 12).map((w) => w.display);
+    aligner.commit(speak(words.slice(0, 9)), false);
+    expect((await aligner.align(null)).here).toEqual({ word: 9, wrong: false });
+    aligner.commit(speak(words.slice(6, 9)), false);
+    expect((await aligner.align(null)).words[9].tries).toBe(1);
+    aligner.commit(speak(words.slice(6, 9)), false);
+    expect((await aligner.align(null)).words[9].tries).toBe(2);
+    for (let i = 9; i < 69; i += 10) {
+      aligner.commit(speak(words.slice(i, i + 10)), false);
+      const result = await aligner.align(null);
+      expect(result.words[9]).toMatchObject({ status: 'correct', tries: 2 });
+      expect(result.words.filter((w) => w.tries)).toHaveLength(1);
+    }
+  });
+
+  it('ein übersprungener langer Vers fällt auf, sobald der nächste läuft', async () => {
+    // Al-Baqara 2:20, dann gleich 2:22: 2:21 fehlt. Und 2:281 → 2:283 über den längsten Vers des Korans (128 Wörter).
+    for (const [from, next] of [[20, 22], [281, 283]] as const) {
+      const aligner = new LiveAligner(2, from);
+      const spoken = getRefWords(2, from, from).map((w) => w.display);
+      const after = getRefWords(2, next, next).map((w) => w.display);
+      aligner.commit(speak(spoken), false);
+      await aligner.align(null);
+      for (let i = 0; i < 20; i += 4) {
+        aligner.commit(speak(after.slice(i, i + 4)), false);
+        await aligner.align(null);
+      }
+      const { words } = await aligner.align(null);
+      expect(words.filter((w) => w.verse === next - 1).every((w) => w.status === 'missing')).toBe(true);
+      expect(words.filter((w) => w.verse === next).slice(0, 18).every((w) => w.status === 'correct')).toBe(true);
+    }
   });
 });

@@ -5,7 +5,7 @@ Erzeugt die Rückmelde-Töne der App rein synthetisch (kein fremdes Audiomateria
     python3 tools/sounds/generate_sounds.py
 
 Schreibt:
-  assets/sounds/mistake-1.m4a … mistake-3.m4a, verse-done.m4a   (AAC, klein)
+  assets/sounds/mistake-1.m4a … mistake-3.m4a, verse-done.m4a, record-start.m4a, record-stop.m4a   (AAC, klein)
   docs/sound-options/*.wav                                       (zum Anhören)
 
 Gestaltung: tief, kurz, weich. iPhone-Lautsprecher geben unter ~300 Hz kaum etwas
@@ -126,6 +126,20 @@ def verse_done():
     return finish(lowpass(x, 3500), -18, fade_ms=60)
 
 
+def two_notes(first, second):
+    """Aufnahme beginnt (steigend) oder endet (fallend): zwei kurze, weiche Töne, 190 ms. Kurz, weil das Mikrofon schon mithört."""
+    t = t_axis(0.19)
+
+    def note(freq, start, tau):
+        tt = np.maximum(t - start, 0)
+        tt[0] = 1e-9
+        y = partial(tt, freq, 1.0, 0.006, tau) + partial(tt, freq * 2, 0.25, 0.004, tau * 0.5)
+        y[t < start] = 0
+        return y
+
+    return finish(lowpass(note(first, 0.0, 0.035) + note(second, 0.08, 0.045), 3000), -14)
+
+
 def write_wav(path, x):
     data = (np.clip(x, -1, 1) * 32767).astype('<i2')
     with wave.open(path, 'wb') as w:
@@ -150,6 +164,8 @@ def main():
         'mistake-2': (bloop(), 'fehler-ton-2-tiefes-blopp'),
         'mistake-3': (double_thud(), 'fehler-ton-3-doppel-dumpf'),
         'verse-done': (verse_done(), 'vers-fertig-klang'),
+        'record-start': (two_notes(523.25, 783.99), 'aufnahme-beginnt'),  # C5 → G5
+        'record-stop': (two_notes(783.99, 523.25), 'aufnahme-endet'),
     }
     for name, (x, preview_name) in sounds.items():
         wav = os.path.join(PREVIEW, preview_name + '.wav')

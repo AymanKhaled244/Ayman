@@ -4,7 +4,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 import { BISMILLAH, getSurah, getVerseWords } from '@/quran';
 import { pageParts } from '@/quran/pages';
 import { verseMarker } from '@/state/format';
-import type { WordMark } from '@/state/wordMarks';
+import { isHiddenMark, type WordMark } from '@/state/wordMarks';
 import { useTheme, type Palette } from '@/theme';
 
 import { WordDot } from './WordDot';
@@ -149,7 +149,7 @@ function wordColor(mark: WordMark, c: Palette): string {
   if (mark === 'wrong') return c.wrong;
   if (mark === 'missing') return c.missing;
   if (mark === 'vowel') return c.vowel;
-  return mark === 'hidden' || mark === 'hiddenWrong' ? INVISIBLE : c.ink;
+  return isHiddenMark(mark) ? INVISIBLE : c.ink;
 }
 
 interface GlyphsProps {
@@ -186,7 +186,7 @@ interface WordProps {
 const Word = memo(function Word({ surah, verse, index, text, mark, font, chosen, speaking, onPress }: WordProps) {
   const t = useTheme();
   const c = t.colors;
-  const hidden = mark === 'hidden' || mark === 'hiddenWrong';
+  const hidden = isHiddenMark(mark);
   return (
     <Pressable
       onPress={() => onPress(surah, verse, index)}
@@ -194,7 +194,7 @@ const Word = memo(function Word({ surah, verse, index, text, mark, font, chosen,
       style={[styles.word, { height: font * LINE, backgroundColor: speaking ? c.accentSoft : chosen ? c.highlight : undefined }]}>
       <Glyphs text={text} font={font} color={wordColor(mark, c)} family={t.quran.fontFamily} />
       {hidden ? (
-        <View style={[styles.gap, { bottom: font * 0.35, backgroundColor: mark === 'hidden' ? c.inkFaint : c.wrong }]} />
+        <View style={[styles.gap, { bottom: font * 0.35, backgroundColor: mark === 'hidden' ? c.inkFaint : mark === 'hiddenMissing' ? c.missing : c.wrong }]} />
       ) : mark !== 'plain' ? (
         <View style={styles.dot}>
           <View style={{ transform: [{ scale: Math.min(1, font / 24) }] }}>

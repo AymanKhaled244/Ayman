@@ -6,9 +6,12 @@ import { wordKey } from './recitationSession';
  * - plain: normal (auch für 'pending')
  * - correct / wrong / vowel / missing / unsure: Ergebnis im Üben-Modus
  * - hidden: verdeckt (Auswendig)
- * - hiddenWrong: verdeckt, aber gerade falsch gesagt (blinkt kurz rot)
+ * - hiddenWrong / hiddenMissing: verdeckt, aber falsch gesagt oder mit dem ganzen Vers übersprungen
  */
-export type WordMark = 'plain' | 'correct' | 'wrong' | 'vowel' | 'missing' | 'unsure' | 'hidden' | 'hiddenWrong';
+export type WordMark = 'plain' | 'correct' | 'wrong' | 'vowel' | 'missing' | 'unsure' | 'hidden' | 'hiddenWrong' | 'hiddenMissing';
+
+export const isHiddenMark = (mark: WordMark | undefined): mark is 'hidden' | 'hiddenWrong' | 'hiddenMissing' =>
+  mark === 'hidden' || mark === 'hiddenWrong' || mark === 'hiddenMissing';
 
 function statusToMark(status: WordStatus | undefined): WordMark {
   switch (status) {
@@ -35,27 +38,28 @@ export function practiceMarks(statuses: readonly WordStatus[] | undefined, wordC
   return any ? marks : null;
 }
 
-/** Auswendig: ab dem Startvers verdeckt, aufgedeckte Wörter normal. `null` = ganz sichtbar. */
+/**
+ * Auswendig: ab dem Startvers verdeckt, aufgedeckte Wörter normal. `notes`: was beim letzten Aufsagen nicht stimmte.
+ * `null` = ganz sichtbar und ohne Markierung.
+ */
 export function memorizeMarks(
   verse: number,
   wordCount: number,
   startVerse: number,
   revealed: ReadonlySet<string>,
-  flash: ReadonlySet<string>,
+  notes: ReadonlyMap<string, WordStatus>,
 ): WordMark[] | null {
   if (verse < startVerse) return null;
   const marks: WordMark[] = new Array(wordCount);
-  let anyHidden = false;
+  let any = false;
   for (let i = 0; i < wordCount; i++) {
     const key = wordKey(verse, i);
-    if (revealed.has(key)) {
-      marks[i] = 'plain';
-    } else {
-      marks[i] = flash.has(key) ? 'hiddenWrong' : 'hidden';
-      anyHidden = true;
-    }
+    const note = notes.get(key);
+    if (revealed.has(key)) marks[i] = statusToMark(note);
+    else marks[i] = note === 'wrong' ? 'hiddenWrong' : note === 'missing' ? 'hiddenMissing' : 'hidden';
+    if (marks[i] !== 'plain') any = true;
   }
-  return anyHidden ? marks : null;
+  return any ? marks : null;
 }
 
 /** Vergleicht zwei Markierungslisten inhaltlich (für React.memo). */

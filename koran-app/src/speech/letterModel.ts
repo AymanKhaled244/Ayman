@@ -13,6 +13,7 @@ import { hear, recognizeRecitation, type RecognizeInput, type RecognizeOutcome }
 
 import * as quranEar from '../../modules/quran-ear';
 import { createGrowingWavReader } from './liveAudio';
+import { muteStart } from './pcm';
 import { EAR_MODELS } from './modelConfig';
 import { isSpeechSupported, unsupportedReason } from './support';
 
@@ -95,7 +96,8 @@ async function loadEars(modelPath: string): Promise<Ears | undefined> {
   });
 }
 
-type EvaluationOptions = Pick<RecognizeInput, 'surah' | 'startVerse' | 'cancelled' | 'onProgress'>;
+/** `muteMs`: So lange ist am Anfang der Startton zu hören und wird ausgeblendet. */
+type EvaluationOptions = Pick<RecognizeInput, 'surah' | 'startVerse' | 'cancelled' | 'onProgress'> & { muteMs?: number };
 
 /** Wertet eine fertige WAV-Aufnahme aus (16 kHz, mono, 16 bit). Wirft Fehler mit deutscher Meldung. */
 export async function recognizeRecording(wavUri: string, modelPath: string, options: EvaluationOptions): Promise<RecognizeOutcome> {
@@ -112,12 +114,12 @@ export async function recognizeRecording(wavUri: string, modelPath: string, opti
   }
 }
 
-async function evaluate(wavUri: string, modelPath: string, options: EvaluationOptions): Promise<RecognizeOutcome> {
+async function evaluate(wavUri: string, modelPath: string, { muteMs = 0, ...options }: EvaluationOptions): Promise<RecognizeOutcome> {
   await enqueue(() => load(modelPath));
   let samples: Int16Array;
   const reader = createGrowingWavReader(wavUri);
   try {
-    samples = await reader.readNew();
+    samples = muteStart(await reader.readNew(), muteMs);
   } catch (error) {
     if (__DEV__) console.warn('[speech] WAV lesen fehlgeschlagen', error);
     throw new Error(RECOGNITION_MESSAGES.failed);

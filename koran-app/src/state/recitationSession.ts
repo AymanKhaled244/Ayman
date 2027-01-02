@@ -4,6 +4,8 @@
  */
 import type { AlignmentResult, TimeSpan, WordStatus } from '@/types';
 
+import { STUCK_TRIES } from '@/recitation/tries';
+
 import { clipFor } from './ownClips';
 
 // ---------------------------------------------------------------------------
@@ -107,8 +109,8 @@ export function isSessionBusy(state: SessionState): boolean {
 // ---------------------------------------------------------------------------
 
 export interface Mistake {
-  /** 'vowel' = Aussprache prüfen, 'verse' = ganzer Vers ausgelassen (`wordIndex` 0, `expected` = erstes Wort) */
-  kind: 'wrong' | 'vowel' | 'missing' | 'verse';
+  /** 'vowel' = Aussprache prüfen, 'stuck' = zweimal nicht weitergekommen, 'verse' = ganzer Vers ausgelassen (`wordIndex` 0, `expected` = erstes Wort) */
+  kind: 'wrong' | 'vowel' | 'missing' | 'stuck' | 'verse';
   verse: number;
   wordIndex: number;
   expected: string;
@@ -154,7 +156,7 @@ export function summarizeResult(result: AlignmentResult): ResultSummaryData {
       if (w.wordIndex === 0) mistakes.push({ kind: 'verse', verse: w.verse, wordIndex: 0, expected: w.display, ...clip });
     } else if (w.status === 'wrong' || w.status === 'vowel' || w.status === 'missing') {
       mistakes.push({
-        kind: w.status,
+        kind: w.status === 'wrong' && (w.tries ?? 0) >= STUCK_TRIES ? 'stuck' : w.status,
         verse: w.verse,
         wordIndex: w.wordIndex,
         expected: w.display,
@@ -244,38 +246,44 @@ export interface MemorizeAttempt {
   revealed: Set<string>;
   /** Verse, in denen in diesem Versuch jedes Wort richtig war. */
   completedVerses: number[];
-  /** Falsch gesagte Wörter, die verdeckt bleiben (kurz rot aufblinken). */
-  wrongKeys: string[];
+  /** Was nicht stimmte oder nicht sicher zu hören war, je Wort: bleibt als Markierung stehen. */
+  notes: Map<string, WordStatus>;
   /** Anzahl neu aufgedeckter Wörter. */
   newlyRevealed: number;
 }
 
+/**
+ * Deckt alles auf, woran man schon vorbei ist: Gesagtes ohne Markierung, Fehler farbig. Ein Strich ohne Erklärung sähe aus, als hätte
+ * die App das Wort überhört. Nur ein ganz übersprungener Vers bleibt verdeckt, den kann man noch aufsagen.
+ */
 export function applyMemorizeAttempt(revealed: ReadonlySet<string>, result: AlignmentResult): MemorizeAttempt {
   const next = new Set(revealed);
-  const wrongKeys: string[] = [];
-  const verseAllCorrect = new Map<number, boolean>();
+  const notes = new Map<string, WordStatus>();
+  const verses = new Map<number, { correct: number; known: number; words: number }>();
+  const skipped = omittedVerses(result);
+  const until = result.words.findLastIndex((w) => w.status !== 'pending');
   let newlyRevealed = 0;
 
-  for (const w of result.words) {
+  result.words.forEach((w, i) => {
     const key = wordKey(w.verse, w.wordIndex);
-    const prev = verseAllCorrect.get(w.verse);
-    verseAllCorrect.set(w.verse, (prev ?? true) && w.status === 'correct');
-    if (w.status === 'correct') {
-      if (!next.has(key)) {
-        next.add(key);
-        newlyRevealed++;
-      }
-    } else if (w.status === 'wrong' && !next.has(key)) {
-      wrongKeys.push(key);
-    }
-  }
+    const verse = verses.get(w.verse) ?? { correct: 0, known: 0, words: 0 };
+    verses.set(w.verse, verse);
+    verse.words++;
+    if (w.status === 'correct') verse.correct++;
+    if (i > until) return;
+    // Überhört mitten im Rezitierten: weder richtig noch falsch.
+    const status = w.status === 'pending' ? 'unsure' : w.status;
+    if (status === 'correct' || status === 'vowel' || status === 'unsure') verse.known++;
+    if (status !== 'correct') notes.set(key, status);
+    if (skipped.has(w.verse) || next.has(key)) return;
+    next.add(key);
+    newlyRevealed++;
+  });
 
-  const completedVerses: number[] = [];
-  for (const [verse, ok] of verseAllCorrect) {
-    if (ok) completedVerses.push(verse);
-  }
-  completedVerses.sort((a, b) => a - b);
-  return { revealed: next, completedVerses, wrongKeys, newlyRevealed };
+  // Auswendig heißt: Die Wörter saßen. Ein unsicherer Vokal ändert daran nichts, zu viel Ungehörtes schon.
+  const completedVerses = [...verses].filter(([, v]) => v.known === v.words && v.correct * 2 > v.words).map(([verse]) => verse);
+  completedVerses.sort((x, y) => x - y);
+  return { revealed: next, completedVerses, notes, newlyRevealed };
 }
 
 /** Deckt einen ganzen Vers auf. */

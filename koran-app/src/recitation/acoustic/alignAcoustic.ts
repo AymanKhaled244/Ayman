@@ -33,6 +33,8 @@ export interface AcousticCosts {
   omit: number;
   /** jedes weitere direkt danach */
   omitNext: number;
+  /** ein ganzer Vers, egal wie lang */
+  omitVerse: number;
   /** je Buchstabe im Einschub */
   insertLetter: number;
   /** je Buchstabe im ersetzten Wort */
@@ -50,6 +52,7 @@ export const DEFAULT_ACOUSTIC_COSTS: AcousticCosts = {
   insert: 3,
   omit: 6,
   omitNext: 1,
+  omitVerse: 20,
   insertLetter: 1,
   substituteLetter: 0.5,
   repeat: 3,
@@ -154,7 +157,19 @@ export interface FrameSpan {
   to: number;
 }
 
+/** Ein Wort auf dem Weg durch den Ton, in der Reihenfolge, in der es gesagt (oder ausgelassen) wurde. */
+export interface PathStep {
+  /** bei `extra`: das Wort, vor dem etwas eingeschoben wurde */
+  word: number;
+  status: 'correct' | 'wrong' | 'missing' | 'extra';
+  span: FrameSpan | null;
+  /** Gehörte Buchstaben, die zu keinem erwarteten Wort gehören (bei `extra` und überlangen `wrong`) */
+  extra?: number;
+}
+
 export interface AcousticResult extends AlignmentResult {
+  /** Der ganze Weg, auch Wiederholungen: `words` kennt nur den letzten Versuch. */
+  path: PathStep[];
   /** Wo im Ton jedes Wort steht; `null`, wenn es dort nicht vorkommt */
   spans: (FrameSpan | null)[];
 }
@@ -164,6 +179,7 @@ interface Trace {
   spans: (FrameSpan | null)[];
   /** wo ein zuletzt falsches Wort in einem früheren Durchgang schon richtig war */
   earlier: (FrameSpan | null)[];
+  path: PathStep[];
 }
 
 /** Rechenstand des Abgleichs: `forward` rechnet Rahmen für Rahmen weiter, `readBack` liest den besten Weg ab. */
@@ -175,6 +191,8 @@ interface Lattice {
   startAt: ReadonlySet<number>;
   firstWord: number;
   jump: { from: number; to: number } | null;
+  /** Endet hier ein Vers: die Wortgrenze, an der er anfängt, sonst -1 */
+  verseFrom: Int32Array;
   /** nächster zu rechnender Rahmen; fertig, sobald größer als `audio.frames` */
   t: number;
   width: number;
@@ -200,12 +218,13 @@ function createLattice(
   firstWord: number,
   jump: { from: number; to: number } | null,
   costs: AcousticCosts,
+  verseFrom = new Int32Array(starts.length).fill(-1),
 ): Lattice {
   const bounds = starts.length;
   const width = 3 * bounds + 2 * letters.length;
   const rows = audio.frames + 1;
   return {
-    audio, costs, letters: Uint8Array.from(letters), starts, startAt, firstWord, jump, t: 0, width,
+    audio, costs, letters: Uint8Array.from(letters), starts, startAt, firstWord, jump, verseFrom, t: 0, width,
     cur: new Float64Array(width).fill(IMPOSSIBLE),
     next: new Float64Array(width),
     back: new Uint8Array(rows * width),
@@ -221,7 +240,7 @@ function createLattice(
 
 /** Rechnet bis vor Rahmen `until`. Die innerste Schleife der App: läuft auf dem Handy ohne JIT, deshalb ohne Hilfsfunktionen. */
 function forward(l: Lattice, until: number): void {
-  const { audio, costs, letters, starts, startAt, firstWord, jump, width, back, edge, rewind, B, D, run, reached, queue } = l;
+  const { audio, costs, letters, starts, startAt, firstWord, jump, verseFrom, width, back, edge, rewind, B, D, run, reached, queue } = l;
   const { scores, onsets } = audio;
   const T = audio.frames;
   const N = starts.length - 1;
@@ -278,6 +297,12 @@ function forward(l: Lattice, until: number): void {
         const more = D[w - 1] - costs.omitNext;
         D[w] = first > more ? first : more;
         run[w] = first >= more ? 1 : run[w - 1] + 1;
+        // Ein ganzer Vers kostet gleich viel, ob er 5 oder 50 Wörter hat: Man überspringt ihn in einem Rutsch.
+        const verse = verseFrom[w];
+        if (verse >= 0 && B[verse] - costs.omitVerse > D[w]) {
+          D[w] = B[verse] - costs.omitVerse;
+          run[w] = w - verse;
+        }
         if (D[w] > best) {
           best = D[w];
           src = OMIT_BASE + run[w];
@@ -394,7 +419,9 @@ function readBack(l: Lattice, end: 'free' | 'last' | 'forced'): Trace {
   const status = new Array<S>(N).fill(S.Pending);
   const spans = new Array<FrameSpan | null>(N).fill(null);
   const earlier = new Array<FrameSpan | null>(N).fill(null);
+  const path: PathStep[] = [];
   const mark = (word: number, value: S, span: FrameSpan | null = null): void => {
+    path.push({ word, status: value === S.Correct ? 'correct' : value === S.Wrong ? 'wrong' : 'missing', span });
     if (status[word] === S.Wrong && value === S.Correct) earlier[word] ??= span;
     const skipped = status[word] === S.Missing || status[word] === S.Unheard;
     if (status[word] !== S.Pending && !(skipped && value === S.Correct)) return;
@@ -423,7 +450,9 @@ function readBack(l: Lattice, end: 'free' | 'last' | 'forced'): Trace {
       for (let k = count; k > 0; k--) mark(--w, S.Missing);
     } else if (src === FROM_PAUSE || src === FROM_INSERT) {
       const x = src === FROM_PAUSE ? w : oI + w;
+      const end = t;
       while (back[t-- * width + x] !== ENTER);
+      if (src === FROM_INSERT) path.push({ word: w, status: 'extra', span: { from: t, to: end } });
     } else if (src === FROM_SUBSTITUTE) {
       w--;
       const end = t;
@@ -444,7 +473,7 @@ function readBack(l: Lattice, end: 'free' | 'last' | 'forced'): Trace {
       mark(w, S.Correct, { from: t, to: end });
     }
   }
-  return { status, spans, earlier };
+  return { status, spans, earlier, path: path.reverse() };
 }
 
 const TO_STATUS: Record<S, WordStatus> = {
@@ -470,9 +499,15 @@ function prepare(reference: readonly RefWord[], audio: AcousticFrames, costs: Ac
     starts.push(letters.length);
   }
   const k = intro.length;
+  const verseFrom = new Int32Array(starts.length).fill(-1);
+  let from = 0;
+  reference.forEach((word, i) => {
+    if (i > 0 && reference[i - 1].verse !== word.verse) from = i;
+    if (i + 1 < reference.length && reference[i + 1].verse !== word.verse && reference[from].wordIndex === 0) verseFrom[k + i + 1] = k + from;
+  });
   const startAt = new Set([0, ISTIADHA.length, k]);
   const jump = basmalaIsText ? null : { from: ISTIADHA.length, to: k };
-  return { lattice: createLattice(audio, letters, starts, startAt, k, jump, costs), intro: k };
+  return { lattice: createLattice(audio, letters, starts, startAt, k, jump, costs, verseFrom), intro: k };
 }
 
 /** So viele Buchstaben mehr als erwartet machen ein falsches Wort verdächtig lang. */
@@ -484,7 +519,7 @@ function isTooLong(word: string, audio: AcousticFrames, span: FrameSpan): boolea
 }
 
 /** Vor dem Wort darf beliebig viel anderes stehen, gleich dahinter nichts. */
-const TAIL_COSTS: AcousticCosts = { substitute: 6, insert: 2, omit: 6, omitNext: 1, insertLetter: 0, substituteLetter: 0, repeat: 6 };
+const TAIL_COSTS: AcousticCosts = { substitute: 6, insert: 2, omit: 6, omitNext: 1, omitVerse: 20, insertLetter: 0, substituteLetter: 0, repeat: 6 };
 
 /**
  * Wer einen Vers früher anfängt oder neu ansetzt, sagt vor dem erwarteten Wort noch viel anderes. Ein einziges
@@ -521,6 +556,13 @@ function forgiveDropouts({ status, spans }: Trace, onsets: Uint8Array): void {
   }
 }
 
+function pathStep({ status, span }: PathStep, word: number, reference: readonly RefWord[], audio: AcousticFrames): PathStep {
+  if (!span || (status !== 'extra' && status !== 'wrong')) return { word, status, span };
+  const heard = audio.onsets.subarray(span.from, span.to).reduce((a, b) => a + b, 0);
+  const expected = status === 'wrong' ? wordClasses(reference[word].display).length : 0;
+  return { word, status, span, extra: Math.max(0, heard - expected) };
+}
+
 function finish(reference: readonly RefWord[], audio: AcousticFrames, trace: Trace, intro: number): AcousticResult {
   forgiveDropouts(trace, audio.onsets);
   const status = trace.status.slice(intro);
@@ -542,6 +584,7 @@ function finish(reference: readonly RefWord[], audio: AcousticFrames, trace: Tra
     recitedCount: words.filter((x) => x.status !== 'pending').length,
     correctCount: words.filter((x) => x.status === 'correct').length,
     spans,
+    path: trace.path.filter((s) => s.word >= intro).map((s) => pathStep(s, s.word - intro, reference, audio)),
   };
 }
 

@@ -58,6 +58,8 @@ const mockLetters = async (pcm: Int16Array) => {
 const mockBroken = { on: false, save: false };
 const mockKept = 'file:///docs/recordings/1.wav';
 const mockCues: string[] = [];
+/** Töne zum Beginn und Ende der Aufnahme */
+const mockMic: string[] = [];
 const mockDeleted: string[] = [];
 const mockSaved: [string, number, number][] = [];
 const mockRecorder = { running: false, stops: 0, uri: 'file:///cache/a.wav' };
@@ -66,6 +68,7 @@ jest.mock('@/feedback/cues', () => ({
   preloadCues: jest.fn(),
   cueMistake: () => mockCues.push('mistake'),
   cueVerseDone: () => mockCues.push('verse'),
+  cueRecording: (on: boolean) => mockMic.push(on ? 'an' : 'aus'),
 }));
 jest.mock('@/recordings/store', () => ({
   saveRecording: async (uri: string, surah: number, result: AlignmentResult) => {
@@ -148,7 +151,7 @@ const speak = (from: number, to: number) => {
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   jest.useFakeTimers();
-  mockSpoken.length = mockCues.length = mockDeleted.length = mockSaved.length = 0;
+  mockMic.length = mockSpoken.length = mockCues.length = mockDeleted.length = mockSaved.length = 0;
   mockWrong = -1;
   mockBroken.save = false;
   mockRecorder.stops = 0;
@@ -263,6 +266,7 @@ describe('useRecitationSession', () => {
     const final: AlignmentResult = onResult.mock.lastCall[0];
     expect(final.words.filter((w) => w.status === 'wrong')).toHaveLength(1);
     expect(mockCues.filter((c) => c === 'mistake')).toHaveLength(1);
+    expect(mockMic).toEqual(['an', 'aus']);
     expect(session.liveStatus).toBe('off');
   });
 

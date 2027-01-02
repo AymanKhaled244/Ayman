@@ -153,10 +153,10 @@ describe('LiveTranscriber', () => {
     expect(lt.tailMs).toBe(0);
   });
 
-  it('reports tooSlow after two steps slower than the step budget (first run exempt)', async () => {
+  it('shortens the tail after two slow steps and reports tooSlow only when that did not help', async () => {
     const h = harness(3500); // 3,5 s Rechenzeit je Schritt, erlaubt sind 3 s
     const lt = new LiveTranscriber(h.deps, { commitMinMs: 60000, maxTailMs: 60000 });
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 4; i++) {
       h.feed(audio([1, 2, 3, 4, 5]));
       await lt.step();
       expect(lt.tooSlow).toBe(false);
@@ -170,7 +170,7 @@ describe('LiveTranscriber', () => {
     const h = harness(4000);
     const lt = new LiveTranscriber(h.deps, { commitMinMs: 60000, maxTailMs: 60000 });
     // Jeder Schritt bekommt so viel neues Audio, wie der vorige gerechnet hat (4 s).
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 5; i++) {
       h.feed(audio([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]));
       await lt.step();
     }

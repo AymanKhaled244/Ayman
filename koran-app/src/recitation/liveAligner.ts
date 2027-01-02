@@ -16,12 +16,23 @@ import { CLASS_COUNT, CTC_VOCAB_SIZE, wordClasses } from './acoustic/vocab';
 import { countWords } from './countWords';
 import { DEFAULT_LIVE_FEEDBACK } from './liveFeedback';
 import { softenMuqattaat } from './muqattaat';
+import { countTries } from './tries';
 
 /**
- * Obergrenze für Rahmen × Buchstaben je Schritt. Wird nur erreicht, wenn der Ton lange zu nichts passt
- * (falsche Sure) und deshalb kein Wort feststeht.
+ * Obergrenze für Rahmen × Buchstaben je Schritt. Wird erreicht, wenn lange kein Wort feststeht: Jemand hängt an einer Stelle und setzt
+ * immer wieder neu an, oder er sagt etwas ganz anderes. Dann wird der ältere Ton vorzeitig abgeschlossen (`letGo`).
  */
-const MAX_WORK = 1_500_000;
+const MAX_WORK = 1_000_000;
+/** So viele gesagte Wörter danach genügen dafür. */
+const LET_GO_AFTER = 4;
+/** Passt gar nichts, bleiben die letzten 12 s: Vielleicht findet er mit ihnen wieder hinein. */
+const LOST_KEEP_FRAMES = 300;
+/**
+ * So viele Buchstaben nach dem letzten richtigen Wort passen zu nichts: Vielleicht wurde ein langer Vers übersprungen, dann wird weiter
+ * hinten gesucht. Immer so weit zu suchen wäre auf dem Handy zu langsam.
+ */
+const ADRIFT_LETTERS = 12;
+const SKIP_LETTERS = 900;
 
 /** So viele Wörter kann ein Schnitt höchstens unkenntlich machen. */
 const MAX_CUT_WORDS = 2;
@@ -72,6 +83,13 @@ export class LiveAligner {
   private cuts: number[] = [];
   /** Fehlende Wörter, deren Stelle schon nochmal angehört wurde: `true` = dort war doch etwas zu hören. */
   private readonly checked = new Map<number, boolean>();
+  /** Vergebliche Anläufe und schon einmal richtige Wörter aus dem Ton, der nicht mehr da ist (Index in `reference`) */
+  private readonly failed = new Map<number, number>();
+  private readonly done = new Set<number>();
+  /** Das zuletzt Gesagte passte zu nichts */
+  private adrift = false;
+  /** Letzter Abgleich, solange `committed` seitdem vorne nicht gekürzt wurde */
+  private last: { result: AcousticResult; words: WordResult[] } | null = null;
 
   /** `hear` hört ein Stück Ton nochmal an. Ohne `hear` gilt ein fehlendes Wort sofort als ausgelassen. */
   constructor(
@@ -91,15 +109,25 @@ export class LiveAligner {
 
   /** Ergebnis für alles bisher Gehörte; `tail` = noch offener Ton am Ende, zählt nur für diesen Schritt. */
   async align(tail: LiveFrames | null): Promise<AlignmentResult> {
-    const audio = tail ? concatLive([this.committed, tail]) : this.committed;
+    const whole = (): LiveFrames => (tail ? concatLive([this.committed, tail]) : this.committed);
+    let audio = whole();
+    if (audio.frames * this.window(this.settled.length, audio).letters > MAX_WORK) {
+      this.letGo();
+      audio = whole();
+    }
     const first = this.settled.length;
-    const { end, letters } = this.window(first, audio);
-    if (audio.frames * letters > MAX_WORK) throw new Error('Ton passt zu keiner Stelle ab dem Startvers');
+    const { end } = this.window(first, audio);
     const result = await alignAcousticPaced(this.reference.slice(first, end), audio);
     const fresh = this.forgiveCuts(result, softenMuqattaat(result.words));
-    const words = [...this.settled, ...(await this.confirmMissing(result, this.holdEarly(result, fresh), audio))];
-    this.settle(result, words);
-    return { words, extraWords: [], ...countWords(words) };
+    const open = await this.confirmMissing(result, this.holdEarly(result, fresh), audio);
+    const { failed, here } = this.tries(result);
+    for (const [i, n] of failed) if (open[i]) open[i] = { ...open[i], tries: n };
+    const words = [...this.settled, ...open];
+    this.last = { result, words };
+    const until = result.spans.reduce((to, s, i) => (s && result.words[i].status === 'correct' ? Math.max(to, s.to) : to), 0);
+    this.adrift = audio.onsets.subarray(until).reduce((a, b) => a + b, 0) >= ADRIFT_LETTERS;
+    this.settle(result, words, MAX_REPEAT_WORDS);
+    return { words, extraWords: [], ...countWords(words), here: here && { ...here, word: here.word + first } };
   }
 
   /** So viel Text könnte im Ton stecken (wie `pickVerseWindowByLetters`, aber ab einem beliebigen Wort). */
@@ -109,6 +137,13 @@ export class LiveAligner {
     let end = first;
     let letters = 0;
     while (end < this.reference.length && letters < heard * 1.5 + 100) letters += this.letterCounts[end++];
+    if (!this.adrift) return { end, letters };
+    // Dazu der angefangene Vers bis zum Ende und zwei weitere.
+    const most = letters + SKIP_LETTERS;
+    for (let more = 0; end < this.reference.length && letters < most; ) {
+      if (end > 0 && this.reference[end].verse !== this.reference[end - 1].verse && ++more > 2) break;
+      letters += this.letterCounts[end++];
+    }
     return { end, letters };
   }
 
@@ -182,20 +217,50 @@ export class LiveAligner {
     return false;
   }
 
-  private settle(result: AcousticResult, words: readonly WordResult[]): void {
+  /** Vergebliche Anläufe je offenem Wort, samt denen aus schon abgeschlossenem Ton. Index wie in `result.words`. */
+  private tries({ path }: AcousticResult): { failed: Map<number, number>; here: { word: number; wrong: boolean } | null } {
+    const first = this.settled.length;
+    const open = this.reference.slice(first);
+    const { failed, here } = countTries(path, open, [...this.done].map((i) => i - first));
+    for (const [i, n] of this.failed) if (i >= first) failed.set(i - first, (failed.get(i - first) ?? 0) + n);
+    return { failed, here };
+  }
+
+  /** Schließt alles bis zum letzten Wort ab, nach dem schon `needed` weitere dran waren. */
+  private settle(result: AcousticResult, words: readonly WordResult[], needed: number): boolean {
     const { spans } = result;
     let after = 0; // Wörter, die danach schon dran waren
     let nextFrom = this.committed.frames; // Anfang des frühesten Wortes danach
     for (let i = spans.length - 1; i >= 0; i--) {
       const span = spans[i];
-      if (span && after >= MAX_REPEAT_WORDS && result.words[i].status === 'correct' && span.to <= nextFrom) {
+      if (span && after >= needed && result.words[i].status === 'correct' && span.to <= nextFrom) {
+        this.closeUntil(span.to, result);
         this.settled = words.slice(0, this.settled.length + i + 1);
-        this.committed = framesFrom(this.committed, span.to);
-        this.cuts = this.cuts.map((c) => c - span.to).filter((c) => c >= -CUT_REACH);
-        return;
+        return true;
       }
       if (span) nextFrom = Math.min(nextFrom, span.from);
       if (result.words[i].status !== 'pending') after++;
     }
+    return false;
+  }
+
+  /** Kürzt den Ton vorne und merkt sich, was er über die Anläufe verrät. Vor dem Ändern von `settled` aufrufen. */
+  private closeUntil(frame: number, result: AcousticResult | null): void {
+    const first = this.settled.length;
+    if (result) {
+      const before = result.path.filter((s) => s.span !== null && s.span.to <= frame);
+      const { failed, done } = countTries(before, this.reference.slice(first), [...this.done].map((i) => i - first));
+      for (const [i, n] of failed) this.failed.set(first + i, (this.failed.get(first + i) ?? 0) + n);
+      for (const i of done) this.done.add(first + i);
+    }
+    this.committed = framesFrom(this.committed, frame);
+    this.cuts = this.cuts.map((c) => c - frame).filter((c) => c >= -CUT_REACH);
+    this.last = null;
+  }
+
+  /** Zu viel offener Ton: mit weniger Gewissheit abschließen als sonst, damit es weitergeht. */
+  private letGo(): void {
+    if (this.last && this.settle(this.last.result, this.last.words, LET_GO_AFTER)) return;
+    if (this.committed.frames > LOST_KEEP_FRAMES) this.closeUntil(this.committed.frames - LOST_KEEP_FRAMES, this.last?.result ?? null);
   }
 }

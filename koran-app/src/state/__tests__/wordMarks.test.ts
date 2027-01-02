@@ -19,15 +19,15 @@ describe('practiceMarks', () => {
 
 describe('memorizeMarks', () => {
   it('shows verses before the start verse normally', () => {
-    expect(memorizeMarks(1, 3, 2, new Set(), new Set())).toBeNull();
+    expect(memorizeMarks(1, 3, 2, new Set(), new Map())).toBeNull();
   });
 
   it('hides unrevealed words and flashes wrong ones', () => {
-    expect(memorizeMarks(2, 3, 2, new Set(['2:0']), new Set(['2:2']))).toEqual(['plain', 'hidden', 'hiddenWrong']);
+    expect(memorizeMarks(2, 3, 2, new Set(['2:0']), new Map([['2:0', 'vowel'], ['2:2', 'missing']]))).toEqual(['vowel', 'hidden', 'hiddenMissing']);
   });
 
   it('returns null once a verse is fully revealed', () => {
-    expect(memorizeMarks(2, 2, 1, new Set(['2:0', '2:1']), new Set())).toBeNull();
+    expect(memorizeMarks(2, 2, 1, new Set(['2:0', '2:1']), new Map())).toBeNull();
   });
 });
 

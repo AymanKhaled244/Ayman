@@ -15,8 +15,9 @@
  *        festschreiben, den Rest neu anhören.
  *  4. Mit dem Soll-Text abgleichen (`LiveAligner`).
  *  5. Zu langsam? Braucht das Rechnen länger als ein Schritt dauern darf
- *     (`maxStepMs`, zweimal hintereinander), meldet `tooSlow` – der Aufrufer
- *     schaltet dann auf die normale Auswertung nach dem Stopp zurück.
+ *     (`maxStepMs`, zweimal hintereinander), bleibt der Schwanz ab dann kürzer.
+ *     Reicht auch das nicht, meldet `tooSlow` – der Aufrufer schaltet dann für
+ *     diese Aufnahme auf die normale Auswertung nach dem Stopp zurück.
  *
  * Keine nativen Abhängigkeiten (alles injiziert) → mit Jest testbar.
  */
@@ -31,6 +32,7 @@ import {
   isQuiet,
   msToSamples,
   samplesToMs,
+  SILENCE_RMS_MIN,
   silenceThreshold,
   trailingSilenceMs,
 } from './pcm';
@@ -70,8 +72,10 @@ export interface LiveTranscriberConfig {
    * das neue Audio mit der Rechenzeit mit, ein langsames Gerät fiele so nie auf.
    */
   maxStepMs: number;
-  /** So viele zu langsame Schritte hintereinander → `tooSlow`. */
+  /** So viele zu langsame Schritte hintereinander → kürzerer Schwanz, danach `tooSlow`. */
   maxSlowSteps: number;
+  /** Längster Schwanz auf langsamen Geräten */
+  shortTailMs: number;
 }
 
 export const DEFAULT_LIVE_CONFIG: Readonly<LiveTranscriberConfig> = Object.freeze({
@@ -83,6 +87,7 @@ export const DEFAULT_LIVE_CONFIG: Readonly<LiveTranscriberConfig> = Object.freez
   splitReserveMs: 1500,
   maxStepMs: 3000,
   maxSlowSteps: 2,
+  shortTailMs: 7000,
 });
 
 export interface LiveStepResult {
@@ -92,6 +97,8 @@ export interface LiveStepResult {
   processingMs: number;
   /** Dauer des in diesem Schritt neu hinzugekommenen Audios in ms. */
   newAudioMs: number;
+  /** So lange ist es am Ende schon still, in ms */
+  quietMs: number;
 }
 
 export class LiveTranscriber {
@@ -103,6 +110,10 @@ export class LiveTranscriber {
   private evaluation: AlignmentResult | null = null;
   private firstRun = true;
   private slowStreak = 0;
+  private short = false;
+  private quietMs = 0;
+  /** Stille-Schwelle aus dem letzten längeren Stück */
+  private threshold = SILENCE_RMS_MIN;
 
   constructor(deps: LiveTranscriberDeps, config: Partial<LiveTranscriberConfig> = {}) {
     this.deps = deps;
@@ -111,7 +122,7 @@ export class LiveTranscriber {
 
   /** Erkennung kommt nicht hinterher → Live-Modus für diese Runde abschalten. */
   get tooSlow(): boolean {
-    return this.slowStreak >= this.config.maxSlowSteps;
+    return this.short && this.slowStreak >= this.config.maxSlowSteps;
   }
 
   /** Länge des noch offenen Audios in ms (für Tests/Diagnose). */
@@ -125,7 +136,10 @@ export class LiveTranscriber {
     const fresh = await this.deps.readNew();
     if (fresh.length > 0) this.tail = concatSamples(this.tail, fresh);
     const newAudioMs = samplesToMs(fresh.length);
-    if (this.tail.length < msToSamples(c.minTailMs)) return { evaluation: this.evaluation, processingMs: 0, newAudioMs };
+    if (this.tail.length < msToSamples(c.minTailMs)) {
+      if (fresh.length > 0) this.quietMs = isQuiet(frameRms(fresh), this.threshold) ? this.quietMs + newAudioMs : 0;
+      return { evaluation: this.evaluation, processingMs: 0, newAudioMs, quietMs: this.quietMs };
+    }
 
     const startedAt = now();
     let heardAnything = false;
@@ -137,9 +151,12 @@ export class LiveTranscriber {
 
     let rms = frameRms(this.tail);
     const threshold = silenceThreshold(rms);
-    const pauseAtEnd = trailingSilenceMs(rms, threshold) >= c.commitTrailingSilenceMs;
+    this.threshold = threshold;
+    const silentEnd = trailingSilenceMs(rms, threshold);
+    const pauseAtEnd = silentEnd >= c.commitTrailingSilenceMs;
+    this.quietMs = isQuiet(rms, threshold) ? this.quietMs + newAudioMs : silentEnd;
 
-    if (this.tailMs >= c.maxTailMs && !pauseAtEnd) {
+    if (this.tailMs >= (this.short ? c.shortTailMs : c.maxTailMs) && !pauseAtEnd) {
       // Regel B: zu lang ohne Pause → vorne an der besten Stelle abschneiden,
       // den vorderen Teil anhören und festschreiben; der Rest bleibt offen.
       const split = findSplitPoint(
@@ -174,7 +191,11 @@ export class LiveTranscriber {
     // Der erste Lauf lädt evtl. noch das Modell → nicht als „zu langsam“ werten.
     if (heardAnything && !this.firstRun) this.slowStreak = processingMs > c.maxStepMs ? this.slowStreak + 1 : 0;
     if (heardAnything) this.firstRun = false;
-    return { evaluation: this.evaluation, processingMs, newAudioMs };
+    if (!this.short && this.slowStreak >= c.maxSlowSteps) {
+      this.short = true;
+      this.slowStreak = 0;
+    }
+    return { evaluation: this.evaluation, processingMs, newAudioMs, quietMs: this.quietMs };
   }
 }
 

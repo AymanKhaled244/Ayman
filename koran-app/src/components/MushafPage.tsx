@@ -3,7 +3,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 
 import { getSurah } from '@/quran';
 import { LINES_PER_PAGE, MIN_GAP, MUSHAF_BASMALA, pageEm, pageLines, verseSign, type MushafLine, type MushafWord } from '@/quran/mushaf';
-import type { WordMark } from '@/state/wordMarks';
+import { isHiddenMark, type WordMark } from '@/state/wordMarks';
 import { useTheme, type Palette } from '@/theme';
 
 import { MushafFlow, type MushafPageProps } from './MushafFlow';
@@ -146,7 +146,7 @@ function TextLine({ page, line, size: smallest, height, inner, surah, start, mar
     return (
       <Pressable
         onPress={() => onWordPress(word.surah, word.verse, word.from)}
-        accessibilityLabel={isHidden(marks?.[word.from]) ? 'verdecktes Wort' : word.label}
+        accessibilityLabel={isHiddenMark(marks?.[word.from]) ? 'verdecktes Wort' : word.label}
         style={[styles.cell, { height }]}>
         {speaking ? <View style={[styles.speaking, { backgroundColor: c.accentSoft }]} /> : null}
         <Word text={word.glyphs} mark={worst(marks, word)} size={size} height={height} />
@@ -190,7 +190,6 @@ function TextLine({ page, line, size: smallest, height, inner, surah, start, mar
   );
 }
 
-const isHidden = (mark: WordMark | undefined): boolean => mark === 'hidden' || mark === 'hiddenWrong';
 
 /** Stehen zwei unserer Wörter in einem Feld (15:7), zählt das auffälligere. */
 function worst(marks: readonly WordMark[] | null, { from, to }: MushafWord): WordMark {
@@ -206,7 +205,7 @@ function wordColor(mark: WordMark, c: Palette): string {
   if (mark === 'wrong') return c.wrong;
   if (mark === 'missing') return c.missing;
   if (mark === 'vowel') return c.vowel;
-  return isHidden(mark) ? INVISIBLE : c.ink;
+  return isHiddenMark(mark) ? INVISIBLE : c.ink;
 }
 
 const Word = memo(function Word({ text, mark, size, height }: { text: string; mark: WordMark; size: number; height: number }) {
@@ -214,12 +213,12 @@ const Word = memo(function Word({ text, mark, size, height }: { text: string; ma
   return (
     <>
       <Glyphs text={text} size={size} color={wordColor(mark, c)} />
-      {isHidden(mark) ? (
-        <View style={[styles.cover, { bottom: height * 0.24, backgroundColor: mark === 'hidden' ? c.inkFaint : c.wrong }]} />
+      {isHiddenMark(mark) ? (
+        <View style={[styles.cover, { bottom: height * 0.24, backgroundColor: mark === 'hidden' ? c.inkFaint : mark === 'hiddenMissing' ? c.missing : c.wrong }]} />
       ) : mark !== 'plain' ? (
         <View style={styles.dot}>
           <View style={{ transform: [{ scale: Math.min(1, size / 26) }] }}>
-            <WordDot kind={mark as Exclude<WordMark, 'plain' | 'hidden' | 'hiddenWrong'>} />
+            <WordDot kind={mark as Exclude<WordMark, 'plain' | 'hidden' | 'hiddenWrong' | 'hiddenMissing'>} />
           </View>
         </View>
       ) : null}

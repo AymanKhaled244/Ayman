@@ -42,6 +42,8 @@ export interface WordResult extends RefWord {
   status: WordStatus;
   /** Was die Erkennung an dieser Stelle gehört hat (bei 'wrong' und 'vowel') */
   heard?: string;
+  /** So oft ging es hier nicht weiter und wurde neu angesetzt (fehlt = nie) */
+  tries?: number;
 }
 
 /** Bereich in der Aufnahme, in ms ab ihrem Anfang. */
@@ -60,6 +62,8 @@ export interface AlignmentResult {
   correctCount: number;
   /** Wann jedes Wort aus `words` in der Aufnahme zu hören ist; `null` = kein Ort (z. B. ausgelassen) */
   times?: (TimeSpan | null)[];
+  /** Nur live: wo der Ton gerade aufhört (Index in `words`). `wrong`: Das Wort dort war falsch. */
+  here?: { word: number; wrong: boolean } | null;
 }
 
 /** Zustand der Spracherkennung (alle Modelle zusammen) auf dem Gerät. */

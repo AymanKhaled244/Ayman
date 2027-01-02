@@ -4,7 +4,7 @@ import { StyleSheet, Text, View, type TextStyle } from 'react-native';
 import { isWordInRange } from '@/audio/playback';
 import { sameRange } from '@/audio/verseHighlight';
 import { verseMarker } from '@/state/format';
-import { sameMarks, type WordMark } from '@/state/wordMarks';
+import { isHiddenMark, sameMarks, type WordMark } from '@/state/wordMarks';
 import { useTheme, type Palette } from '@/theme';
 
 import { WordDot } from './WordDot';
@@ -47,6 +47,7 @@ function markStyle(mark: WordMark, c: Palette): TextStyle | undefined {
       return { color: c.vowel };
     case 'hidden':
     case 'hiddenWrong':
+    case 'hiddenMissing':
       return { color: INVISIBLE };
     default:
       return undefined;
@@ -74,7 +75,7 @@ function VerseTextBase({
 }: VerseTextProps) {
   const t = useTheme();
   const c = t.colors;
-  const anyHidden = !!marks && marks.some((m) => m === 'hidden' || m === 'hiddenWrong');
+  const anyHidden = !!marks && marks.some(isHiddenMark);
   // „Gerade gesprochen“ (Mitlesen oder angetippt): Salbei hinter dem Wort.
   const speaking: TextStyle = { backgroundColor: c.accentSoft };
 
@@ -88,7 +89,7 @@ function VerseTextBase({
   if (dots || anyHidden) {
     const cells = words.map((word, i) => {
       const mark = marks?.[i] ?? 'plain';
-      const hidden = mark === 'hidden' || mark === 'hiddenWrong';
+      const hidden = isHiddenMark(mark);
       return (
         <View key={i} style={styles.word}>
           {/* Der Rand gehört zum Text: Android schneidet Zeichen ab, die über ihr Feld hinausragen. */}
@@ -107,7 +108,7 @@ function VerseTextBase({
           </Text>
           <View style={styles.dot}>
             {isDot(mark) ? <WordDot kind={mark} /> : null}
-            {hidden ? <View style={[styles.gap, { backgroundColor: mark === 'hidden' ? c.inkFaint : c.wrong }]} /> : null}
+            {hidden ? <View style={[styles.gap, { backgroundColor: mark === 'hidden' ? c.inkFaint : mark === 'hiddenMissing' ? c.missing : c.wrong }]} /> : null}
           </View>
         </View>
       );
@@ -178,7 +179,7 @@ export const VerseText = memo(
 /** Allein stehend hält Android die Klammern um die Versnummer sonst für Text von links und dreht sie um. */
 const RTL_MARK = '\u200F';
 
-const isDot = (mark: WordMark): mark is 'correct' | 'wrong' | 'missing' | 'vowel' | 'unsure' => mark !== 'plain' && mark !== 'hidden' && mark !== 'hiddenWrong';
+const isDot = (mark: WordMark): mark is 'correct' | 'wrong' | 'missing' | 'vowel' | 'unsure' => mark !== 'plain' && !isHiddenMark(mark);
 
 const styles = StyleSheet.create({
   words: {

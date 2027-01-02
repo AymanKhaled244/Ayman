@@ -90,6 +90,15 @@ export function silenceThreshold(rms: Float32Array): number {
   return Math.min(SILENCE_RMS_MAX, Math.max(SILENCE_RMS_MIN, floor * 3));
 }
 
+/** Macht den Anfang einer Aufnahme still. `at`: Stelle dieses Abschnitts in der Aufnahme, in Samples. */
+export function muteStart(samples: Int16Array, ms: number, at = 0): Int16Array {
+  const end = msToSamples(ms) - at;
+  if (end <= 0) return samples;
+  const out = samples.slice();
+  out.fill(0, 0, Math.min(end, out.length));
+  return out;
+}
+
 /** Bleibt der ganze Abschnitt leiser als die Schwelle? */
 export function isQuiet(rms: Float32Array, threshold: number): boolean {
   for (let i = 0; i < rms.length; i++) if (rms[i] > threshold) return false;

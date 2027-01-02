@@ -1,5 +1,6 @@
 /// <reference types="jest" />
 import {
+  muteStart,
   bytesToSamples,
   concatSamples,
   findSplitPoint,
@@ -165,5 +166,16 @@ describe('planChunks', () => {
       expect(b - a).toBeLessThanOrEqual(msToSamples(28_000));
       if (i > 0) expect(a).toBe(chunks[i - 1][1]);
     }
+  });
+});
+
+describe('muteStart', () => {
+  it('silences only the beginning, also when it arrives in pieces', () => {
+    const loud = new Int16Array(16000).fill(1000);
+    const out = muteStart(loud, 500);
+    expect([out[7999], out[8000], loud[0]]).toEqual([0, 1000, 1000]);
+    const second = muteStart(loud.slice(0, 4000), 500, 6000);
+    expect([second[1999], second[2000]]).toEqual([0, 1000]);
+    expect(muteStart(loud, 500, 8000)).toBe(loud);
   });
 });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 
-import { cueMistake, cueVerseDone, preloadCues, type CueSettings } from '@/feedback/cues';
+import { cueMistake, cueRecording, cueVerseDone, preloadCues, type CueSettings } from '@/feedback/cues';
 import {
   INITIAL_LIVE_FEEDBACK,
   LiveAligner,
@@ -23,6 +23,7 @@ import {
   recognizeRecording,
   useRecitationRecorder,
 } from '@/speech';
+import { muteStart } from '@/speech/pcm';
 import { INITIAL_SESSION, isSessionBusy, sessionReducer, type SessionState } from '@/state/recitationSession';
 import type { AlignmentResult } from '@/types';
 
@@ -36,12 +37,10 @@ const LIVE_START_MS = 1000;
 /** Kommt in dieser Zeit kein Audio aus der wachsenden Datei an → Live aus. */
 const LIVE_NO_AUDIO_GIVE_UP_MS = 8000;
 
-/**
- * War die Live-Erkennung auf diesem Gerät schon einmal zu langsam, bleibt sie für
- * den Rest der App-Sitzung aus (spart Akku auf langsamen Handys; Auswertung nach
- * dem Stopp funktioniert wie gewohnt).
- */
-let liveTooSlowThisSession = false;
+/** So lange hört das Mikrofon am Anfang den Startton mit. */
+const START_CUE_MS = 500;
+/** So viele Schritte hintereinander dürfen scheitern (z. B. kurz zu wenig Speicher), bevor Live für diese Aufnahme aufgibt. */
+const LIVE_MAX_ERRORS = 4;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -135,7 +134,7 @@ export function useRecitationSession({
     cuesRef.current = cues;
   });
 
-  const liveWanted = live && isSpeechSupported() && !liveTooSlowThisSession;
+  const liveWanted = live && isSpeechSupported();
 
   // Modell und Töne vorladen, damit die erste Rückmeldung nicht wartet.
   useEffect(() => {
@@ -172,6 +171,16 @@ export function useRecitationSession({
     }
   }, [state]);
 
+  // Ton, wenn das Mikrofon wirklich läuft, und einer am Ende.
+  const phase = state.phase;
+  const lastPhase = useRef(phase);
+  useEffect(() => {
+    const before = lastPhase.current;
+    lastPhase.current = phase;
+    if (phase === 'recording' && before !== 'recording') cueRecording(true, cuesRef.current);
+    else if (phase === 'transcribing' && before === 'recording') cueRecording(false, cuesRef.current);
+  }, [phase]);
+
   // ----- Live-Rückmeldung während der Aufnahme ---------------------------------
   const recordingUri = recorder.recordingUri;
   const isRecording = state.phase === 'recording';
@@ -181,9 +190,14 @@ export function useRecitationSession({
     const from = runStart.current;
     const reader = createGrowingWavReader(recordingUri);
     const hear = (samples: Int16Array) => hearLive(samples, params.current.modelPath);
+    let read = 0;
     const transcriber = new LiveTranscriber(
       {
-        readNew: () => reader.readNew(),
+        readNew: async () => {
+          const fresh = await reader.readNew();
+          read += fresh.length;
+          return muteStart(fresh, cuesRef.current.sounds ? START_CUE_MS : 0, read - fresh.length);
+        },
         hear,
         aligner: new LiveAligner(params.current.surah, from, hear),
         now: () => Date.now(),
@@ -202,23 +216,31 @@ export function useRecitationSession({
       const startedAt = Date.now();
       let gotAudio = false;
       let shownLook = '';
+      let errors = 0;
       await sleep(LIVE_START_MS);
       while (alive()) {
-        const step = await transcriber.step();
+        const step = await transcriber.step().catch((e: unknown) => {
+          if (!alive() || ++errors >= LIVE_MAX_ERRORS) throw e;
+          return null;
+        });
         if (!alive()) return;
+        if (!step) {
+          await sleep(1000);
+          continue;
+        }
+        errors = 0;
         if (step.newAudioMs > 0) gotAudio = true;
         if (!gotAudio && Date.now() - startedAt > LIVE_NO_AUDIO_GIVE_UP_MS) {
           pause('keine Audiodaten während der Aufnahme');
           return;
         }
         if (transcriber.tooSlow) {
-          liveTooSlowThisSession = true;
           pause(`zu langsam: ${Math.round(step.processingMs)} ms Rechenzeit je Schritt`);
           return;
         }
         // Auch ohne neuen Ton (Pause) weiterzählen: Ein Fehler wird erst nach einer Weile bestätigt.
-        if (step.evaluation && step.evaluation.correctCount > 0) {
-          const update = updateLiveFeedback(feedbackRef.current, step.evaluation, Date.now() - startedAt);
+        if (step.evaluation && (step.evaluation.correctCount > 0 || step.evaluation.here)) {
+          const update = updateLiveFeedback(feedbackRef.current, step.evaluation, Date.now() - startedAt, {}, step.quietMs);
           feedbackRef.current = update.state;
           // Mehrmals pro Sekunde derselbe Stand: nicht jedes Mal neu zeichnen.
           const look = update.display.words.map((w) => w.status[0]).join('');
@@ -295,6 +317,7 @@ export function useRecitationSession({
       const outcome = await recognizeRecording(recorded, path, {
         surah: s,
         startVerse: from,
+        muteMs: cuesRef.current.sounds ? START_CUE_MS : 0,
         cancelled: () => token.current !== my,
       });
       if (token.current !== my) return;

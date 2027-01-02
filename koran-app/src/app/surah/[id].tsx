@@ -39,7 +39,7 @@ import {
 } from '@/state/recitationSession';
 import { memorizeMarks, practiceMarks, type WordMark } from '@/state/wordMarks';
 import { useTheme } from '@/theme';
-import type { AlignmentResult } from '@/types';
+import type { AlignmentResult, WordStatus } from '@/types';
 
 /** `memorize`: ab dem gewählten Vers ist alles verdeckt */
 type Mode = 'read' | 'memorize';
@@ -53,7 +53,7 @@ const FOOT = 32;
 const MIN_SCALE = 0.74;
 
 const EMPTY_SET: ReadonlySet<string> = new Set();
-const FLASH_MS = 1800;
+const NO_NOTES: ReadonlyMap<string, WordStatus> = new Map();
 export default function SurahScreen() {
   const params = useLocalSearchParams<{ id?: string; verse?: string }>();
   const surah = Number(params.id);
@@ -134,7 +134,8 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
   const [liveResult, setLiveResult] = useState<AlignmentResult | null>(null);
   // Auswendig
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(EMPTY_SET);
-  const [flash, setFlash] = useState<ReadonlySet<string>>(EMPTY_SET);
+  /** Was beim Aufsagen nicht stimmte, je Wort */
+  const [notes, setNotes] = useState<ReadonlyMap<string, WordStatus>>(NO_NOTES);
   const [lastAttempt, setLastAttempt] = useState<{ result: AlignmentResult; attempt: MemorizeAttempt; helped: number[] } | null>(null);
   const [checkVerse, setCheckVerse] = useState<number | null>(null);
   /** Verse, bei denen „Tipp“ oder „Vers zeigen“ geholfen hat: zählen erst ohne Hilfe als gelernt. */
@@ -172,7 +173,7 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
   // ----- Modus ---------------------------------------------------------------
   const resetMemorize = useCallback(() => {
     setRevealed(EMPTY_SET);
-    setFlash(EMPTY_SET);
+    setNotes(NO_NOTES);
     helpedVerses.current = new Set();
     setLastAttempt(null);
     setCheckVerse(null);
@@ -333,21 +334,6 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
   );
 
   // ----- Auswendig ---------------------------------------------------------------
-  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (flashTimer.current) clearTimeout(flashTimer.current);
-    },
-    [],
-  );
-
-  const flashKeys = useCallback((keys: readonly string[]) => {
-    if (keys.length === 0) return;
-    setFlash(new Set(keys));
-    if (flashTimer.current) clearTimeout(flashTimer.current);
-    flashTimer.current = setTimeout(() => setFlash(EMPTY_SET), FLASH_MS);
-  }, []);
-
   /**
    * Aufgedeckt VOR der laufenden Runde. Live werden richtig gesagte Wörter schon
    * während der Aufnahme aufgedeckt; das Endergebnis setzt dann auf diesem Stand
@@ -363,23 +349,22 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
         return;
       }
       if (roundBase.current === null) roundBase.current = revealedRef.current;
-      const correct: string[] = [];
-      for (const w of update.display.words) if (w.status === 'correct') correct.push(wordKey(w.verse, w.wordIndex));
-      const base = revealedRef.current;
-      if (correct.some((k) => !base.has(k))) {
-        setRevealed((prev) => {
-          const next = new Set(prev);
-          for (const k of correct) next.add(k);
-          return next;
-        });
+      const { words } = update.display;
+      // Ein ganz übersprungener Vers bleibt verdeckt, seine Striche werden farbig.
+      const said = new Set(words.filter((w) => w.status !== 'missing' && w.status !== 'pending').map((w) => w.verse));
+      const seen = [...update.passed];
+      const marks = new Map<string, WordStatus>();
+      for (const w of words) {
+        const key = wordKey(w.verse, w.wordIndex);
+        if (w.status === 'pending') continue;
+        if (w.status !== 'correct') marks.set(key, w.status);
+        if (said.has(w.verse)) seen.push(key);
       }
-      flashKeys(
-        update.newMistakes
-          .filter((m) => m.kind === 'wrong' && !base.has(m.key))
-          .map((m) => wordKey(m.verse, m.wordIndex)),
-      );
+      setNotes(marks);
+      const base = revealedRef.current;
+      if (seen.some((k) => !base.has(k))) setRevealed((prev) => new Set([...prev, ...seen]));
     },
-    [flashKeys, followLiveVerse],
+    [followLiveVerse],
   );
 
   const onMemorizeResult = useCallback(
@@ -392,9 +377,9 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
       const helped = attempt.completedVerses.filter((v) => helpedVerses.current.has(v));
       setLastAttempt({ result, attempt, helped });
       for (const v of attempt.completedVerses) if (!helped.includes(v)) markLearned(surah, v);
-      flashKeys(attempt.wrongKeys);
+      setNotes(attempt.notes);
     },
-    [flashKeys, markLearned, surah],
+    [markLearned, surah],
   );
 
   const lastHintVerse = useRef<number | null>(null);
@@ -435,14 +420,15 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
     [markLearned, goToVerse, setLastPosition, startVerse, surah, wordCounts],
   );
 
-  /** Mit Hilfe geschaffte Verse wieder verdecken, damit man sie ohne Hilfe aufsagt. */
-  const hideHelped = useCallback(
-    (verses: readonly number[]) => {
-      for (const v of verses) helpedVerses.current.delete(v);
-      setRevealed((prev) => verses.reduce<ReadonlySet<string>>((set, v) => hideVerse(set, v, wordCounts[v - 1] ?? 0), prev));
-      continueFrom(verses[0]);
+  /** Ab diesem Vers wieder alles verdecken und neu aufsagen. */
+  const hideFrom = useCallback(
+    (v: number) => {
+      helpedVerses.current.clear();
+      setRevealed((prev) => new Set([...prev].filter((key) => Number(key.split(':')[0]) < v)));
+      setNotes(NO_NOTES);
+      continueFrom(v);
     },
-    [continueFrom, wordCounts],
+    [continueFrom],
   );
 
   const onAgainVerse = useCallback(
@@ -462,10 +448,10 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
   const marksFor = useCallback(
     (v: number): WordMark[] | null => {
       const count = wordCounts[v - 1] ?? 0;
-      if (mode === 'memorize') return memorizeMarks(v, count, startVerse, revealed, flash);
+      if (mode === 'memorize') return memorizeMarks(v, count, startVerse, revealed, notes);
       return statusMap ? practiceMarks(statusMap.get(v), count) : null;
     },
-    [flash, mode, revealed, startVerse, statusMap, wordCounts],
+    [notes, mode, revealed, startVerse, statusMap, wordCounts],
   );
   const active = useMemo(() => (highlight?.words ? { verse: highlight.verse, words: highlight.words } : null), [highlight]);
   const sounding = useMemo(() => {
@@ -572,8 +558,8 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
           Vers {checkVerse}: Konntest du ihn?
         </Text>
         <View style={styles.pair}>
-          <Button label="Nochmal" variant="secondary" icon="retry" onPress={() => onAgainVerse(checkVerse)} style={styles.flex} />
-          <Button label="Konnte ich" icon="check" onPress={() => onKnew(checkVerse)} style={styles.flex} />
+          <Button label="Noch nicht" variant="secondary" icon="retry" onPress={() => onAgainVerse(checkVerse)} style={styles.flex} />
+          <Button label="Konnte" icon="check" onPress={() => onKnew(checkVerse)} style={styles.flex} />
         </View>
       </View>
     );
@@ -611,12 +597,41 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
         onBusyChange={setBusy}
         before={before}
         after={after}
-        renderResult={(result, from, again) => {
+        renderResult={(result, from, again, recordingUri) => {
           // Im ersten Bild nach dem Ergebnis ist `revealed` evtl. noch der alte Stand.
           const fresh = lastAttempt && lastAttempt.result === result;
           const attempt = fresh ? lastAttempt.attempt : applyMemorizeAttempt(revealed, result);
           const shown = fresh ? revealed : attempt.revealed;
           const helped = fresh ? lastAttempt.helped : [];
+          const summary = summarizeResult(result);
+          if (summary.mistakes.length > 0) {
+            return (
+              <ResultSummary
+                summary={summary}
+                statuses={result.words.map((w) => w.status)}
+                startVerse={from}
+                nextVerse={nextStartVerse(result, verseCount)}
+                skipToVerse={nextStartVerse(result, verseCount, from)}
+                onAgain={() => {
+                  again();
+                  hideFrom(from);
+                }}
+                onContinue={(v) => {
+                  again();
+                  hideFrom(v);
+                }}
+                onRestart={() => {
+                  again();
+                  hideFrom(1);
+                }}
+                onPlayWord={playMistake}
+                soundingKey={playingKey}
+                onPlayOwn={recordingUri ? (clip, key) => playOwn(recordingUri, key, clip) : undefined}
+                onStopOwn={stopOwn}
+                ownKey={ownAudio.playingKey}
+              />
+            );
+          }
           return (
             <MemorizeSummary
               completedVerses={attempt.completedVerses}
@@ -626,8 +641,7 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
               nextVerse={firstHiddenVerse(wordCounts, from, shown)}
               onAgain={() => {
                 again();
-                if (helped.length > 0) hideHelped(helped);
-                else if (!hintAvailable) resetMemorize();
+                hideFrom(helped.length > 0 ? helped[0] : from);
               }}
               onHint={giveHint}
               hintDisabled={!hintAvailable}
