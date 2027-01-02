@@ -4,7 +4,7 @@ import type { AlignmentResult, WordResult } from '@/types';
 
 import type { PathStep } from '../acoustic/alignAcoustic';
 import { INITIAL_LIVE_FEEDBACK, updateLiveFeedback } from '../liveFeedback';
-import { countTries, markStuck } from '../tries';
+import { countTries, keepMistakes, markMistakes } from '../tries';
 
 const ref = getRefWords(2, 2, 5);
 const c = (...words: number[]): PathStep[] => words.map((word) => ({ word, status: 'correct', span: { from: 0, to: 1 } }));
@@ -82,8 +82,48 @@ describe('hängen geblieben', () => {
 
   it('steht auch im Ergebnis nach dem Stopp, obwohl das Wort am Ende richtig war', () => {
     const path = c(0, 1, 2, 3, 2, 3, 1, 2, 3, 4, 5, 6, 7);
-    const marked = markStuck({ ...result(words(8)), path });
+    const marked = markMistakes({ ...result(words(8)), path, spans: ref.map(() => null) });
     expect(marked.words[4]).toMatchObject({ status: 'wrong', tries: 2 });
     expect([marked.correctCount, marked.recitedCount]).toEqual([7, 8]);
+  });
+
+  it('zuerst falsch, dann richtig: bleibt ein Fehler, und „Du“ spielt den falschen Versuch', () => {
+    const at = { from: 40, to: 60 };
+    const path: PathStep[] = [...c(0, 1, 2), { word: 3, status: 'extra', span: at, extra: 6 }, ...c(1, 2, 3, 4, 5)];
+    const marked = markMistakes({ ...result(words(6)), path, spans: ref.map(() => ({ from: 100, to: 110 })) });
+    expect(marked.words.filter((w) => w.status === 'wrong')).toMatchObject([{ slip: true }]);
+    expect(marked.words[3].status).toBe('wrong');
+    expect(marked.spans[3]).toEqual(at);
+    expect(marked.words[3].tries).toBeUndefined();
+  });
+
+  it('was live rot war oder gezeigt wurde, ist es auch im Ergebnis', () => {
+    const key = (i: number) => `${ref[i].verse}:${ref[i].wordIndex}`;
+    const kept = keepMistakes(result(words(6)), new Map([[key(2), 'wrong'], [key(7), 'missing']]));
+    expect([kept.words[2].status, kept.words[7].status, kept.words[3].status]).toEqual(['wrong', 'missing', 'correct']);
+    expect([kept.correctCount, kept.recitedCount]).toEqual([5, 7]);
+  });
+
+  it('einmal rot bleibt live rot', () => {
+    let u = updateLiveFeedback(INITIAL_LIVE_FEEDBACK, result(words(8, { 3: { status: 'wrong' } })), 0);
+    expect(u.newMistakes).toHaveLength(1);
+    u = updateLiveFeedback(u.state, result(words(10)), 3000);
+    expect(u.display.words[3].status).toBe('wrong');
+    expect(u.newMistakes).toHaveLength(0);
+  });
+
+  it('verdeckt: nach dem Hängenbleiben und fünf Sekunden Stille wird der Rest des Verses gezeigt', () => {
+    const end = ref.findLastIndex((w) => w.verse === 2);
+    const stuck = result(words(3, { 3: { tries: 2 } }), { word: 3, wrong: false });
+    let u = updateLiveFeedback(INITIAL_LIVE_FEEDBACK, stuck, 0, { resolveMs: 5000 }, 0);
+    u = updateLiveFeedback(u.state, stuck, 1000, { resolveMs: 5000 }, 1000);
+    expect(u.newMistakes.map((m) => m.wordIndex)).toEqual([3]);
+    expect(u.here).toEqual({ verse: 2, wordIndex: 3 });
+    const read = updateLiveFeedback(u.state, stuck, 6000, {}, 6000);
+    expect(read.newMistakes).toEqual([]);
+    u = updateLiveFeedback(u.state, stuck, 6000, { resolveMs: 5000 }, 5000);
+    expect(u.newMistakes.map((m) => m.wordIndex)).toEqual(Array.from({ length: end - 3 }, (_, i) => i + 4));
+    expect(u.display.words.slice(4, end + 1).every((w) => w.status === 'missing')).toBe(true);
+    expect(u.display.words[end + 1].status).toBe('pending');
   });
 });

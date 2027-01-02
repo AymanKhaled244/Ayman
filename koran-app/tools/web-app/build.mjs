@@ -53,12 +53,12 @@ await esbuild.build({
 const wasm = fs.readFileSync(path.join(path.dirname(fromSpace.resolve('onnxruntime-web/wasm')), 'ort-wasm-simd-threaded.wasm'));
 fs.writeFileSync(path.join(engine, 'ort.txt'), gzipSync(wasm, { level: 9 }).toString('base64'));
 fs.copyFileSync(path.join(here, 'tap.js'), path.join(engine, 'tap.js'));
-const MIME = { ttf: 'font/ttf', m4a: 'audio/mp4', png: 'image/png' };
+const MIME = { ttf: 'font/ttf', wav: 'audio/wav', png: 'image/png' };
 const scripts = path.join(dist, '_expo/static/js/web');
 let embedded = 0;
 for (const file of fs.readdirSync(scripts).filter((f) => f.endsWith('.js'))) {
   const at = path.join(scripts, file);
-  const js = fs.readFileSync(at, 'utf8').replace(/"(\/assets\/[^"]+\.(ttf|m4a|png))"/g, (_, url, type) => {
+  const js = fs.readFileSync(at, 'utf8').replace(/"(\/assets\/[^"]+\.(ttf|wav|png))"/g, (_, url, type) => {
     // expo-symbols bringt neun Strichstärken mit, die App zeichnet immer mit der normalen.
     if (/MaterialSymbols_(?!400Regular)/.test(url)) return '""';
     embedded++;

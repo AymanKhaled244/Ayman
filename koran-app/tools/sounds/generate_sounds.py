@@ -5,8 +5,8 @@ Erzeugt die Rückmelde-Töne der App rein synthetisch (kein fremdes Audiomateria
     python3 tools/sounds/generate_sounds.py
 
 Schreibt:
-  assets/sounds/mistake-1.m4a … mistake-3.m4a, verse-done.m4a, record-start.m4a, record-stop.m4a   (AAC, klein)
-  docs/sound-options/*.wav                                       (zum Anhören)
+  assets/sounds/mistake-1.wav … mistake-3.wav, verse-done.wav, record-start.wav, record-stop.wav
+  docs/sound-options/*.wav   (zum Anhören)
 
 Gestaltung: tief, kurz, weich. iPhone-Lautsprecher geben unter ~300 Hz kaum etwas
 wieder – deshalb tragen leise 2./3. Obertöne den Grundton (das Ohr ergänzt ihn).
@@ -14,7 +14,6 @@ Weicher Einschwung (~8–12 ms), glatter exponentieller Ausklang, Spitze bei −
 (Vers-fertig-Klang −18 dBFS), keine harten Höhen.
 """
 import os
-import subprocess
 import wave
 
 import numpy as np
@@ -62,7 +61,7 @@ def finish(x, peak_dbfs, fade_ms=25):
     x = x.copy()
     x[-n:] *= np.cos(0.5 * np.pi * np.arange(n) / n) ** 2
     x = x / np.max(np.abs(x)) * 10 ** (peak_dbfs / 20)
-    # 15 ms Stille vorne/hinten, damit AAC nichts abschneidet
+    # 15 ms Stille vorne/hinten, damit nichts knackt
     pad = np.zeros(int(SR * 0.015))
     return np.concatenate([pad, x, pad])
 
@@ -149,13 +148,6 @@ def write_wav(path, x):
         w.writeframes(data.tobytes())
 
 
-def to_m4a(wav, m4a):
-    subprocess.run(
-        ['ffmpeg', '-y', '-loglevel', 'error', '-i', wav, '-c:a', 'aac', '-b:a', '64k', '-ac', '1', m4a],
-        check=True,
-    )
-
-
 def main():
     os.makedirs(ASSETS, exist_ok=True)
     os.makedirs(PREVIEW, exist_ok=True)
@@ -170,7 +162,7 @@ def main():
     for name, (x, preview_name) in sounds.items():
         wav = os.path.join(PREVIEW, preview_name + '.wav')
         write_wav(wav, x)
-        to_m4a(wav, os.path.join(ASSETS, name + '.m4a'))
+        write_wav(os.path.join(ASSETS, name + '.wav'), x)
         print(f'{name}: {len(x) / SR * 1000:.0f} ms, Spitze {20 * np.log10(np.max(np.abs(x))):.1f} dBFS')
 
 

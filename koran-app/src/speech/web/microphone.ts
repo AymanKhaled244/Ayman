@@ -2,6 +2,8 @@
  * Mikrofon im Browser: Der Ton kommt direkt aus dem AudioWorklet und wird laufend auf 16 kHz gebracht. So gibt es ihn sofort für die
  * Punkte beim Rezitieren, und dieselben Samples gehen in die Auswertung.
  */
+import { setMicContext } from '@/feedback/micTone';
+
 import { PCM_SAMPLE_RATE } from '../pcm';
 import { to16k } from '../resample';
 
@@ -40,6 +42,8 @@ export function createResampler(rate: number): { push(samples: Float32Array): In
   };
 }
 
+const GOODBYE_MS = 700;
+
 export interface Microphone {
   /** Alle Samples seit dem Start, in Stücken */
   readonly parts: Int16Array[];
@@ -57,6 +61,7 @@ export async function openMicrophone(context: AudioContext, onEnd: () => void): 
   try {
     await context.audioWorklet.addModule(TAP);
     if (context.state !== 'running') await context.resume();
+    setMicContext(context);
   } catch (error) {
     stream.getTracks().forEach((track) => track.stop());
     throw error;
@@ -94,8 +99,12 @@ export async function openMicrophone(context: AudioContext, onEnd: () => void): 
       tap.port.onmessage = null;
       source.disconnect();
       tap.disconnect();
-      stream.getTracks().forEach((track) => track.stop());
-      context.close().catch(() => undefined);
+      // Gehört wird ab hier nichts mehr. Die Verbindung bleibt noch kurz offen, damit der Ton am Ende zu hören ist.
+      setTimeout(() => {
+        setMicContext(null);
+        stream.getTracks().forEach((track) => track.stop());
+        context.close().catch(() => undefined);
+      }, GOODBYE_MS);
     },
   };
 }

@@ -51,3 +51,4 @@ Im Ergebnis steht dieselbe Reihe noch einmal, ein Zeichen je Wort, in Leserichtu
 - Ergebnis zuerst eingeklappt, damit die Punkte auf der Seite zu sehen bleiben.
 - Zeichen am Wort: `WordDot`. In „Üben“ und „Auswendig“ steht jedes Wort für sich (`VerseText` mit `dots`), der Platz für den Punkt ist von Anfang an da, damit beim Rezitieren nichts springt. Verdeckte Wörter sind Linien wie im Lückentext.
 - App-Symbol: das ب, mit dem der Koran beginnt, grün auf Beige, sein Punkt in Rot. Neu erzeugen mit `node tools/icon/build.mjs`.
+- Nach der Aufnahme: `ReviewSheet`, nur die Fehler zum Nachhören und „Fertig“. Keine Punkte, keine Zählung, keine Vorschläge, wo es weitergeht.

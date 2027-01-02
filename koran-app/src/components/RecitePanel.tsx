@@ -1,17 +1,19 @@
-import { useEffect, useMemo, type ReactNode } from 'react';
-import { Text, View } from 'react-native';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { View } from 'react-native';
 
 import type { CueSettings } from '@/feedback/cues';
 import type { LiveFeedbackUpdate } from '@/recitation';
 import { openAppSettings } from '@/speech';
 import { useSettings } from '@/state/settings';
-import { emptyMessage, omittedHint } from '@/state/recitationSession';
+import { emptyMessage, omittedHint, summarizeResult, type Mistake } from '@/state/recitationSession';
 import type { AlignmentResult } from '@/types';
 import { useTheme } from '@/theme';
 import { Button } from './Button';
 import { GateMessage } from './ModelGate';
 import { RecordButton, type RecordButtonStatus } from './RecordButton';
 import { useRecitationSession } from './useRecitationSession';
+
+const HINT_MS = 4000;
 
 interface RecitePanelProps {
   surah: number;
@@ -21,8 +23,23 @@ interface RecitePanelProps {
   /** Live-Zwischenstände während der Aufnahme (nur mit „Live-Rückmeldung“). */
   onLive?: (update: LiveFeedbackUpdate | null, startVerse: number) => void;
   onBusyChange: (busy: boolean) => void;
-  /** Inhalt nach der Auswertung; `again` setzt auf „bereit“ zurück, `recordingUri` ist die Aufnahme zum Anhören. */
-  renderResult: (result: AlignmentResult, startVerse: number, again: () => void, recordingUri: string | null) => ReactNode;
+  /**
+   * Fehler nach der Aufnahme; `close` geht zurück zur Leiste, `recordingUri` ist die Aufnahme zum Anhören. `checking`: Das ist erst der
+   * Stand vom Mitlesen, die genaue Auswertung läuft noch.
+   */
+  renderReview: (mistakes: Mistake[], close: () => void, recordingUri: string | null, checking: boolean) => ReactNode;
+  /** Die Runde ist zu Ende, diese Markierungen bleiben auf der Seite. */
+  onKeep: (result: AlignmentResult) => void;
+  /** Die Fehlerliste ist da (`true`) oder weg */
+  onReview: (open: boolean) => void;
+  /** Kurze Meldung, wenn es nichts zu zeigen gibt */
+  onNotice: (text: string) => void;
+  /** Der Text ist verdeckt */
+  hidden?: boolean;
+  /** Hilfe-Knöpfe während der Aufnahme */
+  help?: { left: ReactNode; right: ReactNode };
+  /** Wörter, die man sich zeigen ließ */
+  helped?: () => ReadonlyMap<string, 'missing'>;
   /** Runde Knöpfe links und rechts neben der Aufnahme, solange nichts läuft */
   before?: ReactNode;
   after?: ReactNode;
@@ -36,7 +53,13 @@ export function RecitePanel({
   onResult,
   onLive,
   onBusyChange,
-  renderResult,
+  renderReview,
+  onKeep,
+  onReview,
+  onNotice,
+  hidden,
+  help,
+  helped,
   before,
   after,
 }: RecitePanelProps) {
@@ -55,6 +78,8 @@ export function RecitePanel({
     live: settings.liveFeedback,
     cues,
     keep: settings.saveRecordings,
+    hidden,
+    helped,
   });
   const { state, busy, reset, start, stop } = session;
 
@@ -68,6 +93,40 @@ export function RecitePanel({
   useEffect(() => {
     reset();
   }, [startVerse, reset]);
+
+  // Nichts zu zeigen: gleich zurück zur Leiste, mit einer kurzen Meldung.
+  const mistakes = useMemo(() => {
+    if (state.phase === 'result') return summarizeResult(state.result).mistakes;
+    return state.phase === 'transcribing' && state.live ? summarizeResult(state.live.display).mistakes : [];
+  }, [state]);
+  const open = mistakes.length > 0;
+  useEffect(() => {
+    onReview(open);
+    return () => onReview(false);
+  }, [open, onReview]);
+  useEffect(() => {
+    if (state.phase === 'result' && mistakes.length === 0) {
+      onKeep(state.result);
+      onNotice('Alles richtig, Mashallah!');
+      reset();
+    } else if (state.phase === 'empty') {
+      const { title, text } = emptyMessage(state.reason, startVerse);
+      onNotice(`${title}. ${text}`);
+      reset();
+    }
+  }, [mistakes, onKeep, onNotice, reset, startVerse, state]);
+  // „Vers 3 ausgelassen“ nur kurz: Die Markierung auf der Seite bleibt ja.
+  const omitted = state.phase === 'recording' ? omittedHint(state.live) : null;
+  const [oldHint, setOldHint] = useState<string | null>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => setOldHint(omitted), omitted ? HINT_MS : 0);
+    return () => clearTimeout(timer);
+  }, [omitted]);
+  const close = (): void => {
+    if (state.phase === 'result') onKeep(state.result);
+    else if (state.phase === 'transcribing' && state.live) onKeep(state.live.display);
+    reset();
+  };
 
   const permissionDenied = state.phase === 'permission' || (state.phase === 'idle' && session.permission === 'denied');
 
@@ -88,26 +147,13 @@ export function RecitePanel({
     );
   }
 
+  if (state.phase === 'transcribing' && open) return <View style={sheet}>{renderReview(mistakes, close, null, true)}</View>;
+
   switch (state.phase) {
     case 'result':
-      return (
-        <View style={sheet}>
-          {session.autoStopped ? (
-            <Text style={[t.type.footnote, { color: t.colors.inkMuted }]} maxFontSizeMultiplier={1.4}>
-              Die Aufnahme hat von selbst geendet (höchstens 5 Minuten am Stück).
-            </Text>
-          ) : null}
-          {renderResult(state.result, state.startVerse, reset, session.resultUri)}
-        </View>
-      );
+      return open ? <View style={sheet}>{renderReview(mistakes, close, session.resultUri, false)}</View> : null;
     case 'empty':
-      return (
-        <View style={sheet}>
-          <GateMessage icon="ear" {...emptyMessage(state.reason, startVerse)}>
-            <Button label="Nochmal" icon="retry" onPress={reset} />
-          </GateMessage>
-        </View>
-      );
+      return null;
     case 'error':
       return (
         <View style={sheet}>
@@ -120,8 +166,7 @@ export function RecitePanel({
     default: {
       const status: RecordButtonStatus =
         state.phase === 'recording' ? 'recording' : state.phase === 'transcribing' ? 'transcribing' : state.phase === 'starting' ? 'starting' : 'idle';
-      const omitted = state.phase === 'recording' ? omittedHint(state.live) : null;
-      const message = omitted ?? (status === 'recording' && session.liveStatus === 'paused' ? 'Punkte nach dem Stopp' : null);
+      const message = (omitted === oldHint ? null : omitted) ?? (status === 'recording' && session.liveStatus === 'paused' ? 'Punkte nach dem Stopp' : null);
       return (
         <RecordButton
           status={status}
@@ -131,6 +176,8 @@ export function RecitePanel({
           message={message}
           before={before}
           after={after}
+          help={help}
+          onSkip={close}
         />
       );
     }

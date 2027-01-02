@@ -9,7 +9,7 @@
 import { getRefWords, getVerses } from '@/quran';
 import { FRAME_SAMPLES, frameRms, isQuiet, msToSamples, PCM_SAMPLE_RATE, planChunks } from '@/speech/pcm';
 
-import { markStuck } from '../tries';
+import { markMistakes } from '../tries';
 import { alignAcousticPaced, concatFrames, foldPosteriors, pickVerseWindowByLetters, type AcousticFrames, type AcousticResult } from './alignAcoustic';
 import { originalTimes } from './originalTime';
 import { breathe } from './pace';
@@ -185,7 +185,7 @@ async function run({ samples, surah, startVerse, letters, ears, cancelled, onPro
     onProgress?.({ step: 'recheck', look: ++look });
     return ear(pcm);
   };
-  const result = markStuck(await alignStrict(getRefWords(surah, startVerse, toVerse), parts, listen, { pcm: whole, hear: hearChain, ears: ears && { muaalem: listening(ears.muaalem), tajweed: listening(ears.tajweed), tilawa: listening(ears.tilawa) } }));
+  const result = markMistakes(await alignStrict(getRefWords(surah, startVerse, toVerse), parts, listen, { pcm: whole, hear: hearChain, ears: ears && { muaalem: listening(ears.muaalem), tajweed: listening(ears.tajweed), tilawa: listening(ears.tilawa) } }));
   check();
   // Ein Wort mit falschem Vokal ist trotzdem das erwartete Wort: Dann gibt es ein Ergebnis.
   const matched = result.words.some((w) => w.status === 'correct' || w.status === 'vowel');

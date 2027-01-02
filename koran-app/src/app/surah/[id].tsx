@@ -17,7 +17,7 @@ import { MushafPage } from '@/components/MushafPage';
 import { PagePager } from '@/components/PagePager';
 import { RecitePanel } from '@/components/RecitePanel';
 import { RecordButton } from '@/components/RecordButton';
-import { MemorizeSummary, ResultSummary } from '@/components/ResultSummary';
+import { ReviewSheet } from '@/components/ReviewSheet';
 import { getSurah, getVerseWords } from '@/quran';
 import { juzOf, pageOf, pageParts } from '@/quran/pages';
 import type { LiveFeedbackUpdate } from '@/recitation';
@@ -30,12 +30,11 @@ import {
   hideVerse,
   isVerseRevealed,
   nextHiddenWord,
-  nextStartVerse,
   revealVerse,
   statusesByVerse,
-  summarizeResult,
   wordKey,
   type MemorizeAttempt,
+  type Mistake,
 } from '@/state/recitationSession';
 import { memorizeMarks, practiceMarks, type WordMark } from '@/state/wordMarks';
 import { useTheme } from '@/theme';
@@ -128,6 +127,10 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
     ),
   );
   const [busy, setBusy] = useState(false);
+  /** Die Fehlerliste steht gerade da */
+  const [reviewing, setReviewing] = useState(false);
+  /** Kurze Meldung über der Leiste */
+  const [toast, setToast] = useState<string | null>(null);
   // Üben
   const [practiceResult, setPracticeResult] = useState<AlignmentResult | null>(null);
   /** Live-Zwischenstand während der Aufnahme (hat Vorrang vor dem letzten Ergebnis). */
@@ -140,6 +143,8 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
   const [checkVerse, setCheckVerse] = useState<number | null>(null);
   /** Verse, bei denen „Tipp“ oder „Vers zeigen“ geholfen hat: zählen erst ohne Hilfe als gelernt. */
   const helpedVerses = useRef(new Set<number>());
+  /** Hier wurde schon einmal aufgesagt: Die nächste Aufnahme verdeckt neu. */
+  const attempted = useRef(false);
 
   const revealedRef = useRef(revealed);
   useLayoutEffect(() => {
@@ -175,6 +180,7 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
     setRevealed(EMPTY_SET);
     setNotes(NO_NOTES);
     helpedVerses.current = new Set();
+    attempted.current = false;
     setLastAttempt(null);
     setCheckVerse(null);
   }, []);
@@ -229,7 +235,7 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
       setPage(next);
       following.current = false;
       // Solange etwas läuft oder ein Ergebnis dasteht, ist es nur Nachschlagen.
-      if (busy || recitationActive || practiceResult || liveResult) return;
+      if (busy || recitationActive || reviewing) return;
       const parts = pageParts(next);
       const own = parts.find((x) => x.surah === surah);
       if (mode === 'memorize' && (own || revealed.size > 0)) return;
@@ -259,7 +265,7 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
     }
     playWord({ surah, verse: v, wordIndex: i });
     // Ohne Ergebnis zeigt das Wort auch, wo man beginnen will (sonst ginge das Ergebnis verloren).
-    if (!liveResult && !practiceResult && v !== startVerse) pressHandler.current(v);
+    if (!reviewing && v !== startVerse) pressHandler.current(v);
   }
   useLayoutEffect(() => {
     wordPressHandler.current = handleWordPress;
@@ -307,11 +313,12 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
   const shownResult = liveResult ?? practiceResult;
   const statusMap = useMemo(() => (shownResult ? statusesByVerse(shownResult) : null), [shownResult]);
 
+  /** Die Markierungen bleiben stehen, bis man neu aufnimmt oder woanders beginnt. */
   const onPracticeResult = useCallback(
     (result: AlignmentResult | null) => {
-      setPracticeResult(result);
-      // Ergebnis verlassen: Die Aufnahme dazu ist dann vielleicht schon gelöscht.
-      if (!result) stopOwn();
+      if (result) setPracticeResult(result);
+      // Liste zu: Die Aufnahme dazu ist dann vielleicht schon gelöscht.
+      else stopOwn();
     },
     [stopOwn],
   );
@@ -341,6 +348,29 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
    */
   const roundBase = useRef<ReadonlySet<string> | null>(null);
 
+  /** Welches Wort beim Aufsagen als Nächstes dran ist */
+  const here = useRef<LiveFeedbackUpdate['here']>(null);
+  /** Während der Aufnahme gezeigt bekommen: zählt als Fehler. */
+  const helpedWords = useRef(new Map<string, 'missing'>());
+  const getHelped = useCallback(() => helpedWords.current, []);
+
+  /** Nicht gewusst: das nächste Wort oder den Rest des Verses zeigen und weitermachen. */
+  const helpOut = useCallback(
+    (how: 'word' | 'verse') => {
+      const at = here.current;
+      const next = nextHiddenWord(wordCounts, at?.verse ?? startVerse, at ? new Set([...revealedRef.current, ...Array.from({ length: at.wordIndex }, (_, i) => wordKey(at.verse, i))]) : revealedRef.current);
+      if (!next) return;
+      const keys = Array.from({ length: how === 'word' ? 1 : (wordCounts[next.verse - 1] ?? 0) - next.wordIndex }, (_, i) => wordKey(next.verse, next.wordIndex + i)).filter(
+        (key) => !revealedRef.current.has(key),
+      );
+      for (const key of keys) helpedWords.current.set(key, 'missing');
+      setRevealed((prev) => new Set([...prev, ...keys]));
+      setNotes((prev) => new Map([...prev, ...keys.map((key) => [key, 'missing'] as const)]));
+      goToVerse(next.verse);
+    },
+    [goToVerse, startVerse, wordCounts],
+  );
+
   const onMemorizeLive = useCallback(
     (update: LiveFeedbackUpdate | null) => {
       followLiveVerse(update);
@@ -353,7 +383,8 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
       // Ein ganz übersprungener Vers bleibt verdeckt, seine Striche werden farbig.
       const said = new Set(words.filter((w) => w.status !== 'missing' && w.status !== 'pending').map((w) => w.verse));
       const seen = [...update.passed];
-      const marks = new Map<string, WordStatus>();
+      here.current = update.here;
+      const marks = new Map<string, WordStatus>(helpedWords.current);
       for (const w of words) {
         const key = wordKey(w.verse, w.wordIndex);
         if (w.status === 'pending') continue;
@@ -369,6 +400,7 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
 
   const onMemorizeResult = useCallback(
     (result: AlignmentResult | null) => {
+      onPracticeResult(result);
       if (!result) return;
       const base = roundBase.current ?? revealedRef.current;
       roundBase.current = null;
@@ -379,7 +411,7 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
       for (const v of attempt.completedVerses) if (!helped.includes(v)) markLearned(surah, v);
       setNotes(attempt.notes);
     },
-    [markLearned, surah],
+    [markLearned, onPracticeResult, surah],
   );
 
   const lastHintVerse = useRef<number | null>(null);
@@ -420,15 +452,24 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
     [markLearned, goToVerse, setLastPosition, startVerse, surah, wordCounts],
   );
 
-  /** Ab diesem Vers wieder alles verdecken und neu aufsagen. */
-  const hideFrom = useCallback(
-    (v: number) => {
-      helpedVerses.current.clear();
-      setRevealed((prev) => new Set([...prev].filter((key) => Number(key.split(':')[0]) < v)));
-      setNotes(NO_NOTES);
-      continueFrom(v);
+  /** Eine neue Aufnahme beginnt mit einer sauberen Seite. Beim Verdecken ist ab dem Startvers wieder alles verdeckt. */
+  const onBusyChange = useCallback(
+    (on: boolean) => {
+      setBusy(on);
+      if (!on) return;
+      setToast(null);
+      setPracticeResult(null);
+      setLiveResult(null);
+      here.current = null;
+      helpedWords.current = new Map();
+      if (attempted.current && mode === 'memorize') {
+        helpedVerses.current.clear();
+        setRevealed((prev) => new Set([...prev].filter((key) => Number(key.split(':')[0]) < startVerse)));
+        setNotes(NO_NOTES);
+      }
+      attempted.current = true;
     },
-    [continueFrom],
+    [mode, startVerse],
   );
 
   const onAgainVerse = useCallback(
@@ -463,7 +504,7 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
   const { width, height } = useWindowDimensions();
   const allRevealed = mode === 'memorize' && !hintAvailable && checkVerse === null;
   /** Beim Rezitieren und Anhören bleiben nur die Seite und eine schmale Leiste. */
-  const immersive = busy || recitationActive;
+  const immersive = (busy && !reviewing) || recitationActive;
   /** Zum Lesen weggetippt. Eine Frage oder ein Ergebnis zeigt sich trotzdem. */
   const reading = tucked && !immersive && checkVerse === null && !allRevealed;
   const bare = immersive || reading;
@@ -505,6 +546,7 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
     const [first] = pageParts(page);
     return { name: getSurah(first.surah).nameTransliterated, juz: juzOf(first.surah, first.from) };
   }, [page]);
+  const clearToast = useCallback(() => setToast(null), []);
   const previewMessage = recitationActive ? null : recitation.error;
 
   // ----- Unterer Bereich ---------------------------------------------------------
@@ -547,6 +589,25 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
       <BarAction icon="chevronDown" label="Ausblenden" onPress={() => setTucked(true)} accessibilityHint="Zeigt nur noch die Seite. Die Seitenzahl unten holt die Leiste zurück" />
     </>
   );
+
+  /** In beiden Modi gleich: nach der Aufnahme */
+  const review = {
+    onNotice: setToast,
+    onKeep: onPracticeResult,
+    onReview: setReviewing,
+    renderReview: (mistakes: Mistake[], close: () => void, recordingUri: string | null, checking: boolean) => (
+      <ReviewSheet
+        mistakes={mistakes}
+        checking={checking}
+        onClose={close}
+        onPlayWord={playMistake}
+        soundingKey={playingKey}
+        onPlayOwn={recordingUri ? (clip, key) => playOwn(recordingUri, key, clip) : undefined}
+        onStopOwn={stopOwn}
+        ownKey={ownAudio.playingKey}
+      />
+    ),
+  };
 
   let panel: ReactNode;
   if (recitationActive) {
@@ -594,64 +655,16 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
         modelPath={readyModel}
         onResult={onMemorizeResult}
         onLive={onMemorizeLive}
-        onBusyChange={setBusy}
+        onBusyChange={onBusyChange}
         before={before}
         after={after}
-        renderResult={(result, from, again, recordingUri) => {
-          // Im ersten Bild nach dem Ergebnis ist `revealed` evtl. noch der alte Stand.
-          const fresh = lastAttempt && lastAttempt.result === result;
-          const attempt = fresh ? lastAttempt.attempt : applyMemorizeAttempt(revealed, result);
-          const shown = fresh ? revealed : attempt.revealed;
-          const helped = fresh ? lastAttempt.helped : [];
-          const summary = summarizeResult(result);
-          if (summary.mistakes.length > 0) {
-            return (
-              <ResultSummary
-                summary={summary}
-                statuses={result.words.map((w) => w.status)}
-                startVerse={from}
-                nextVerse={nextStartVerse(result, verseCount)}
-                skipToVerse={nextStartVerse(result, verseCount, from)}
-                onAgain={() => {
-                  again();
-                  hideFrom(from);
-                }}
-                onContinue={(v) => {
-                  again();
-                  hideFrom(v);
-                }}
-                onRestart={() => {
-                  again();
-                  hideFrom(1);
-                }}
-                onPlayWord={playMistake}
-                soundingKey={playingKey}
-                onPlayOwn={recordingUri ? (clip, key) => playOwn(recordingUri, key, clip) : undefined}
-                onStopOwn={stopOwn}
-                ownKey={ownAudio.playingKey}
-              />
-            );
-          }
-          return (
-            <MemorizeSummary
-              completedVerses={attempt.completedVerses}
-              helpedVerses={helped}
-              newlyRevealed={attempt.newlyRevealed}
-              startVerse={from}
-              nextVerse={firstHiddenVerse(wordCounts, from, shown)}
-              onAgain={() => {
-                again();
-                hideFrom(helped.length > 0 ? helped[0] : from);
-              }}
-              onHint={giveHint}
-              hintDisabled={!hintAvailable}
-              onContinue={(v) => {
-                again();
-                continueFrom(v);
-              }}
-            />
-          );
+        hidden
+        help={{
+          left: <BarAction icon="hint" label="Tipp" onPress={() => helpOut('word')} accessibilityHint="Zeigt das nächste Wort, es zählt als Fehler" />,
+          right: <BarAction icon="book" label="Vers zeigen" onPress={() => helpOut('verse')} accessibilityHint="Zeigt den Rest des Verses, danach geht es mit dem nächsten weiter" />,
         }}
+        helped={getHelped}
+        {...review}
       />
     );
   } else {
@@ -663,29 +676,10 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
         modelPath={readyModel}
         onResult={onPracticeResult}
         onLive={onPracticeLive}
-        onBusyChange={setBusy}
+        onBusyChange={onBusyChange}
         before={before}
         after={after}
-        renderResult={(result, from, again, recordingUri) => (
-          <ResultSummary
-            summary={summarizeResult(result)}
-            statuses={result.words.map((w) => w.status)}
-            startVerse={from}
-            nextVerse={nextStartVerse(result, verseCount)}
-            skipToVerse={nextStartVerse(result, verseCount, from)}
-            onAgain={() => {
-              again();
-              goToVerse(from);
-            }}
-            onContinue={continueFrom}
-            onRestart={() => continueFrom(1)}
-            onPlayWord={playMistake}
-            soundingKey={playingKey}
-            onPlayOwn={recordingUri ? (clip, key) => playOwn(recordingUri, key, clip) : undefined}
-            onStopOwn={stopOwn}
-            ownKey={ownAudio.playingKey}
-          />
-        )}
+        {...review}
       />
     );
   }
@@ -695,7 +689,7 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
       <Stack.Screen options={{ title: `${info.nameTransliterated}, Seite ${page}`, headerShown: false }} />
       <Animated.View
         style={[styles.pager, { top, height: room, transform: [{ scale: look.scale }] }]}>
-        <PagePager page={page} onTurn={onTurn} renderPage={renderPage} width={width} enabled={!busy} />
+        <PagePager page={page} onTurn={onTurn} renderPage={renderPage} width={width} enabled={!busy || reviewing} />
       </Animated.View>
 
       {bare ? (
@@ -759,8 +753,8 @@ function SurahView({ surah, verseParam, mode, setMode, tucked, setTucked, onOthe
         ]}>
         <View style={styles.notice}>
           <AudioNotice
-            message={ownAudio.error ?? wordAudio.error ?? previewMessage}
-            onDismiss={ownAudio.error ? ownAudio.clearError : wordAudio.error ? wordAudio.clearError : recitation.clearMessages}
+            message={ownAudio.error ?? wordAudio.error ?? previewMessage ?? toast}
+            onDismiss={ownAudio.error ? ownAudio.clearError : wordAudio.error ? wordAudio.clearError : previewMessage ? recitation.clearMessages : clearToast}
           />
         </View>
         {reading ? (

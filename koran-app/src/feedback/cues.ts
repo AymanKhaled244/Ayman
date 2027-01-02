@@ -3,7 +3,7 @@
  * leiser Klang, wenn ein Vers fehlerfrei war. Bewusst zurückhaltend – Fehler sollen
  * bemerkt werden, aber nie entmutigen.
  *
- * Töne: assets/sounds/*.m4a (selbst erzeugt mit tools/sounds/generate_sounds.py).
+ * Töne: assets/sounds/*.wav (selbst erzeugt mit tools/sounds/generate_sounds.py).
  * Wiedergabe mit expo-audio `createAudioPlayer`; die Spieler leben so lange wie die
  * App (winzige Dateien), deshalb kein `release()`.
  *
@@ -16,6 +16,8 @@
 import { Platform } from 'react-native';
 
 import type { MistakeSound } from '@/types';
+
+import { playThroughMic } from './micTone';
 
 type ExpoAudioModule = typeof import('@/audio/player');
 type HapticsModule = typeof import('expo-haptics');
@@ -36,17 +38,17 @@ export const VERSE_CUE_MIN_GAP_MS = 1500;
 function source(name: CueName): number {
   switch (name) {
     case 'mistake-1':
-      return require('../../assets/sounds/mistake-1.m4a') as number;
+      return require('../../assets/sounds/mistake-1.wav') as number;
     case 'mistake-2':
-      return require('../../assets/sounds/mistake-2.m4a') as number;
+      return require('../../assets/sounds/mistake-2.wav') as number;
     case 'mistake-3':
-      return require('../../assets/sounds/mistake-3.m4a') as number;
+      return require('../../assets/sounds/mistake-3.wav') as number;
     case 'record-start':
-      return require('../../assets/sounds/record-start.m4a') as number;
+      return require('../../assets/sounds/record-start.wav') as number;
     case 'record-stop':
-      return require('../../assets/sounds/record-stop.m4a') as number;
+      return require('../../assets/sounds/record-stop.wav') as number;
     default:
-      return require('../../assets/sounds/verse-done.m4a') as number;
+      return require('../../assets/sounds/verse-done.wav') as number;
   }
 }
 
@@ -98,6 +100,7 @@ function player(name: CueName): AudioPlayer | null {
 }
 
 function play(name: CueName): void {
+  if (playThroughMic(source(name))) return;
   const p = player(name);
   if (!p) return;
   try {

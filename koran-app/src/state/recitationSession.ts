@@ -115,6 +115,8 @@ export interface Mistake {
   wordIndex: number;
   expected: string;
   heard?: string;
+  /** Danach richtig gesagt */
+  slip?: boolean;
   /** Diese Stelle in der eigenen Aufnahme, mit etwas Umgebung */
   clip?: TimeSpan;
 }
@@ -161,6 +163,7 @@ export function summarizeResult(result: AlignmentResult): ResultSummaryData {
         wordIndex: w.wordIndex,
         expected: w.display,
         heard: w.status === 'missing' ? undefined : w.heard,
+        ...(w.slip ? { slip: true } : null),
         ...clip,
       });
     }

@@ -85,6 +85,7 @@ export class LiveAligner {
   private readonly checked = new Map<number, boolean>();
   /** Vergebliche Anläufe und schon einmal richtige Wörter aus dem Ton, der nicht mehr da ist (Index in `reference`) */
   private readonly failed = new Map<number, number>();
+  private readonly slips = new Set<number>();
   private readonly done = new Set<number>();
   /** Das zuletzt Gesagte passte zu nichts */
   private adrift = false;
@@ -120,8 +121,9 @@ export class LiveAligner {
     const result = await alignAcousticPaced(this.reference.slice(first, end), audio);
     const fresh = this.forgiveCuts(result, softenMuqattaat(result.words));
     const open = await this.confirmMissing(result, this.holdEarly(result, fresh), audio);
-    const { failed, here } = this.tries(result);
+    const { failed, slips, here } = this.tries(result);
     for (const [i, n] of failed) if (open[i]) open[i] = { ...open[i], tries: n };
+    for (const i of slips) if (open[i]?.status === 'correct') open[i] = { ...open[i], slip: true };
     const words = [...this.settled, ...open];
     this.last = { result, words };
     const until = result.spans.reduce((to, s, i) => (s && result.words[i].status === 'correct' ? Math.max(to, s.to) : to), 0);
@@ -218,12 +220,12 @@ export class LiveAligner {
   }
 
   /** Vergebliche Anläufe je offenem Wort, samt denen aus schon abgeschlossenem Ton. Index wie in `result.words`. */
-  private tries({ path }: AcousticResult): { failed: Map<number, number>; here: { word: number; wrong: boolean } | null } {
+  private tries({ path }: AcousticResult): { failed: Map<number, number>; slips: Set<number>; here: { word: number; wrong: boolean } | null } {
     const first = this.settled.length;
     const open = this.reference.slice(first);
-    const { failed, here } = countTries(path, open, [...this.done].map((i) => i - first));
+    const { failed, slips, here } = countTries(path, open, [...this.done].map((i) => i - first));
     for (const [i, n] of this.failed) if (i >= first) failed.set(i - first, (failed.get(i - first) ?? 0) + n);
-    return { failed, here };
+    return { failed, slips: new Set([...slips.keys(), ...[...this.slips].map((i) => i - first).filter((i) => i >= 0)]), here };
   }
 
   /** Schließt alles bis zum letzten Wort ab, nach dem schon `needed` weitere dran waren. */
@@ -249,8 +251,9 @@ export class LiveAligner {
     const first = this.settled.length;
     if (result) {
       const before = result.path.filter((s) => s.span !== null && s.span.to <= frame);
-      const { failed, done } = countTries(before, this.reference.slice(first), [...this.done].map((i) => i - first));
+      const { failed, slips, done } = countTries(before, this.reference.slice(first), [...this.done].map((i) => i - first));
       for (const [i, n] of failed) this.failed.set(first + i, (this.failed.get(first + i) ?? 0) + n);
+      for (const i of slips.keys()) this.slips.add(first + i);
       for (const i of done) this.done.add(first + i);
     }
     this.committed = framesFrom(this.committed, frame);

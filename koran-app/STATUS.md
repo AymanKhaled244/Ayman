@@ -24,6 +24,11 @@
 - ✅ Neue Erkennung in App und Testseite: bei Laien-Stimmen 1 % statt 12 % der richtigen Wörter zu Unrecht rot, 104 von 113 absichtlichen Fehlern erkannt – Details `tools/model/acoustic-test/README.md`
 - ✅ Testseite öffentlich, ohne Anmeldung: https://koranapp-koran-test.static.hf.space (am iPhone und auf Android-Handys von ersten Testern benutzt) Stand 30.12. abends: Commit 4e89fdd mit vier Modellen (352 MB), Wörter färben sich schon beim Rezitieren (am iPhone ungetestet), Ton sauber umgewandelt, Aufnahme-Anfang im Zweifel zweimal gehört
 - ✅ **Große Seiten, kleine Leiste** (01.01. abends, nach Aymans Screenshots aus Safari): jede Zeile auf voller Breite, größere Schrift, Leiste nur noch halb so hoch und mit „Ausblenden“ ganz wegzutippen
+- ✅ **Nach der Aufnahme nur noch die Fehler** (02.01. mittags, Aymans Wunsch): keine Zählung, kein „Nochmal ab …“. Sofort nach dem Stopp die Liste mit „Du“ und „Richtig“, ein Knopf „Fertig“. Ohne Fehler geht es direkt zurück. Die Markierungen bleiben bis zur nächsten Aufnahme
+- ✅ **Einmal rot bleibt rot**, auch wenn das Wort danach stimmt („zuerst falsch“). Gemessen: 20 von 4.535 Wörtern in 55 echten Aufnahmen, höchstens 10 davon fraglich
+- ✅ **Vers nicht gewusst:** Während der Aufnahme gibt es beim Verdecken „Tipp“ und „Vers zeigen“ (zählt als Fehler). Nach dem Hängenbleiben und 5 s Stille zeigt die App den Rest des Verses selbst, dann geht es mit dem nächsten weiter
+- ✅ **Aufnahme endet nach 15 s Stille** von selbst
+- ⚠️ **Töne am iPhone im Browser:** Ayman hörte keinen einzigen. Sie laufen jetzt durch dieselbe Verbindung wie das Mikrofon (`src/feedback/micTone.web.ts`), lauter als vorher. Am echten iPhone noch nicht bestätigt
 - ✅ **Hängen bleiben** (02.01., Aymans Rückmeldung): Nach zwei vergeblichen Anläufen an derselben Stelle wird das Wort rot, auch ohne dass es weitergeht und auch wenn es danach stimmt. Gleiches gilt nach einem falschen Wort und 3 s Stille. An 52 echten Aufnahmen (4.364 Wörter) 4 Meldungen; drei davon nachgehört in der Mitschrift, alle echt. Lücke: „zweimal falsch, dann richtig“ wird nachgestellt in 5 von 8 Fällen erkannt
 - ✅ **Mitlaufen hört nicht mehr auf:** Langsame Geräte hören kürzere Stücke statt für die ganze Sitzung abzuschalten, und nach langem Hängen findet der Abgleich wieder hinein. Übersprungene lange Verse (geprüft bis 2:282) fallen auf
 - ✅ **Verdecken ohne Rätsel:** Gesagtes wird immer aufgedeckt. Blau = Aussprache prüfen, rot = falsch, Ring = ausgelassen. Nur ein ganz übersprungener Vers bleibt verdeckt, mit farbigen Strichen
@@ -51,7 +56,7 @@
 - ✅ **Aymans Test am iPhone (31.12.):** Al-Fatiha 29/29, Al-Ikhlas 15/15, absichtliches „kufwan“ gefunden. Design und Erkennung findet er gut. „wa-ḍ-ḍuḥā“ mit falschem ḍ: 24 von 24 künstlichen Fehlern gemeldet
 - ✅ **Typische Fehler** (31.12.): „kufwan“ statt „kufuwan“ wird in 54 statt 15 von 66 echten Aufnahmen gefunden, „as-samad“, „sirāt“, „dāllīn“ und ähnliche deutlich öfter, fast ohne neue Fehlalarme. Immer nur ein blauer Hinweis. Nicht erkennbar: fehlende Verdopplung („iyāka“). Zahlen: `tools/model/ears/README.md`
 - ⚠️ quran.com-Aufnahmen dürfen seit 28.12. ausdrücklich nicht zum Messen oder Trainieren von KI benutzt werden (nur Abspielen); alter Test gesperrt. Training nutzt everyayah.com, dort fehlt eine Lizenz: kein damit trainiertes Modell wird veröffentlicht
-- ✅ 535 automatische Tests grün, darunter Aymans Aufnahmen (ohne Ton)
+- ✅ 553 automatische Tests grün, darunter Aymans Aufnahmen (ohne Ton)
 - 📄 Für einen neuen Chat: `HANDOVER.md`
 
 ## Entscheidungen von Ayman

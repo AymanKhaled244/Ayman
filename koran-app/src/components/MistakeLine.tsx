@@ -23,7 +23,7 @@ interface MistakeLineProps {
   correctPlaying?: boolean;
 }
 
-function describe({ kind, verse, expected, heard }: MarkedPlace): string {
+function describe({ kind, verse, expected, heard, slip }: MarkedPlace): string {
   switch (kind) {
     case 'verse':
       return `Vers ${verse} ausgelassen`;
@@ -36,6 +36,7 @@ function describe({ kind, verse, expected, heard }: MarkedPlace): string {
     case 'unsure':
       return `Vers ${verse}: ${expected} nicht sicher erkannt`;
     case 'wrong':
+      if (slip) return `Vers ${verse}: ${expected} zuerst falsch`;
       return heard ? `Vers ${verse}: statt ${expected} wurde ${heard} gehört` : `Vers ${verse}: ${expected} nicht richtig`;
   }
 }
@@ -46,7 +47,7 @@ export function MistakeLine({ place, onOwn, ownLabel = 'Du', ownPlaying = false,
   const { kind, verse, expected, heard } = place;
   const label = describe(place);
   const color = { wrong: t.colors.wrong, stuck: t.colors.wrong, vowel: t.colors.vowel, missing: t.colors.missing, verse: t.colors.missing, unsure: t.colors.inkMuted }[kind];
-  const what = { wrong: 'falsch', stuck: 'zweimal hängen geblieben', vowel: 'Aussprache prüfen', missing: 'ausgelassen', verse: 'ausgelassen', unsure: 'nicht sicher' }[kind];
+  const what = { wrong: place.slip ? 'zuerst falsch' : 'falsch', stuck: 'zweimal hängen geblieben', vowel: 'Aussprache prüfen', missing: 'ausgelassen', verse: 'ausgelassen', unsure: 'nicht sicher' }[kind];
   const arabic = { fontFamily: t.quran.fontFamily, fontSize: 26 };
   const word = <Text style={[arabic, { color: kind === 'unsure' ? t.colors.ink : color }]}>{expected}</Text>;
 

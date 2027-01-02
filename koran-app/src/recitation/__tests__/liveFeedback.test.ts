@@ -161,14 +161,14 @@ describe('updateLiveFeedback – jeder Fehler nur einmal', () => {
     expect(state.cued.has('1:1')).toBe(true);
   });
 
-  it('a cued word that later turns correct shows green, and coming back does not cue again', () => {
+  it('a cued word stays red when it turns correct later, and does not cue again', () => {
     // 4 richtige Wörter danach → schon im ersten Zwischenstand bestätigt.
     const bad = result([[1, 'correct'], [1, 'wrong'], [1, 'correct'], [1, 'correct'], [1, 'correct'], [1, 'correct']]);
     const good = result([[1, 'correct'], [1, 'correct'], [1, 'correct'], [1, 'correct'], [1, 'correct'], [1, 'correct']]);
     const { updates } = run([bad, good, bad, bad]);
     expect(updates[0].newMistakes).toHaveLength(1);
-    expect(shownStatus(updates[1])[1]).toBe('correct');
-    expect(shownStatus(updates[2])[1]).toBe('wrong'); // bleibt bestätigt, sofort sichtbar
+    expect(shownStatus(updates[1])[1]).toBe('wrong');
+    expect(shownStatus(updates[2])[1]).toBe('wrong');
     expect(updates.slice(1).flatMap((u) => u.newMistakes)).toEqual([]);
   });
 

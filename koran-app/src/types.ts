@@ -44,6 +44,8 @@ export interface WordResult extends RefWord {
   heard?: string;
   /** So oft ging es hier nicht weiter und wurde neu angesetzt (fehlt = nie) */
   tries?: number;
+  /** Zuerst falsch gesagt, dann verbessert */
+  slip?: boolean;
 }
 
 /** Bereich in der Aufnahme, in ms ab ihrem Anfang. */
@@ -76,7 +78,7 @@ export type ModelState =
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 
-/** Welcher der drei sanften Fehler-Töne (assets/sounds/mistake-N.m4a). */
+/** Welcher der drei sanften Fehler-Töne (assets/sounds/mistake-N.wav). */
 export type MistakeSound = 1 | 2 | 3;
 
 export interface Settings {

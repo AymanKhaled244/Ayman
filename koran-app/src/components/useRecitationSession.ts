@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 
 import { cueMistake, cueRecording, cueVerseDone, preloadCues, type CueSettings } from '@/feedback/cues';
+import { keepMistakes } from '@/recitation/tries';
 import {
   INITIAL_LIVE_FEEDBACK,
   LiveAligner,
@@ -37,6 +38,12 @@ const LIVE_START_MS = 1000;
 /** Kommt in dieser Zeit kein Audio aus der wachsenden Datei an → Live aus. */
 const LIVE_NO_AUDIO_GIVE_UP_MS = 8000;
 
+/** Hängen geblieben und dann so lange still: Der Vers wird aufgelöst (nur beim Verdecken). */
+const RESOLVE_MS = 5000;
+/** So lange sagt niemand etwas: Die Aufnahme endet von selbst. */
+export const SILENCE_STOP_MS = 15_000;
+/** Lautstärke (0..1), ab der jemand spricht, falls die Live-Erkennung nicht läuft */
+const SPEAKING_LEVEL = 0.35;
 /** So lange hört das Mikrofon am Anfang den Startton mit. */
 const START_CUE_MS = 500;
 /** So viele Schritte hintereinander dürfen scheitern (z. B. kurz zu wenig Speicher), bevor Live für diese Aufnahme aufgibt. */
@@ -58,6 +65,10 @@ interface Options {
   keep?: boolean;
   /** Jeder Live-Zwischenstand; `null`, sobald er verworfen wird. */
   onLive?: (update: LiveFeedbackUpdate | null, startVerse: number) => void;
+  /** Der Text ist verdeckt: Wer hängen bleibt, bekommt den Rest des Verses gezeigt. */
+  hidden?: boolean;
+  /** Wörter (`vers:wort`), die sich jemand zeigen ließ: zählen als Fehler. */
+  helped?: () => ReadonlyMap<string, 'missing'>;
 }
 
 const NO_CUES: CueSettings = { sounds: false, haptics: false, mistakeSound: 1 };
@@ -95,6 +106,8 @@ export function useRecitationSession({
   cues = NO_CUES,
   onLive,
   keep = false,
+  hidden = false,
+  helped,
 }: Options): RecitationSession {
   const [state, dispatch] = useReducer(sessionReducer, INITIAL_SESSION);
   /** Aufnahme, in der die Live-Rückmeldung aufgegeben wurde. */
@@ -114,6 +127,8 @@ export function useRecitationSession({
   const onResultRef = useRef(onResult);
   const onLiveRef = useRef(onLive);
   const cuesRef = useRef(cues);
+  const hiddenRef = useRef(hidden);
+  const helpedRef = useRef(helped);
   /**
    * Aufnahme, die noch gebraucht wird: zum Ergebnis (Anhören, wenn nicht gespeichert wird) oder nach einem
    * Fehler („Nochmal auswerten“). Wird beim Verlassen und vor der nächsten Aufnahme gelöscht.
@@ -132,6 +147,8 @@ export function useRecitationSession({
     onResultRef.current = onResult;
     onLiveRef.current = onLive;
     cuesRef.current = cues;
+    hiddenRef.current = hidden;
+    helpedRef.current = helped;
   });
 
   const liveWanted = live && isSpeechSupported();
@@ -171,15 +188,17 @@ export function useRecitationSession({
     }
   }, [state]);
 
-  // Ton, wenn das Mikrofon wirklich läuft, und einer am Ende.
+  // Ton, sobald das Mikrofon wirklich läuft. Der am Ende kommt in `evaluate`, wenn es zu ist: Sonst nähme es ihn mit auf.
   const phase = state.phase;
   const lastPhase = useRef(phase);
   useEffect(() => {
     const before = lastPhase.current;
     lastPhase.current = phase;
     if (phase === 'recording' && before !== 'recording') cueRecording(true, cuesRef.current);
-    else if (phase === 'transcribing' && before === 'recording') cueRecording(false, cuesRef.current);
   }, [phase]);
+
+  /** Beendet die Aufnahme wie ein Tipp auf den Knopf. */
+  const stopRef = useRef<() => void>(() => {});
 
   // ----- Live-Rückmeldung während der Aufnahme ---------------------------------
   const recordingUri = recorder.recordingUri;
@@ -238,9 +257,13 @@ export function useRecitationSession({
           pause(`zu langsam: ${Math.round(step.processingMs)} ms Rechenzeit je Schritt`);
           return;
         }
+        if (step.quietMs >= SILENCE_STOP_MS) {
+          stopRef.current();
+          return;
+        }
         // Auch ohne neuen Ton (Pause) weiterzählen: Ein Fehler wird erst nach einer Weile bestätigt.
         if (step.evaluation && (step.evaluation.correctCount > 0 || step.evaluation.here)) {
-          const update = updateLiveFeedback(feedbackRef.current, step.evaluation, Date.now() - startedAt, {}, step.quietMs);
+          const update = updateLiveFeedback(feedbackRef.current, step.evaluation, Date.now() - startedAt, { resolveMs: hiddenRef.current ? RESOLVE_MS : 0 }, step.quietMs);
           feedbackRef.current = update.state;
           // Mehrmals pro Sekunde derselbe Stand: nicht jedes Mal neu zeichnen.
           const look = update.display.words.map((w) => w.status[0]).join('');
@@ -303,11 +326,12 @@ export function useRecitationSession({
   }, [dropHeld]);
 
   /** Aufnahme auswerten. Danach wird die WAV gespeichert, für das Ergebnis aufgehoben oder gelöscht. */
-  const evaluate = useCallback((uriPromise: Promise<string | null>, my: number) => {
+  const evaluate = useCallback((uriPromise: Promise<string | null>, my: number, ends = true) => {
     let recorded: string | null = null;
     (async () => {
       recorded = await uriPromise;
       if (token.current !== my) return;
+      if (ends) cueRecording(false, cuesRef.current);
       if (!recorded) {
         dispatch({ type: 'EMPTY', reason: 'short' });
         return;
@@ -322,11 +346,12 @@ export function useRecitationSession({
       });
       if (token.current !== my) return;
       if (outcome.kind === 'result') {
-        dispatch({ type: 'RESULT', result: outcome.result, startVerse: from });
+        const result = keepMistakes(outcome.result, new Map([...(helpedRef.current?.() ?? []), ...feedbackRef.current.cued]));
+        dispatch({ type: 'RESULT', result, startVerse: from });
         let saved: string | null = null;
         if (params.current.keep) {
           // Schlägt das Speichern fehl (z. B. Speicher voll), bleibt das Ergebnis trotzdem stehen.
-          saved = await saveRecording(recorded, s, outcome.result).catch((e: unknown) => {
+          saved = await saveRecording(recorded, s, result).catch((e: unknown) => {
             if (__DEV__) console.warn('[recitation] Aufnahme nicht gespeichert', e);
             return null;
           });
@@ -360,6 +385,19 @@ export function useRecitationSession({
     evaluate(recorderRef.current.stop(), my);
   }, [evaluate]);
 
+  useLayoutEffect(() => {
+    stopRef.current = stop;
+  }, [stop]);
+
+  // Ohne Live-Erkennung sagt nur die Lautstärke, ob noch jemand spricht.
+  const spokeAt = useRef(0);
+  const { level, durationMs } = recorder;
+  useEffect(() => {
+    if (!isRecording || liveStatus === 'listening' || durationMs < spokeAt.current) spokeAt.current = durationMs;
+    else if (level >= SPEAKING_LEVEL) spokeAt.current = durationMs;
+    else if (durationMs - spokeAt.current >= SILENCE_STOP_MS) stopRef.current();
+  }, [durationMs, isRecording, level, liveStatus]);
+
   useEffect(() => {
     onAutoStopRef.current = (uri: string | null) => {
       const phase = stateRef.current.phase;
@@ -379,7 +417,7 @@ export function useRecitationSession({
     if (stateRef.current.phase !== 'error' || !uri) return;
     heldUri.current = null;
     dispatch({ type: 'RETRY' });
-    evaluate(Promise.resolve(uri), ++token.current);
+    evaluate(Promise.resolve(uri), ++token.current, false);
   }, [evaluate]);
 
   const reset = useCallback(() => {
